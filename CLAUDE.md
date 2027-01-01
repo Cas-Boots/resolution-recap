@@ -136,6 +136,10 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
 
+### New Versions
+
+A new version never reloads the page by itself, because somebody may be taking a photo. `UpdateBar` shows a button when the server has a newer one (checked on opening the app and every five minutes); `src/lib/update.ts` lets the new service worker take over and reloads. Opening the app always gets the newest page from the network.
+
 ### Sports & Metrics
 
 `src/lib/sports.ts` defines the canonical sport type list, emoji map, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.

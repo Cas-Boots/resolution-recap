@@ -22,6 +22,8 @@
 	import Users from '@lucide/svelte/icons/users';
 	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import LogOut from '@lucide/svelte/icons/log-out';
+	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
+	import { loadLatest } from '$lib/update';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
 	import Languages from '@lucide/svelte/icons/languages';
@@ -117,6 +119,10 @@
 		{#if darkMode}<Sun size={20} aria-hidden="true" />{:else}<Moon size={20} aria-hidden="true" />{/if}
 		<span>{darkMode ? L('Licht', 'Light') : L('Donker', 'Dark')}</span>
 	</button>
+	<button type="button" onclick={loadLatest} class={buttonClass}>
+		<RefreshCw size={20} aria-hidden="true" />
+		<span>{L('Nieuwste versie', 'Newest version')}</span>
+	</button>
 	<button type="button" onclick={handleLogout} class={buttonClass}>
 		<LogOut size={20} aria-hidden="true" />
 		<span>{t.log.logout}</span>
@@ -198,7 +204,7 @@
 				{link.label}{@render count(link.badge, 'ml-auto')}
 			</a>
 		{/each}
-		<div class="flex gap-2 mt-3 pt-3 border-t border-gray-200">
+		<div class="grid grid-cols-2 gap-2 mt-3 pt-3 border-t border-gray-200">
 			{@render preferences('btn btn-quiet btn-sm flex-1 min-h-11')}
 		</div>
 		<button type="button" onclick={() => sheet?.close()} class="btn w-full mt-2">{L('Sluiten', 'Close')}</button>
