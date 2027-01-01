@@ -2,7 +2,7 @@ import type { PageServerLoad } from './$types';
 import { requireRole } from '$lib/server/auth';
 import { getViewedSeason } from '$lib/server/db';
 import { filmSeason } from '$lib/server/film';
-import { getOwnYear } from '$lib/server/ownYear';
+import { getYearForecast } from '$lib/server/yearForecast';
 import { getStandings, groupLastYear } from '$lib/server/standings';
 
 // An open competition: everybody sees how everybody is doing
@@ -17,7 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		year: season.year,
 		film,
-		own: me ? getOwnYear(season, { id: me.personId, name: me.name }) : null,
+		own: me ? getYearForecast(season, { id: me.personId, name: me.name }) : null,
 		rows: rows.map(({ personId: _, ...row }) => row),
 		lastYear: groupLastYear(season)
 	};

@@ -1,9 +1,14 @@
 <script lang="ts">
 	import { daysInYear } from '$lib/seasonRules';
-	import type { OwnYear } from '$lib/server/ownYear';
+	import type { YearForecast } from '$lib/server/yearForecast';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 
-	let { own }: { own: OwnYear } = $props();
+	interface Props {
+		forecast: YearForecast;
+		/** Whose year it is, for the tracker; left out on your own page */
+		name?: string;
+	}
+	let { forecast: own, name }: Props = $props();
 
 	const HEIGHT = 210;
 	const TOP = 20;
@@ -56,18 +61,24 @@
 	/** Far behind: then show the way to the goal instead of where it goes wrong */
 	const behind = $derived(count < own.goal && own.chance < 0.2);
 	const road = $derived((((own.goal - count) / (days - own.today + 1)) * 7).toLocaleString(getDateLocale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
+	/** What the tracker reads; about yourself it is in the text above the standings */
+	const chance = $derived.by(() => {
+		if (count >= own.goal) return L('Het doel is gehaald.', 'The goal is reached.');
+		const now = own.chance < 0.01 ? L('minder dan 1', 'less than 1') : percent(own.chance);
+		return L(`De kans op het doel van ${own.goal} is ${now}%`, `The chance to reach the goal of ${own.goal} is ${now}%`) + (behind ? L(`: daarvoor is ${road} keer per week nodig, de schuine lijn.`, `: that takes ${road} times a week, the sloping line.`) : '.');
+	});
 	const range = $derived(
-		behind
+		behind && !name
 			? L(`De schuine lijn is jouw weg naar ${own.goal}: vanaf nu ${road} keer per week.`, `The sloping line is your way to ${own.goal}: ${road} times a week from now on.`)
 			: end.low === end.high
-			? L(`Je komt uit op ${end.low} keer.`, `You will end up at ${end.low}.`)
-			: L(`Je komt waarschijnlijk uit tussen ${end.low} en ${end.high} keer.`, `You will probably end up between ${end.low} and ${end.high} times.`)
+			? L(`${name ?? 'Je'} komt uit op ${end.low} keer.`, `${name ?? 'You'} will end up at ${end.low}.`)
+			: L(`${name ?? 'Je'} komt waarschijnlijk uit tussen ${end.low} en ${end.high} keer.`, `${name ?? 'You'} will probably end up between ${end.low} and ${end.high} times.`)
 	);
 </script>
 
 <section class="card p-4" aria-labelledby="own-year">
-	<h2 id="own-year" class="text-xl font-extrabold">{L('Jouw jaar', 'Your year')}</h2>
-	<p class="mt-1 text-gray-700">{range} {gained}</p>
+	<h2 id="own-year" class="text-xl font-extrabold">{name ? L('Waar gaat het heen?', 'Where is it heading?') : L('Jouw jaar', 'Your year')}</h2>
+	<p class="mt-1 text-gray-700">{range} {name ? chance : gained}</p>
 
 	<div class="mt-3" bind:clientWidth={width}>
 		<svg
@@ -99,7 +110,7 @@
 		</svg>
 	</div>
 	<p class="mt-1 min-h-10 text-sm text-gray-600">
-		{pointedAt?.text ?? L('Ga je door zoals nu, dan blijf je in vier van de vijf gevallen binnen het lichte vlak. Het begint bij je ritme van vorig jaar en leert van elke keer dat je sport.', 'If you go on like this, you stay within the light area four times out of five. It starts from your pace of last year and learns from every workout.')}
+		{pointedAt?.text ?? (name ? L('In vier van de vijf gevallen blijft het binnen het lichte vlak. Dat begint bij het ritme van vorig jaar en leert van elke keer sporten.', 'Four times out of five it stays within the light area. That starts from the pace of last year and learns from every workout.') : L('Ga je door zoals nu, dan blijf je in vier van de vijf gevallen binnen het lichte vlak. Het begint bij je ritme van vorig jaar en leert van elke keer dat je sport.', 'If you go on like this, you stay within the light area four times out of five. It starts from your pace of last year and learns from every workout.'))}
 	</p>
 </section>
 

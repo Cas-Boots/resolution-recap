@@ -10,6 +10,7 @@
 	import { translateMetric } from '$lib/i18n';
 	import { metricEmoji } from '$lib/metrics';
 	import { getMedal } from '$lib/ranking';
+	import YearForecast from '$lib/components/YearForecast.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tabs from '$lib/components/Tabs.svelte';
 	import Tally from '$lib/components/Tally.svelte';
@@ -149,6 +150,7 @@
 		<Tabs {tabs} active={activeTab} onselect={select} label={L(`Onderdelen over ${person.name}`, `Sections about ${person.name}`)} />
 
 		{#if activeTab === 'overview'}
+			{#if data.forecast}<YearForecast forecast={data.forecast} name={person.name} />{/if}
 			<PersonOverviewTab
 				name={person.name}
 				finished={data.finished}
@@ -173,6 +175,7 @@
 			{/if}
 		{:else if activeTab === 'insights'}
 			<PersonInsightsTab
+				progress={!data.forecast}
 				sportDates={sportEntries.map((e) => e.entry_date)}
 				year={season.year}
 				lastDay={data.dayOfYear}

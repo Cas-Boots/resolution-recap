@@ -7,6 +7,8 @@
 	import { day, days, num } from './text';
 
 	interface Props {
+		/** False when the overview already has the chart with the forecast */
+		progress: boolean;
 		sportDates: string[];
 		year: number;
 		lastDay: number;
@@ -18,7 +20,7 @@
 		metrics: Metric[];
 	}
 
-	let { sportDates, year, lastDay, sportGoal, name, sportCounts, calendarData, personalBests, metrics }: Props = $props();
+	let { progress, sportDates, year, lastDay, sportGoal, name, sportCounts, calendarData, personalBests, metrics }: Props = $props();
 
 	const short = (date: string) => day(date, { day: 'numeric', month: 'short' });
 	const logs = (count: number) => `${num(count)} ${count === 1 ? L('log', 'entry') : L('logs', 'entries')}`;
@@ -61,7 +63,7 @@
 	</section>
 {:else}
 	<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
-		{#if sportDates.length > 0}
+		{#if progress && sportDates.length > 0}
 			<section class="card p-4 sm:p-5 md:col-span-2">
 				<h2 class="mb-1 text-lg font-bold text-gray-900">{L('Sporten door het jaar', 'Workouts through the year')}</h2>
 				<PersonProgressChart dates={sportDates} {year} {lastDay} goal={sportGoal} {name} />

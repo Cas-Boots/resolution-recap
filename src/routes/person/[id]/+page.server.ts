@@ -21,6 +21,7 @@ import type { StreakData } from '$lib/server/db';
 import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
 import { getPlayerStats } from '$lib/leveling';
 import { requireRole } from '$lib/server/auth';
+import { getYearForecast } from '$lib/server/yearForecast';
 
 /** Monday-based calendar weeks up to this day, counted the way getConsistencyScores counts active weeks. */
 function calendarWeeks(year: number, dayOfYear: number): number {
@@ -143,6 +144,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		consistency,
 		streakWarnings,
 		yearOverYear,
-		prediction
+		prediction,
+		forecast: locals.role === 'tracker' ? getYearForecast(season, person) : null
 	};
 };

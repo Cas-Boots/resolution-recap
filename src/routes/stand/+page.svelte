@@ -2,7 +2,7 @@
 	import { base } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import Film from '@lucide/svelte/icons/film';
-	import OwnYear from './OwnYear.svelte';
+	import YearForecast from '$lib/components/YearForecast.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '$lib/standings';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
@@ -116,7 +116,7 @@
 			</ol>
 		</section>
 		<p class="px-1 text-gray-600">{L('Tik op iemand om de foto’s te zien.', 'Tap somebody to see their photos.')}</p>
-		{#if data.own}<OwnYear own={data.own} />{/if}
+		{#if data.own}<YearForecast forecast={data.own} />{/if}
 	</div>
 {/if}
 

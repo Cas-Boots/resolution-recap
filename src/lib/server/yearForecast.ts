@@ -6,8 +6,8 @@ import { sportingMetric } from './standings';
 /** Days between two points of the forecast in the chart */
 const STEP = 7;
 
-/** One person's year so far and where it is heading. Only for that person: nobody sees the chance of somebody else. */
-export function getOwnYear(season: Season, person: { id: number; name: string }, now = new Date()) {
+/** One person's year so far and where it is heading. Only for that person and the tracker: the others never see it. */
+export function getYearForecast(season: Season, person: { id: number; name: string }, now = new Date()) {
 	const { year } = season;
 	const metric = sportingMetric()?.id;
 	const goal = getGoalsForSeason(season.id).find((g) => g.person_id === person.id && g.metric_id === metric)?.target;
@@ -38,4 +38,4 @@ export function getOwnYear(season: Season, person: { id: number; name: string },
 	};
 }
 
-export type OwnYear = NonNullable<ReturnType<typeof getOwnYear>>;
+export type YearForecast = NonNullable<ReturnType<typeof getYearForecast>>;
