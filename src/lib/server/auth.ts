@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { env } from '$env/dynamic/private';
 import { error } from '@sveltejs/kit';
+import type { Role } from '$lib/seasonRules';
 
 function getSecret(): string {
 	const secret = env.AUTH_SECRET;
@@ -26,32 +27,50 @@ export function authCookieOptions() {
 	};
 }
 
-export function signRole(role: 'tracker' | 'admin'): string {
-	const mac = createHmac('sha256', getSecret()).update(role).digest('base64url');
-	return `${role}.${mac}`;
+export interface Session {
+	role: Role;
+	personId?: number;
+	/** Participant sessions are only valid while this matches the person's current PIN. */
+	pinFingerprint?: string;
 }
 
-export function verifyRole(cookieValue: string | undefined): 'tracker' | 'admin' | undefined {
+function sign(payload: string): string {
+	const mac = createHmac('sha256', getSecret()).update(payload).digest('base64url');
+	return `${payload}.${mac}`;
+}
+
+export function signRole(role: 'tracker' | 'admin'): string {
+	return sign(role);
+}
+
+export function signParticipant(personId: number, pinFingerprint: string): string {
+	return sign(`participant:${personId}:${pinFingerprint}`);
+}
+
+/** Checks the signature only; the caller must still compare a participant's pinFingerprint. */
+export function verifySession(cookieValue: string | undefined): Session | undefined {
 	if (!cookieValue) return undefined;
 	const dotIdx = cookieValue.lastIndexOf('.');
 	if (dotIdx < 0) return undefined;
-	const role = cookieValue.slice(0, dotIdx);
+	const payload = cookieValue.slice(0, dotIdx);
 	const mac = cookieValue.slice(dotIdx + 1);
-	if (role !== 'tracker' && role !== 'admin') return undefined;
-	const expectedMac = createHmac('sha256', getSecret()).update(role).digest('base64url');
+	const expectedMac = createHmac('sha256', getSecret()).update(payload).digest('base64url');
 	if (mac.length !== expectedMac.length) return undefined;
 	try {
 		if (!timingSafeEqual(Buffer.from(mac), Buffer.from(expectedMac))) return undefined;
 	} catch {
 		return undefined;
 	}
-	return role as 'tracker' | 'admin';
+	if (payload === 'tracker' || payload === 'admin') return { role: payload };
+	const participant = /^participant:(\d+):([0-9a-f]+)$/.exec(payload);
+	if (!participant) return undefined;
+	return { role: 'participant', personId: Number(participant[1]), pinFingerprint: participant[2] };
 }
 
 // Require one of the given roles; throws 401 (unauthenticated) or 403 (wrong role)
 export function requireRole(
-	locals: { role?: 'tracker' | 'admin' },
-	...roles: ('tracker' | 'admin')[]
+	locals: { role?: Role },
+	...roles: Role[]
 ): void {
 	if (!roles.some(r => r === locals.role)) {
 		if (!locals.role) throw error(401, 'Authentication required');

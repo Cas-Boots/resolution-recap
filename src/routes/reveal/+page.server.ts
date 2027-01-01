@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason, getCountriesStats } from '$lib/server/db';
+import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason, getCountriesStats } from '$lib/server/db';
 import type { StreakData } from '$lib/server/db';
 
 export interface Award {
@@ -348,7 +348,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		return { authorized: false };
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null };
 	}

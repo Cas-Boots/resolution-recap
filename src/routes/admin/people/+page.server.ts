@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
+import { seasonDayOfYear } from '$lib/seasonRules';
 import {
-	getActiveSeason, getActivePeople, getActiveMetrics,
+	getViewedSeason, getActivePeople, getActiveMetrics,
 	getConsistencyScores, getStreakWarnings, getPredictions,
 	getEntriesForSeasonInRange, getGoalsForSeason, getStreaks
 } from '$lib/server/db';
@@ -10,7 +11,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		return { authorized: false };
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null, participants: [] };
 	}
@@ -20,8 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const now = new Date();
 
 	// Current day of year
-	const yearStart = new Date(season.year, 0, 1);
-	const currentDayOfYear = Math.floor((now.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+	const currentDayOfYear = seasonDayOfYear(season.year);
 
 	// Get all aggregations
 	const allEntries = getEntriesForSeasonInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`);

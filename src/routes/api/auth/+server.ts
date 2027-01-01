@@ -1,8 +1,9 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { validatePin } from '$lib/server/db';
+import { validatePin, findPersonByPin, getPersonPinFingerprint } from '$lib/server/db';
 import {
 	signRole,
+	signParticipant,
 	checkAuthRateLimit,
 	resetAuthRateLimit,
 	AUTH_COOKIE,
@@ -17,12 +18,21 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 	}
 
 	const { pin } = await request.json();
+	if (typeof pin !== 'string' || !pin) return json({ error: 'Invalid PIN' }, { status: 401 });
 	const role = validatePin(pin);
 
 	if (role) {
 		resetAuthRateLimit(ip);
 		cookies.set(AUTH_COOKIE, signRole(role), authCookieOptions());
 		return json({ role });
+	}
+
+	const person = findPersonByPin(pin);
+	const fingerprint = person && getPersonPinFingerprint(person.id);
+	if (person && fingerprint) {
+		resetAuthRateLimit(ip);
+		cookies.set(AUTH_COOKIE, signParticipant(person.id, fingerprint), authCookieOptions());
+		return json({ role: 'participant' });
 	}
 
 	return json({ error: 'Invalid PIN' }, { status: 401 });

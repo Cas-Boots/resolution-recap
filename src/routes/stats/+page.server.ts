@@ -1,11 +1,11 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getDailyStats, getStreaks, getDayOfWeekStats, getPersonalBests, getConsistencyScores, getCumulativeStats, getStreakWarnings, getSportTotals, getSportStatsByPerson, get2025SportingBaselines } from '$lib/server/db';
+import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getDailyStats, getStreaks, getDayOfWeekStats, getPersonalBests, getConsistencyScores, getCumulativeStats, getStreakWarnings, getSportTotals, getSportStatsByPerson, getSportingBaselines, getHistoricalSeasons, getPreviousSportingSeason } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals, 'tracker');
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null, stats: [], metrics: [], people: [], goals: [], monthlyStats: [], dailyStats: [], streaks: {}, dayOfWeekStats: [], personalBests: {}, consistencyScores: [], cumulativeStats: [], streakWarnings: [], sportProgression: [], sportTotals: [], sportProgressionByPerson: [], sportStatsByPerson: [] };
 	}
@@ -47,8 +47,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const sportTotals = needsOverviewData ? getSportTotals(season.id) : [];
 	const sportStatsByPerson = needsOverviewData ? getSportStatsByPerson(season.id) : [];
 	
-	// Get 2025 baselines for projections - convert Map to object for serialization
-	const baselines2025 = needsOverviewData ? Object.fromEntries(get2025SportingBaselines()) : {};
+	// Previous season as baseline for projections - convert Map to object for serialization
+	const baselines = needsOverviewData ? Object.fromEntries(getSportingBaselines(season.year)) : {};
 
 	return {
 		authorized: true,
@@ -70,6 +70,8 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		streakWarnings,
 		sportTotals,
 		sportStatsByPerson,
-		baselines2025
+		baselines,
+		baselineYear: getPreviousSportingSeason(season.year)?.year ?? season.year - 1,
+		pastSeasons: getHistoricalSeasons()
 	};
 };

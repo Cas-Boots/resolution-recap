@@ -1,6 +1,6 @@
 import { error } from '@sveltejs/kit';
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getSeasonStatsFiltered, getActiveMetrics, getActivePeople } from '$lib/server/db';
+import { getViewedSeason, getSeasonStatsFiltered, getActiveMetrics, getActivePeople, getHistoricalSeasons } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 
 type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
@@ -38,15 +38,21 @@ export const load: PageServerLoad = async ({ locals, depends, url }) => {
 	
 	requireRole(locals, 'tracker', 'admin');
 
+	const pastWinners = getHistoricalSeasons().slice(0, 2).map((s) => {
+		const winners = s.results.filter((r) => r.rank === 1);
+		return `${s.metric_emoji} ${s.year}: ${winners.map((w) => w.person_name).join(' & ')} won with ${winners[0]?.score ?? 0}`;
+	});
+
 	try {
 		console.log('📄 Fetching active season...');
-		const season = getActiveSeason();
+		const season = getViewedSeason(locals);
 		console.log('📄 Season result:', season);
 		
 		if (!season) {
 			console.log('📄 No active season found, returning empty data');
 			return {
 				authorized: true,
+				pastWinners,
 				isAdmin: locals.role === 'admin',
 				season: null,
 				selectedPeriod: period,
@@ -95,6 +101,7 @@ export const load: PageServerLoad = async ({ locals, depends, url }) => {
 
 		return {
 			authorized: true,
+			pastWinners,
 			isAdmin: locals.role === 'admin',
 			season,
 			selectedPeriod: period,

@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { getAllPeople, getAllMetrics, getActiveSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
+import { getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
+import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
 import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -8,7 +9,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	const people = getAllPeople();
 	const metrics = getAllMetrics();
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	const goals = season ? getGoalsForSeason(season.id) : [];
 	const countriesVisited = season ? getCountriesVisitedForSeason(season.id) : [];
 	const availableCountries = getSortedCountries();
@@ -16,6 +17,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		authorized: true,
 		people,
+		personIdsWithPin: getPersonIdsWithPin(),
+		goalDeadline: season ? goalChangeDeadline(season.year) : null,
+		goalsLocked: season ? goalsLocked(season.year, localDateString()) : false,
 		metrics,
 		season,
 		goals,

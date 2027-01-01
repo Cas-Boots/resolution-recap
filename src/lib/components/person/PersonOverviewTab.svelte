@@ -76,7 +76,7 @@
 		if (yearOverYear && yearOverYear.difference !== null) {
 			cards.push({
 				icon: yearOverYear.difference >= 0 ? '📈' : '📉',
-				title: 'vs 2025',
+				title: `vs ${yearOverYear.previous_year}`,
 				value: `${yearOverYear.difference >= 0 ? '+' : ''}${yearOverYear.difference}`,
 				sub: 'vs same point last year',
 				severity: yearOverYear.difference >= 0 ? 'good' : 'warning'

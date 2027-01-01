@@ -238,6 +238,11 @@
 				{@const metric = metrics.find((m) => m.id === entry.metric_id)}
 				{@const entryTags = getEntryTags(entry.tags)}
 				<div class="flex items-start justify-between gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100">
+					{#if entry.photo}
+						<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener" class="shrink-0">
+							<img src="{base}/api/entries/{entry.id}/photo" alt={t.log.photo} loading="lazy" class="w-14 h-14 object-cover rounded-lg" />
+						</a>
+					{/if}
 					<div class="min-w-0 flex-1">
 						<div class="text-xs font-medium text-gray-500 mb-1">{formatEntryDate(entry.entry_date)}</div>
 						<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-sm font-semibold max-w-full">

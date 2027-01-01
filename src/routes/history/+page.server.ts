@@ -1,4 +1,5 @@
 import type { PageServerLoad } from './$types';
+import { seasonDayOfYear } from '$lib/seasonRules';
 import { 
 	getHistoricalSeasons, 
 	getAllTimeLeaderboard,
@@ -8,7 +9,7 @@ import {
 	getYearOverYearComparison,
 	getPersonalRecords,
 	getPredictions,
-	getActiveSeason,
+	getViewedSeason,
 	getActivePeople
 } from '$lib/server/db';
 
@@ -32,12 +33,10 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	const allTimeLeaderboard = needsAllTime ? getAllTimeLeaderboard() : [];
 	const timelineData = needsTimeline ? getTimelineData() : { years: [], people: [] };
 	const people = needsPeople ? getActivePeople() : [];
-	const season = needsPredictions ? getActiveSeason() : null;
+	const season = getViewedSeason(locals);
 	
 	// Calculate day of year
-	const now = new Date();
-	const startOfYear = new Date(now.getFullYear(), 0, 1);
-	const dayOfYear = Math.floor((now.getTime() - startOfYear.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+	const dayOfYear = season ? seasonDayOfYear(season.year) : 1;
 	
 	// Get comparison and prediction data if we have an active season
 	let yearOverYear: ReturnType<typeof getYearOverYearComparison> = [];

@@ -430,7 +430,7 @@ Participants
 <h2 class="text-xl font-bold text-white flex items-center gap-2">
 📊 Year-over-Year Comparison
 </h2>
-<p class="text-green-100 text-sm">2026 vs 2025 at Day {data.dayOfYear}</p>
+<p class="text-green-100 text-sm">{data.season?.year} vs {data.yearOverYear[0].previous_year} at Day {data.dayOfYear}</p>
 </div>
 
 <div class="p-4 space-y-3">
@@ -456,12 +456,12 @@ No comparison available
 {/if}
 </div>
 <div class="text-gray-500 dark:text-gray-400">
-2025 final: {comparison.previous_score ?? 'N/A'}
+{comparison.previous_year} final: {comparison.previous_score ?? 'N/A'}
 </div>
 </div>
 {#if comparison.on_track_to_beat}
 <div class="mt-2 text-xs text-green-600 dark:text-green-400 font-medium">
-🎯 On track to beat 2025 record!
+🎯 On track to beat {comparison.previous_year} record!
 </div>
 {/if}
 </div>
@@ -504,12 +504,12 @@ No comparison available
 </span>
 </div>
 </div>
-{#if prediction.comparison_to_2025}
+{#if prediction.comparison_to_previous}
 <div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-600 text-xs">
-{#if prediction.comparison_to_2025.would_beat}
-<span class="text-green-600 dark:text-green-400">📈 Would beat 2025 by {prediction.comparison_to_2025.difference}</span>
+{#if prediction.comparison_to_previous.would_beat}
+<span class="text-green-600 dark:text-green-400">📈 Would beat {prediction.comparison_to_previous.year} by {prediction.comparison_to_previous.difference}</span>
 {:else}
-<span class="text-gray-500 dark:text-gray-400">📉 {Math.abs(prediction.comparison_to_2025.difference)} behind 2025 pace</span>
+<span class="text-gray-500 dark:text-gray-400">📉 {Math.abs(prediction.comparison_to_previous.difference)} behind {prediction.comparison_to_previous.year} pace</span>
 {/if}
 </div>
 {/if}
@@ -708,7 +708,7 @@ Tie
 <div class="flex-1 text-center">
 <div class="text-sm font-semibold text-gray-700 dark:text-gray-300">{year}</div>
 <div class="text-xs text-gray-500 dark:text-gray-400">
-{#if year === 2024}🎂{:else if year === 2025}🏃{/if}
+{#if year === 2024}🎂{:else}🏃{/if}
 </div>
 </div>
 {/each}
@@ -801,7 +801,7 @@ style="width: {(yearData.score / maxTimelineScore) * 100}%"
 <div class="flex items-center gap-4 p-3 bg-indigo-50 dark:bg-indigo-900/20 rounded-lg border-2 border-indigo-200 dark:border-indigo-800">
 <div class="text-3xl">🎯</div>
 <div class="flex-1">
-<div class="font-medium text-indigo-700 dark:text-indigo-300">2026: Current Season</div>
+<div class="font-medium text-indigo-700 dark:text-indigo-300">{data.season?.year}: Current Season</div>
 <div class="text-sm text-indigo-500 dark:text-indigo-400">Full tracking with this app!</div>
 </div>
 <a href="{base}/stats" class="text-indigo-600 dark:text-indigo-400 hover:underline text-sm">
@@ -832,7 +832,7 @@ class="flex items-center gap-3 p-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/30
 >
 <span class="text-2xl">📈</span>
 <div>
-<div class="font-medium text-indigo-700 dark:text-indigo-300">2026 Stats</div>
+<div class="font-medium text-indigo-700 dark:text-indigo-300">{data.season?.year} Stats</div>
 <div class="text-xs text-indigo-500 dark:text-indigo-400">See current season progress</div>
 </div>
 </a>

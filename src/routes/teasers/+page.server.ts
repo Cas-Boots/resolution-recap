@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
 import {
-	getActiveSeason,
+	getViewedSeason,
 	getSeasonStats,
 	getEntriesForSeason,
 	getActivePeople,
@@ -18,7 +18,7 @@ interface TeaserMessage {
 export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals, 'tracker');
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, teasers: [], stats: null };
 	}

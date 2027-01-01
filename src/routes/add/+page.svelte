@@ -7,6 +7,8 @@
 
 	const t = $derived(getT());
 	import { groupedSports } from '$lib/sports';
+	import { localDateString, photoRequired } from '$lib/seasonRules';
+	import PhotoInput from '$lib/components/PhotoInput.svelte';
 
 	interface Props {
 		data: PageData;
@@ -56,7 +58,9 @@
 
 	let personId = $state<number | null>(null);
 	let metricId = $state<number | null>(null);
-	let entryDate = $state(data.today || new Date().toISOString().split('T')[0]);
+	let entryDate = $state(data.today);
+	let photo = $state<string | null>(null);
+	const needsPhoto = $derived(!!data.season && photoRequired(data.season.year));
 	let notes = $state('');
 	let selectedTag = $state<string | null>(null);
 	let loading = $state(false);
@@ -92,7 +96,7 @@
 	function getDateDaysAgo(daysAgo: number): string {
 		const d = new Date();
 		d.setDate(d.getDate() - daysAgo);
-		return d.toISOString().split('T')[0];
+		return localDateString(d);
 	}
 
 	// Check if the selected metric is "Sporting"
@@ -165,6 +169,11 @@
 			return;
 		}
 
+		if (needsPhoto && !photo) {
+			error = t.log.photo;
+			return;
+		}
+
 		loading = true;
 		error = '';
 
@@ -177,7 +186,8 @@
 					metricId,
 					entryDate,
 					notes: notes.trim() || undefined,
-					tags: selectedTag || undefined
+					tags: selectedTag || undefined,
+					photo: photo ?? undefined
 				})
 			});
 
@@ -205,6 +215,7 @@
 				metricId = null;
 				notes = '';
 				selectedTag = null;
+				photo = null;
 				// Keep date the same for convenience
 				
 				setTimeout(() => {
@@ -363,6 +374,10 @@
 				></textarea>
 			</div>
 
+			{#if needsPhoto}
+				<PhotoInput bind:photo />
+			{/if}
+
 			{#if error}
 				<div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/50 rounded-lg p-3 text-red-700 dark:text-red-300 text-sm">
 					{error}
@@ -411,7 +426,7 @@
 
 			<button
 				type="submit"
-				disabled={loading || !personId || !metricId || (isSportingMetric && !selectedTag)}
+				disabled={loading || !personId || !metricId || (isSportingMetric && !selectedTag) || (needsPhoto && !photo)}
 				class="w-full py-4 {duplicateWarning ? 'bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500' : 'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400'} text-white font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-lg shadow-lg shadow-indigo-500/25 dark:shadow-indigo-500/40"
 			>
 				{loading ? 'Adding...' : duplicateWarning ? '⚠️ Add anyway' : '➕ Add Entry'}

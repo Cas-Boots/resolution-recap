@@ -14,6 +14,8 @@
 	import { pushAchievementCelebrations, pushMilestoneCelebration } from '$lib/stores/celebrations.svelte';
 	import { SPORTS, canonicalSportTag } from '$lib/sports';
 	import { translateMetric } from '$lib/i18n';
+	import { localDateString, photoRequired } from '$lib/seasonRules';
+	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import Sparkline from '$lib/components/stats/Sparkline.svelte';
 	import StreakBadge from '$lib/components/stats/StreakBadge.svelte';
 	import WeeklyDiffBadge from '$lib/components/stats/WeeklyDiffBadge.svelte';
@@ -80,6 +82,9 @@
 	// Quick action state
 	let pendingAction = $state<{ personId: number; personName: string; personEmoji: string; metricId: number; metricName: string } | null>(null);
 	let selectedSportTag = $state<string | null>(null);
+	let photo = $state<string | null>(null);
+	let actionError = $state('');
+	const needsPhoto = $derived(!!data.season && photoRequired(data.season.year));
 	let duplicateWarning = $state<{ personName: string; metricName: string; tags?: string } | null>(null);
 	let loading = $state(false);
 	let successMessage = $state('');
@@ -724,10 +729,17 @@
 	}
 
 	async function showConfirmation(personId: number, personName: string, personEmoji: string, metricId: number, metricName: string) {
+		const today = localDateString();
+		// Quick add logs for today; in another season a date has to be picked
+		if (data.season?.year !== Number(today.slice(0, 4))) {
+			await goto(`${base}/add`);
+			return;
+		}
 		selectedSportTag = null;
+		photo = null;
+		actionError = '';
 		// Check for duplicate first
 		duplicateWarning = null;
-		const today = new Date().toISOString().split('T')[0];
 		
 		try {
 			const res = await fetchWithTimeout(`${base}/api/entries/check-duplicate?personId=${personId}&metricId=${metricId}&entryDate=${today}`, { cache: 'no-store' }, 5000);
@@ -757,6 +769,8 @@
 	async function confirmAction() {
 		if (!pendingAction || !data.season) return;
 		if (isSportingAction && !selectedSportTag) return;
+		if (needsPhoto && !photo) return;
+		actionError = '';
 
 		loading = true;
 		
@@ -776,9 +790,10 @@
 			const result = await createEntryWithOfflineFallback(
 				pendingAction.personId,
 				pendingAction.metricId,
-				new Date().toISOString().split('T')[0],
+				localDateString(),
 				undefined,
-				selectedSportTag || undefined
+				selectedSportTag || undefined,
+				photo ?? undefined
 			);
 
 			if (result.success) {
@@ -814,10 +829,12 @@
 				}, 3000);
 			} else {
 				// Revert on failure
+				actionError = t.log.saveFailed;
 				revertOptimisticUpdate(actionPersonId, actionMetricName);
 			}
 		} catch {
 			// Revert optimistic update on error
+			actionError = t.log.saveFailed;
 			revertOptimisticUpdate(actionPersonId, actionMetricName);
 		} finally {
 			loading = false;
@@ -1036,7 +1053,7 @@
 	<!-- Confirmation Modal -->
 	{#if pendingAction}
 		<div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-			<div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-2xl shadow-xl p-5 sm:p-6 w-full sm:max-w-sm text-center safe-area-bottom">
+			<div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-2xl shadow-xl p-5 sm:p-6 w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto text-center safe-area-bottom">
 				<div class="text-4xl sm:text-5xl mb-3 sm:mb-4">{pendingAction.personEmoji}</div>
 				<h2 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-white mb-2">Confirm Entry</h2>
 				<p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 mb-3 sm:mb-4">
@@ -1072,6 +1089,13 @@
 					</div>
 				{/if}
 				
+				{#if needsPhoto}
+					<div class="mb-3 sm:mb-4 text-left"><PhotoInput bind:photo /></div>
+				{/if}
+				{#if actionError}
+					<p role="alert" class="mb-3 text-sm text-red-600 dark:text-red-400">{actionError}</p>
+				{/if}
+
 				<div class="flex gap-2 sm:gap-3">
 					<button
 						onclick={cancelAction}
@@ -1081,7 +1105,7 @@
 					</button>
 					<button
 						onclick={confirmAction}
-						disabled={loading || (isSportingAction && !selectedSportTag)}
+						disabled={loading || (isSportingAction && !selectedSportTag) || (needsPhoto && !photo)}
 						class="flex-1 py-2.5 sm:py-3 {duplicateWarning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'} text-white font-semibold rounded-xl disabled:opacity-50 transition-colors text-sm sm:text-base"
 					>
 						{loading ? '...' : duplicateWarning ? 'Add anyway' : 'Confirm'}
@@ -1633,7 +1657,7 @@
 					<div>
 						<div class="font-semibold text-gray-800 dark:text-white text-sm">Previous Seasons</div>
 						<div class="text-xs text-gray-500 dark:text-gray-400">
-							🏃 2025: Cas won with 147 · 🎂 2024: Joris won with 33
+							{data.pastWinners.join(' · ')}
 						</div>
 					</div>
 				</div>

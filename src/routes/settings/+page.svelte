@@ -52,6 +52,32 @@
 		}
 	}
 
+	// Participant PINs: shown once, right after creating
+	let newPin = $state<{ personId: number; pin: string } | null>(null);
+	let personError = $state('');
+
+	async function changePersonPin(personId: number, action: 'create' | 'remove') {
+		const hasPin = data.personIdsWithPin.includes(personId);
+		if (hasPin && !confirm('The current PIN stops working and this person is logged out. Continue?')) return;
+		personLoading = true;
+		personError = '';
+		newPin = null;
+		try {
+			const res = await fetch(`${base}/api/people/pin`, {
+				method: action === 'create' ? 'POST' : 'DELETE',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify({ personId })
+			});
+			if (!res.ok) personError = 'Changing the PIN failed. Please try again.';
+			else if (action === 'create') newPin = { personId, pin: (await res.json()).pin };
+			await invalidateAll();
+		} catch {
+			personError = 'Changing the PIN failed. Please try again.';
+		} finally {
+			personLoading = false;
+		}
+	}
+
 	// Update person
 	async function updatePerson(id: number, name: string, isActive: boolean, emoji?: string) {
 		personLoading = true;
@@ -131,23 +157,35 @@
 		return goalsMap.get(`${personId}-${metricId}`) || 0;
 	}
 
+	let goalError = $state('');
+	const peopleWithoutGoal = $derived.by(() => {
+		const sporting = (data.metrics || []).find((m) => m.is_active && m.name.toLowerCase() === 'sporting');
+		if (!sporting) return [];
+		return (data.people || []).filter((p) => p.is_active && !goalsMap.has(`${p.id}-${sporting.id}`)).map((p) => p.name);
+	});
+
 	async function saveGoal(personId: number, metricId: number, target: number) {
 		goalLoading = true;
+		goalError = '';
 
 		try {
+			let res: Response;
 			if (target > 0) {
-				await fetch(`${base}/api/goals`, {
+				res = await fetch(`${base}/api/goals`, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({ personId, metricId, target })
 				});
 			} else {
-				await fetch(`${base}/api/goals?personId=${personId}&metricId=${metricId}`, {
+				res = await fetch(`${base}/api/goals?personId=${personId}&metricId=${metricId}`, {
 					method: 'DELETE'
 				});
 			}
+			if (!res.ok) goalError = (await res.json()).error || 'Saving the goal failed';
 
 			await invalidateAll();
+		} catch {
+			goalError = 'Connection error';
 		} finally {
 			goalLoading = false;
 		}
@@ -314,10 +352,15 @@
 				</button>
 			</form>
 
+			<p class="text-sm text-gray-600">
+				🔑 Give everyone their own PIN. With it they set their goal and log their own entries; they don't see anyone else's.
+			</p>
+			{#if personError}<p role="alert" class="text-sm text-red-600">{personError}</p>{/if}
+
 			<!-- People list -->
 			<div class="divide-y">
 				{#each data.people || [] as person}
-					<div class="py-3 flex items-center gap-3">
+					<div class="py-3 flex flex-wrap items-center gap-3">
 						{#if editingPersonId === person.id}
 							<input
 								type="text"
@@ -344,7 +387,7 @@
 							</button>
 						{:else}
 							<span class="text-xl">{person.emoji || '👤'}</span>
-							<span class="flex-1 {person.is_active ? 'text-gray-800' : 'text-gray-400 line-through'}">
+							<span class="flex-1 min-w-24 {person.is_active ? 'text-gray-800' : 'text-gray-400 line-through'}">
 								{person.name}
 							</span>
 							<button
@@ -359,6 +402,30 @@
 							>
 								{person.is_active ? 'Deactivate' : 'Activate'}
 							</button>
+							{#if person.is_active}
+								<button
+									onclick={() => changePersonPin(person.id, 'create')}
+									disabled={personLoading}
+									class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-lg text-sm hover:bg-indigo-200 disabled:opacity-50"
+								>
+									🔑 {data.personIdsWithPin.includes(person.id) ? 'New PIN' : 'Create PIN'}
+								</button>
+							{/if}
+							{#if data.personIdsWithPin.includes(person.id)}
+								<button
+									onclick={() => changePersonPin(person.id, 'remove')}
+									disabled={personLoading}
+									class="px-3 py-1 bg-gray-100 text-gray-600 rounded-lg text-sm hover:bg-gray-200 disabled:opacity-50"
+								>
+									Remove PIN
+								</button>
+							{/if}
+							{#if newPin?.personId === person.id}
+								<p role="status" class="w-full bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+									PIN for {person.name}: <strong class="text-lg tracking-widest">{newPin.pin}</strong><br />
+									Share it now, it won't be shown again.
+								</p>
+							{/if}
 						{/if}
 					</div>
 				{/each}
@@ -478,6 +545,15 @@
 			<div class="bg-green-50 px-4 py-3 border-b">
 				<h2 class="font-semibold text-green-800">🎯 Goals for {data.season.name}</h2>
 				<p class="text-sm text-green-600 mt-1">Set expected targets for each person per metric</p>
+				{#if data.goalDeadline}
+					<p class="text-sm text-green-600 mt-1">
+						{data.goalsLocked ? 'Sporting goals are final. A missing goal can still be set once.' : `Sporting goals can be changed up to and including ${data.goalDeadline}.`}
+					</p>
+					{#if peopleWithoutGoal.length > 0}
+						<p class="text-sm text-amber-700 mt-1">⚠️ No sporting goal yet: {peopleWithoutGoal.join(', ')}</p>
+					{/if}
+				{/if}
+				{#if goalError}<p role="alert" class="text-sm text-red-600 mt-1">{goalError}</p>{/if}
 			</div>
 			
 			<div class="p-4">
@@ -505,7 +581,7 @@
 										value={currentGoal}
 										onchange={(e) => saveGoal(person.id, metric.id, parseInt((e.target as HTMLInputElement).value) || 0)}
 										class="w-16 px-2 py-1 text-sm border rounded focus:border-green-500 focus:outline-none text-center"
-										disabled={goalLoading}
+										disabled={goalLoading || (data.goalsLocked && currentGoal > 0 && metric.name.toLowerCase() === 'sporting')}
 									/>
 								</div>
 							{/each}

@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 
+	import type { Role } from '$lib/seasonRules';
+
 	interface Props {
-		onSuccess: (role: 'tracker' | 'admin') => void;
+		onSuccess: (role: Role) => void;
 	}
 
 	let { onSuccess }: Props = $props();
@@ -29,7 +31,7 @@
 				const data = await res.json();
 				onSuccess(data.role);
 			} else {
-				error = 'Invalid PIN';
+				error = res.status === 429 ? 'Too many attempts. Try again in 15 minutes.' : 'Invalid PIN';
 				pin = '';
 			}
 		} catch {

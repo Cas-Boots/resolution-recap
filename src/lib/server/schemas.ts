@@ -5,7 +5,9 @@ export const EntryCreateSchema = v.object({
 	metricId: v.pipe(v.number(), v.integer()),
 	entryDate: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'entryDate must be YYYY-MM-DD')),
 	notes: v.optional(v.string()),
-	tags: v.optional(v.union([v.string(), v.array(v.string())]))
+	tags: v.optional(v.union([v.string(), v.array(v.string())])),
+	/** Photo proof: base64 JPEG */
+	photo: v.optional(v.string())
 });
 
 export const EntryUpdateSchema = v.object({

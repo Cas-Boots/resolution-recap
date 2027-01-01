@@ -1,12 +1,12 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '$lib/server/db';
+import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '$lib/server/db';
 import type { StreakData } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireRole(locals, 'tracker');
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null };
 	}

@@ -1,12 +1,12 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getEntriesForSeason, getAllPeople, getAllMetrics, getAllAuditLogs } from '$lib/server/db';
+import { getViewedSeason, getEntriesForSeason, getAllPeople, getAllMetrics, getAllAuditLogs } from '$lib/server/db';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.role !== 'admin') {
 		return { authorized: false };
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null, entries: [], deletedEntries: [], people: [], metrics: [], auditLogs: [] };
 	}

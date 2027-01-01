@@ -10,12 +10,18 @@ import {
 	softDeleteEntries,
 	undeleteEntry,
 	undeleteEntries,
+	getViewedSeason,
 	getActiveSeason,
+	getSeasonByYear,
+	getEntry,
+	getGoal,
 	getAllMetrics,
 	checkAndUnlockAchievements,
 	ACHIEVEMENTS
 } from '$lib/server/db';
-import { checkAuth, getSeasonOrError } from '$lib/server/handlers';
+import { checkAuth } from '$lib/server/handlers';
+import { decodePhoto, removePhoto, savePhoto } from '$lib/server/photos';
+import { localDateString, photoRequired } from '$lib/seasonRules';
 import { EntryCreateSchema, EntryUpdateSchema, EntryDeleteSchema } from '$lib/server/schemas';
 
 function parseTagList(rawTags: unknown): string[] {
@@ -85,7 +91,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	if (seasonId && !Number.isFinite(parsedSeasonId)) {
 		return json({ error: 'Invalid seasonId' }, { status: 400 });
 	}
-	const season = seasonId ? { id: parsedSeasonId } : getActiveSeason();
+	const season = seasonId ? { id: parsedSeasonId } : getViewedSeason(locals);
 
 	if (!season) {
 		return json({ error: 'No active season' }, { status: 400 });
@@ -115,22 +121,49 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 };
 
 export const POST: RequestHandler = async ({ request, locals }) => {
-	const deny = checkAuth(locals, 'tracker');
+	const deny = checkAuth(locals, 'tracker', 'participant');
 	if (deny) return deny;
 
 	const parsed = v.safeParse(EntryCreateSchema, await request.json());
 	if (!parsed.success) return json({ error: 'Invalid input', issues: v.flatten(parsed.issues) }, { status: 400 });
-	const { personId, metricId, entryDate, notes, tags } = parsed.output;
+	const { personId, metricId, entryDate, notes, tags, photo } = parsed.output;
 
-	const { season, error: seasonError } = getSeasonOrError();
-	if (seasonError) return seasonError;
+	// The date decides the season, so a late 2026 entry (or one queued offline) doesn't end up in 2027
+	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
+	if (!season) return json({ error: 'There is no season for this date' }, { status: 400 });
+
+	if (locals.role === 'participant') {
+		if (personId !== locals.personId) {
+			return json({ error: 'You can only log for yourself' }, { status: 403 });
+		}
+		if (season.id !== getActiveSeason()?.id || entryDate > localDateString()) {
+			return json({ error: 'Date must be within the current season and not in the future' }, { status: 400 });
+		}
+		const sporting = getAllMetrics().find((m) => m.is_active && m.name.toLowerCase() === 'sporting');
+		if (sporting && !getGoal(season.id, personId, sporting.id)) {
+			return json({ error: 'Set your sporting goal first' }, { status: 400 });
+		}
+	}
 
 	const normalized = normalizeSingleSportTag(metricId, tags);
 	if (!normalized.ok) {
 		return json({ error: normalized.error }, { status: 400 });
 	}
 
-	const entry = createEntry(season.id, personId, metricId, entryDate, notes, normalized.tags || undefined, 'tracker');
+	const photoBytes = photo ? decodePhoto(photo) : null;
+	if (photo && !photoBytes) return json({ error: 'Photo must be a JPEG of at most 350 KB' }, { status: 400 });
+	if (!photoBytes && photoRequired(season.year)) {
+		return json({ error: 'A photo is required as proof' }, { status: 400 });
+	}
+
+	const photoName = photoBytes ? savePhoto(photoBytes) : undefined;
+	let entry;
+	try {
+		entry = createEntry(season.id, personId, metricId, entryDate, notes, normalized.tags || undefined, photoName, locals.personId);
+	} catch (e) {
+		if (photoName) removePhoto(photoName);
+		throw e;
+	}
 	
 	// Check for new achievements
 	const newAchievements = checkAndUnlockAchievements(season.id, personId);
@@ -151,18 +184,28 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 		return json({ error: normalized.error }, { status: 400 });
 	}
 
-	updateEntry(id, personId, metricId, entryDate, locals.role || 'tracker', normalized.tags);
+	updateEntry(id, personId, metricId, entryDate, locals.role === 'admin' ? 'admin' : 'tracker', normalized.tags);
 	return json({ success: true });
 };
 
 export const DELETE: RequestHandler = async ({ request, locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'admin');
+	const deny = checkAuth(locals, 'tracker', 'admin', 'participant');
 	if (deny) return deny;
 
 	const parsed = v.safeParse(EntryDeleteSchema, await request.json());
 	if (!parsed.success) return json({ error: 'Invalid input', issues: v.flatten(parsed.issues) }, { status: 400 });
 	const { id, ids, action } = parsed.output;
-	const performedBy = locals.role || 'admin';
+
+	if (locals.role === 'participant') {
+		const entry = id ? getEntry(id) : undefined;
+		if (!entry || ids || action || entry.deleted_at || entry.person_id !== locals.personId || entry.season_id !== getActiveSeason()?.id) {
+			return json({ error: 'You can only delete your own entries' }, { status: 403 });
+		}
+		softDeleteEntry(entry.id, 'tracker', locals.personId);
+		return json({ success: true, action: 'deleted' });
+	}
+
+	const performedBy = locals.role === 'tracker' ? 'tracker' : 'admin';
 	
 	// Support undelete action
 	if (action === 'undelete') {

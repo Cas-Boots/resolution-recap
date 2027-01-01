@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getActivePeople, getCountriesVisitedForSeason, getCountriesStats } from '$lib/server/db';
+import { getViewedSeason, getActivePeople, getCountriesVisitedForSeason, getCountriesStats } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -7,7 +7,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		return { authorized: false };
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null, people: [], countriesVisited: [], countriesStats: [] };
 	}

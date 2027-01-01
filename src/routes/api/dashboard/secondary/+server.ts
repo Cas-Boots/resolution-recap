@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
-	getActiveSeason,
+	getViewedSeason,
 	getRecentEntries,
 	getDailyCountsForSparkline,
 	getTodayEntries,
@@ -15,7 +15,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return json({
 			recentEntries: [],

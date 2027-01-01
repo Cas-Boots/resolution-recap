@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
+	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
 	import { browser } from '$app/environment';
 	import { onMount } from 'svelte';
 	import { getRank, getRankDisplay } from '$lib/ranking';
@@ -212,9 +213,7 @@
 
 	function getDaysPassed(): number {
 		if (!data.season) return 0;
-		const now = new Date();
-		const yearStart = new Date(data.season.year, 0, 1);
-		return Math.max(1, Math.floor((now.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)));
+		return seasonDayOfYear(data.season.year);
 	}
 
 	// Normalize names to match baseline keys (Bastiaan -> Bas)
@@ -226,16 +225,17 @@
 		return normalizations[name] || name;
 	}
 
-	// Blended projection using 2025 baseline as prior
-	// Early in year: weighted toward 2025 baseline
+	// Blended projection using previous season baseline as prior
+	// Early in year: weighted toward that baseline
 	// As year progresses: shifts toward current pace
 	function getProjectedTotal(current: number, personName?: string): number {
 		if (!data.season) return current;
+		if (data.season.year < new Date().getFullYear()) return current; // finished: nothing left to project
 		const daysPassed = getDaysPassed();
 		
-		// Get 2025 baseline for this person (normalize name for lookup)
+		// Get baseline for this person (normalize name for lookup)
 		const normalizedName = personName ? normalizeName(personName) : '';
-		const baseline2025 = normalizedName ? (data.baselines2025?.[normalizedName]?.final_2025 || 0) : 0;
+		const baselineScore = normalizedName ? (data.baselines?.[normalizedName]?.final_score || 0) : 0;
 		
 		// Current pace projection
 		const currentPace = daysPassed > 0 ? (current / daysPassed) * 365 : 0;
@@ -249,8 +249,8 @@
 		const baselineWeight = 1 - currentWeight;
 		
 		// If we have a baseline, blend the projections
-		if (baseline2025 > 0) {
-			const blended = (baselineWeight * baseline2025) + (currentWeight * currentPace);
+		if (baselineScore > 0) {
+			const blended = (baselineWeight * baselineScore) + (currentWeight * currentPace);
 			return Math.round(blended);
 		}
 		
@@ -266,17 +266,17 @@
 		return Math.round((current / daysPassed) * 7 * 10) / 10; // One decimal
 	}
 
-	// Blended weekly pace using 2025 baseline as prior
+	// Blended weekly pace using previous season as prior
 	function getBlendedWeeklyPace(current: number, personName?: string): number {
 		if (!data.season) return 0;
 		const daysPassed = getDaysPassed();
 		
-		// Get 2025 baseline for this person (normalize name for lookup)
+		// Get baseline for this person (normalize name for lookup)
 		const normalizedName = personName ? normalizeName(personName) : '';
-		const baseline2025 = normalizedName ? (data.baselines2025?.[normalizedName]?.final_2025 || 0) : 0;
+		const baselineScore = normalizedName ? (data.baselines?.[normalizedName]?.final_score || 0) : 0;
 		
-		// 2025 weekly pace (assuming 52 weeks)
-		const baseline2025WeeklyPace = baseline2025 / 52;
+		// Baseline weekly pace (assuming 52 weeks)
+		const baselineScoreWeeklyPace = baselineScore / 52;
 		
 		// Current weekly pace
 		const currentWeeklyPace = daysPassed > 0 ? (current / daysPassed) * 7 : 0;
@@ -286,8 +286,8 @@
 		const currentWeight = daysPassed / (daysPassed + k);
 		const baselineWeight = 1 - currentWeight;
 		
-		if (baseline2025 > 0) {
-			const blended = (baselineWeight * baseline2025WeeklyPace) + (currentWeight * currentWeeklyPace);
+		if (baselineScore > 0) {
+			const blended = (baselineWeight * baselineScoreWeeklyPace) + (currentWeight * currentWeeklyPace);
 			return Math.round(blended * 10) / 10; // One decimal
 		}
 		
@@ -296,17 +296,17 @@
 		return Math.round(currentWeeklyPace * 10) / 10;
 	}
 
-	// Blended daily pace using 2025 baseline as prior
+	// Blended daily pace using previous season as prior
 	function getBlendedDailyPace(current: number, personName?: string): number {
 		if (!data.season) return 0;
 		const daysPassed = getDaysPassed();
 		
-		// Get 2025 baseline for this person (normalize name for lookup)
+		// Get baseline for this person (normalize name for lookup)
 		const normalizedName = personName ? normalizeName(personName) : '';
-		const baseline2025 = normalizedName ? (data.baselines2025?.[normalizedName]?.final_2025 || 0) : 0;
+		const baselineScore = normalizedName ? (data.baselines?.[normalizedName]?.final_score || 0) : 0;
 		
-		// 2025 daily pace
-		const baseline2025DailyPace = baseline2025 / 365;
+		// Baseline daily pace
+		const baselineScoreDailyPace = baselineScore / 365;
 		
 		// Current daily pace
 		const currentDailyPace = daysPassed > 0 ? current / daysPassed : 0;
@@ -316,8 +316,8 @@
 		const currentWeight = daysPassed / (daysPassed + k);
 		const baselineWeight = 1 - currentWeight;
 		
-		if (baseline2025 > 0) {
-			const blended = (baselineWeight * baseline2025DailyPace) + (currentWeight * currentDailyPace);
+		if (baselineScore > 0) {
+			const blended = (baselineWeight * baselineScoreDailyPace) + (currentWeight * currentDailyPace);
 			return Math.round(blended * 100) / 100; // Two decimals
 		}
 		
@@ -335,9 +335,9 @@
 		
 		let description = '';
 		if (currentWeight < 25) {
-			description = 'Mostly based on 2025';
+			description = `Mostly based on ${data.baselineYear}`;
 		} else if (currentWeight < 50) {
-			description = 'Blending 2025 + current';
+			description = `Blending ${data.baselineYear} + current`;
 		} else if (currentWeight < 75) {
 			description = 'Mostly current pace';
 		} else {
@@ -978,7 +978,7 @@ return { days: allDays, maxCount, weeks };
 							<div class="flex items-center gap-3">
 								<!-- Projection blend indicator -->
 								{#if daysPassed > 0}
-									<div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400" title="Projection uses a blend of 2025 baseline and current pace">
+									<div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400" title="Projection uses a blend of {data.baselineYear} baseline and current pace">
 										<span class="opacity-60">📊</span>
 										<span>{blendInfo.description}</span>
 										<span class="text-[10px] opacity-50">({blendInfo.currentWeight}% pace)</span>
@@ -1019,8 +1019,8 @@ return { days: allDays, maxCount, weeks };
 									{@const projected = getProjectedTotal(row.count, row.personName)}
 									{@const expectedRank = getProjectedRank(row.personId)}
 									{@const rankChange = rank - expectedRank}
-									{@const baseline2025 = data.baselines2025?.[normalizeName(row.personName)]?.final_2025 || 0}
-									{@const vsBaseline = baseline2025 > 0 ? projected - baseline2025 : null}
+									{@const baselineScore = data.baselines?.[normalizeName(row.personName)]?.final_score || 0}
+									{@const vsBaseline = baselineScore > 0 ? projected - baselineScore : null}
 									<a 
 										href="{base}/person/{row.personId}"
 										class="flex items-center px-4 py-3 gap-3 {rank === 1 ? 'bg-yellow-50 dark:bg-yellow-900/20' : ''} hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
@@ -1036,7 +1036,7 @@ return { days: allDays, maxCount, weeks };
 													<span>📈 {weeklyPace}/week → {projected}</span>
 													{#if vsBaseline !== null}
 														<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {vsBaseline > 0 ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : vsBaseline < 0 ? 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'}">
-															vs '25: {vsBaseline > 0 ? '+' : ''}{vsBaseline}
+															vs {data.baselineYear}: {vsBaseline > 0 ? '+' : ''}{vsBaseline}
 														</span>
 													{/if}
 												</div>
@@ -1111,8 +1111,8 @@ return { days: allDays, maxCount, weeks };
 								{@const today = new Date()}
 								{@const yearStart = new Date(data.season?.year || today.getFullYear(), 0, 1)}
 								{@const yearEnd = new Date(data.season?.year || today.getFullYear(), 11, 31)}
-								{@const totalDaysInYear = 365}
-								{@const daysPassed = Math.max(1, Math.floor((today.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)) + 1)}
+								{@const totalDaysInYear = daysInYear(data.season?.year || today.getFullYear())}
+								{@const daysPassed = getDaysPassed()}
 								{@const progressPercent = Math.min(100, (daysPassed / totalDaysInYear) * 100)}
 								{@const maxCurrent = Math.max(...(data.sportStatsByPerson || []).map(p => p.total), 1)}
 								{@const maxProjected = Math.max(...(data.sportStatsByPerson || []).map(p => Math.round((p.total / daysPassed) * totalDaysInYear)), maxCurrent * 1.5, 10)}
@@ -1145,15 +1145,15 @@ return { days: allDays, maxCount, weeks };
 										{#each data.sportStatsByPerson as person, i}
 											{@const color = personColors[i % personColors.length]}
 											{@const projected = getProjectedTotal(person.total, person.person_name)}
-											{@const baseline2025 = data.baselines2025?.[normalizeName(person.person_name)]?.final_2025 || 0}
+											{@const baselineScore = data.baselines?.[normalizeName(person.person_name)]?.final_score || 0}
 											{@const weeklyPace = getBlendedWeeklyPace(person.total, person.person_name)}
 											{@const sportingMetric = (data.metrics || []).find((m) => m.name.toLowerCase() === 'sporting')}
 											{@const sportingGoal = sportingMetric ? goalsMap.get(`${person.person_id}-${sportingMetric.id}`) : undefined}
 											{@const goalAchievedPercent = sportingGoal && sportingGoal > 0 ? Math.round((person.total / sportingGoal) * 100) : null}
-											{@const displayMax = Math.max(projected, baseline2025, maxCurrent * 2, 10)}
+											{@const displayMax = Math.max(projected, baselineScore, maxCurrent * 2, 10)}
 											{@const progressWidth = Math.min(100, (person.total / displayMax) * 100)}
 											{@const projectedWidth = Math.min(100, (projected / displayMax) * 100)}
-											{@const baseline2025Width = baseline2025 > 0 ? Math.min(100, (baseline2025 / displayMax) * 100) : 0}
+											{@const baselineScoreWidth = baselineScore > 0 ? Math.min(100, (baselineScore / displayMax) * 100) : 0}
 											
 											<div class="bg-white dark:bg-gray-700/50 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-gray-600">
 												<!-- Header -->
@@ -1195,12 +1195,12 @@ return { days: allDays, maxCount, weeks };
 																<span class="text-white text-xs font-bold drop-shadow">{person.total}</span>
 															{/if}
 														</div>
-														<!-- 2025 baseline marker -->
-														{#if baseline2025 > 0}
+														<!-- Previous season baseline marker -->
+														{#if baselineScore > 0}
 															<div 
 																class="absolute top-0 bottom-0 w-0.5 bg-amber-500 dark:bg-amber-400"
-																style="left: {baseline2025Width}%"
-																title="2025: {baseline2025}"
+																style="left: {baselineScoreWidth}%"
+																title="{data.baselineYear}: {baselineScore}"
 															></div>
 														{/if}
 														<!-- Projected marker -->
@@ -1217,8 +1217,8 @@ return { days: allDays, maxCount, weeks };
 													</div>
 													<div class="flex justify-between text-xs text-gray-400 mt-1">
 														<span>Current: {person.total}</span>
-														{#if baseline2025 > 0}
-															<span class="text-amber-600 dark:text-amber-400">'25: {baseline2025}</span>
+														{#if baselineScore > 0}
+															<span class="text-amber-600 dark:text-amber-400">{data.baselineYear}: {baselineScore}</span>
 														{/if}
 														<span>Projected: {projected}</span>
 													</div>
@@ -1244,8 +1244,8 @@ return { days: allDays, maxCount, weeks };
 														<div class="text-lg font-bold" style="color: {color}">{projected}</div>
 														<div class="text-xs text-gray-500 dark:text-gray-400">
 															year-end
-															{#if baseline2025 > 0}
-																{@const diff = projected - baseline2025}
+															{#if baselineScore > 0}
+																{@const diff = projected - baselineScore}
 																<span class="ml-1 {diff >= 0 ? 'text-green-500' : 'text-red-500'}">
 																	({diff >= 0 ? '+' : ''}{diff})
 																</span>
@@ -2030,7 +2030,7 @@ return { days: allDays, maxCount, weeks };
 					<div>
 						<h3 class="text-lg font-bold text-gray-800 dark:text-white">{t.stats?.previousSeasons || 'Previous Seasons'}</h3>
 						<p class="text-sm text-gray-600 dark:text-gray-400">
-							{t.stats?.seeHowWeDid || 'See how we did in 2024 (🎂 Cakes) and 2025 (🏃 Sporting)'}
+							{t.stats?.seeHowWeDid || 'See how we did in earlier years'}
 						</p>
 					</div>
 				</div>
@@ -2045,20 +2045,16 @@ return { days: allDays, maxCount, weeks };
 			
 			<!-- Quick preview of past winners -->
 			<div class="mt-4 pt-4 border-t border-amber-200 dark:border-amber-700 grid grid-cols-2 gap-4">
-				<div class="flex items-center gap-3">
-					<span class="text-2xl">🏃</span>
-					<div>
-						<div class="text-xs text-gray-500 dark:text-gray-400">2025 Winner</div>
-						<div class="font-semibold text-gray-800 dark:text-white">🥇 Cas (147)</div>
+				{#each (data.pastSeasons ?? []).slice(0, 2) as past}
+					{@const winners = past.results.filter((r) => r.rank === 1)}
+					<div class="flex items-center gap-3">
+						<span class="text-2xl">{past.metric_emoji}</span>
+						<div>
+							<div class="text-xs text-gray-500 dark:text-gray-400">{past.year} Winner</div>
+							<div class="font-semibold text-gray-800 dark:text-white">🥇 {winners.map((w) => w.person_name).join(' & ')} ({winners[0]?.score ?? 0})</div>
+						</div>
 					</div>
-				</div>
-				<div class="flex items-center gap-3">
-					<span class="text-2xl">🎂</span>
-					<div>
-						<div class="text-xs text-gray-500 dark:text-gray-400">2024 Winner</div>
-						<div class="font-semibold text-gray-800 dark:text-white">🥇 Joris (33)</div>
-					</div>
-				</div>
+				{/each}
 			</div>
 		</div>
 	{/if}

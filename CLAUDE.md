@@ -53,7 +53,8 @@ Copy `.env.example`. Required variables:
 ### Authentication
 
 `src/lib/server/auth.ts` implements PIN-based role auth:
-- Two roles: `tracker` (dashboard + add entries) and `admin` (bulk edit/delete, no sensitive stats).
+- Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person, only `/log` with their own entries and goal).
+- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data.
 - `POST /api/auth` validates a PIN against env vars, calls `signRole()` to produce an HMAC-SHA256 signed token, and sets an `auth_role` httpOnly cookie (30-day expiry).
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
 - In-memory rate limiter: 5 failed attempts per IP per 15 minutes.
@@ -69,6 +70,17 @@ All DB logic lives in `src/lib/server/db.ts` (~3100 lines). It exports typed que
 ### API Routes
 
 REST endpoints under `src/routes/api/`. All mutating operations are POST (not REST-idiomatic PUT/PATCH — this is intentional). Backup endpoints (`/api/backup/db`, `/api/export`) use Bearer token auth via `src/lib/server/backup-auth.ts`, separate from the PIN cookie system.
+
+### Seasons
+
+- `getActiveSeason()` is the season new participant entries go to; `getViewedSeason(locals)` is what tracker/admin pages show (the season switcher sets a `view_season` cookie). New tracker/admin pages should use the latter.
+- An entry's date decides its season, not the active season.
+- `src/lib/seasonRules.ts` holds the rules from 2027 on: photo proof for every entry, and sporting goals that are final after 7 January.
+- Finished seasons show up in the history automatically via `getHistoricalSeasons()`.
+
+### Photos
+
+`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. The daily backup does **not** include these files. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
 
 ### Offline Queue
 

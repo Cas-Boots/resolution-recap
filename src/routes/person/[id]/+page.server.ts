@@ -1,6 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getActiveMetrics, getActivePeople, getGoalsForSeason, getStreaks, getEntriesForSeasonInRange, getPersonAchievements, ACHIEVEMENTS, checkAndUnlockAchievements, getLegacyBadgesForPerson, getHistoricalSeasons, getPersonXPStats, getPersonalBests, getConsistencyScores, getCumulativeStats, getStreakWarnings, getSportStatsByPerson, getYearOverYearComparison, getPredictions } from '$lib/server/db';
+import { getViewedSeason, getActiveMetrics, getActivePeople, getGoalsForSeason, getStreaks, getEntriesForSeasonInRange, getPersonAchievements, ACHIEVEMENTS, checkAndUnlockAchievements, getLegacyBadgesForPerson, getHistoricalSeasons, getPersonXPStats, getPersonalBests, getConsistencyScores, getCumulativeStats, getStreakWarnings, getSportStatsByPerson, getYearOverYearComparison, getPredictions } from '$lib/server/db';
 import type { StreakData, PersonalBest, ConsistencyData } from '$lib/server/db';
+import { seasonDayOfYear } from '$lib/seasonRules';
 import { getPlayerStats } from '$lib/leveling';
 import { requireRole } from '$lib/server/auth';
 
@@ -12,7 +13,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		return { error: 'Invalid person ID' };
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return { authorized: true, season: null };
 	}
@@ -81,9 +82,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const playerStats = getPlayerStats(xpStats);
 
 	// Day-of-year helper for time-based aggregations
-	const now = new Date();
-	const yearStart = new Date(season.year, 0, 1);
-	const currentDayOfYear = Math.floor((now.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
+	const currentDayOfYear = seasonDayOfYear(season.year);
 
 	// New aggregations
 	const allPersonalBests = getPersonalBests(season.id);
@@ -124,7 +123,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 
 	return {
 		authorized: true,
-		role: locals.role,
+		role: locals.role === 'admin' ? ('admin' as const) : ('tracker' as const),
 		season,
 		person,
 		people,

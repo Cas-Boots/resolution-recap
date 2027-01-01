@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import {
-	getActiveSeason,
+	getViewedSeason,
 	getDailyStats,
 	getDayOfWeekStats,
 	getConsistencyScores,
@@ -24,7 +24,7 @@ export const GET: RequestHandler = async ({ locals, url }) => {
 		return json({ error: 'Invalid tab' }, { status: 400 });
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return json({ tab: tabParam, payload: {} });
 	}
