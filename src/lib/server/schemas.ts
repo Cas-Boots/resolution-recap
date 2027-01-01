@@ -62,6 +62,12 @@ export const GoalCreateSchema = v.object({
 	target: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_GOAL))
 });
 
+export const ProofReviewSchema = v.object({
+	ids: v.pipe(v.array(v.pipe(v.number(), v.integer())), v.minLength(1), v.maxLength(5000)),
+	status: v.picklist(['ok', 'rejected']),
+	note: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200)))
+});
+
 export const CountryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
 	countryCode: v.pipe(v.string(), v.length(2)),

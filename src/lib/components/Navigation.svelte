@@ -25,9 +25,11 @@
 	interface Props {
 		role: 'tracker' | 'admin';
 		onLogout: () => void;
+		/** Photos the tracker still has to look at */
+		proofToReview?: number;
 	}
 
-	let { role, onLogout }: Props = $props();
+	let { role, onLogout, proofToReview = 0 }: Props = $props();
 
 	const t = $derived(getT());
 	let darkMode = $state(false);
@@ -55,8 +57,8 @@
 		{ href: `${base}/history`, label: L('Historie', 'History'), icon: History }
 	]);
 
-	const secondaryLinks = $derived([
-		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera },
+	const secondaryLinks = $derived<{ href: string; label: string; icon: typeof House; badge?: number }[]>([
+		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera, badge: proofToReview },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
 		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
@@ -90,6 +92,12 @@
 	}
 </script>
 
+{#snippet count(n: number | undefined, classes = '')}
+	{#if n}
+		<span class="count {classes}"><span aria-hidden="true">{n > 99 ? '99+' : n}</span><span class="sr-only">, {n} {L('te bekijken', 'to review')}</span></span>
+	{/if}
+{/snippet}
+
 {#snippet preferences(buttonClass: string)}
 	<button type="button" onclick={toggleLocale} class={buttonClass}>
 		<Languages size={20} aria-hidden="true" />
@@ -109,7 +117,7 @@
 <nav aria-label={L('Hoofdmenu', 'Main menu')} class="hidden lg:block sticky top-0 z-40 bg-field text-white border-b border-white/20 print:hidden">
 	<div class="max-w-6xl mx-auto px-6 flex items-center h-14 gap-1">
 		<a href={mainLinks[0].href} class="font-extrabold text-xl mr-4">Recap</a>
-		{#each [...mainLinks, ...moreLinks] as link}
+		{#each [...mainLinks.map((l) => ({ ...l, badge: 0 })), ...moreLinks] as link}
 			<a
 				href={link.href}
 				aria-current={isActive(link.href) ? 'page' : undefined}
@@ -117,7 +125,7 @@
 					? 'border-gold font-bold'
 					: 'border-transparent font-medium text-white/85 hover:text-white'}"
 			>
-				{link.label}
+				{link.label}{@render count(link.badge, 'ml-1')}
 			</a>
 		{/each}
 		<div class="icon-only ml-auto flex">
@@ -149,7 +157,10 @@
 			aria-haspopup="dialog"
 			class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {moreActive ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
 		>
-			<Menu size={24} strokeWidth={moreActive ? 2.5 : 1.9} aria-hidden="true" />
+			<span class="relative">
+				<Menu size={24} strokeWidth={moreActive ? 2.5 : 1.9} aria-hidden="true" />
+				{#if moreLinks.length > 0}{@render count(proofToReview, 'absolute -top-1.5 left-3.5')}{/if}
+			</span>
 			<span class="text-xs">{L('Meer', 'More')}</span>
 		</button>
 	</div>
@@ -171,7 +182,7 @@
 				class="flex items-center gap-4 min-h-13 px-3 rounded-lg text-lg {isActive(link.href) ? 'bg-brand-50 text-brand-700 font-bold' : 'font-medium'}"
 			>
 				<Icon size={22} aria-hidden="true" />
-				{link.label}
+				{link.label}{@render count(link.badge, 'ml-auto')}
 			</a>
 		{/each}
 		<div class="flex gap-2 mt-3 pt-3 border-t border-gray-200">
@@ -188,6 +199,19 @@
 		height: 1px;
 		overflow: hidden;
 		clip-path: inset(50%);
+	}
+	.count {
+		display: inline-grid;
+		place-items: center;
+		min-width: 1.25rem;
+		height: 1.25rem;
+		padding: 0 0.3rem;
+		border-radius: 999px;
+		background: var(--color-alert);
+		color: #fff;
+		font-size: 0.75rem;
+		font-weight: 700;
+		line-height: 1;
 	}
 	.sheet {
 		width: 100%;

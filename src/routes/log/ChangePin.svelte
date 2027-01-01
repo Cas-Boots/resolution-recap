@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
+	import { isEasyPin } from '$lib/seasonRules';
 	import { L } from '$lib/stores/locale.svelte';
 
 	let open = $state(false);
@@ -12,6 +13,10 @@
 	async function save(event: SubmitEvent) {
 		event.preventDefault();
 		if (!valid) return;
+		if (isEasyPin(pin.trim())) {
+			error = L('Deze PIN is te makkelijk te raden. Kies een andere.', 'This PIN is too easy to guess. Choose another.');
+			return;
+		}
 		busy = true;
 		error = '';
 		try {
@@ -25,7 +30,7 @@
 				open = false;
 				pin = '';
 			} else if (res.status === 409) {
-				error = L('Deze PIN kan niet. Kies een andere, minder voorspelbare code.', 'This PIN is not possible. Choose another, less predictable code.');
+				error = L('Deze PIN kun je niet gebruiken. Kies een andere.', 'You can’t use this PIN. Choose another.');
 			} else if (res.status === 429) {
 				error = L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.');
 			} else {

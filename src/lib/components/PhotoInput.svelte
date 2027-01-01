@@ -6,9 +6,10 @@
 	interface Props {
 		/** Base64 JPEG, or null while nothing is chosen */
 		photo: string | null;
+		label?: string;
 	}
 
-	let { photo = $bindable() }: Props = $props();
+	let { photo = $bindable(), label }: Props = $props();
 
 	const t = $derived(getT());
 	let busy = $state(false);
@@ -33,7 +34,7 @@
 </script>
 
 <div>
-	<p class="font-semibold mb-2">{t.log.photo}</p>
+	<p class="font-semibold mb-2">{label ?? t.log.photo}</p>
 	<label
 		class="photo flex items-center gap-3 min-h-16 p-2 border-2 rounded-lg cursor-pointer font-medium {photo
 			? 'border-brand-400 bg-brand-50'

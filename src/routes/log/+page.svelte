@@ -19,6 +19,7 @@
 	import Tally from '$lib/components/Tally.svelte';
 	import SportPicker from '$lib/components/SportPicker.svelte';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
+	import PhotoRequest from './PhotoRequest.svelte';
 	import ChangePin from './ChangePin.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -81,6 +82,7 @@
 	async function saveGoal(event: SubmitEvent) {
 		event.preventDefault();
 		if (!newGoal || data.sportingMetricId === null) return;
+		if (data.goalLocked && !confirm(L(`Je doel van ${newGoal} is meteen definitief. Klopt het?`, `Your goal of ${newGoal} is final right away. Is it correct?`))) return;
 		busy = true;
 		error = '';
 		try {
@@ -192,12 +194,20 @@
 			<section class="card p-4 sm:p-6">
 				<h2 class="text-xl font-extrabold">{t.log.goalTitle} {data.season.year}</h2>
 				<p class="mt-1 text-gray-600">{t.log.goalIntro}</p>
+				{#if data.previous}<p class="mt-2 font-medium">{L(`In ${data.previous.year} sportte je ${data.previous.count} keer.`, `In ${data.previous.year} you worked out ${data.previous.count} times.`)}</p>{/if}
 				{@render goalForm()}
 				<p class="mt-4 text-gray-600">
 					{#if data.goalLocked}{t.log.goalOnce}{:else if data.goalDeadline}{t.log.goalUntil} {formatDate(data.goalDeadline)}.{/if}
 				</p>
 			</section>
 		{:else}
+			{#each data.photoRequests as request (request.id)}
+				<PhotoRequest
+					{request}
+					label={request.tags && request.metric_id === data.sportingMetricId ? sportLabel(request.tags) : metricLabel(request.metric_id)}
+					date={formatDate(request.entry_date)}
+				/>
+			{/each}
 			<form onsubmit={submit} class="card p-4 sm:p-6 space-y-7">
 				<fieldset>
 					<legend class="font-semibold mb-2">{t.log.what}</legend>

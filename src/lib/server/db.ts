@@ -153,6 +153,13 @@ function initializeSchema(database: DatabaseType) {
 		// File name of the photo proof, see photos.ts
 		database.exec(`ALTER TABLE entries ADD COLUMN photo TEXT DEFAULT NULL`);
 	}
+	if (!hasColumn(database, 'entries', 'proof_status')) {
+		// What the tracker thinks of the photo: NULL = not looked at yet, 'ok' or 'rejected' (with an optional reason)
+		database.exec(`ALTER TABLE entries ADD COLUMN proof_status TEXT DEFAULT NULL`);
+	}
+	if (!hasColumn(database, 'entries', 'proof_note')) {
+		database.exec(`ALTER TABLE entries ADD COLUMN proof_note TEXT DEFAULT NULL`);
+	}
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS entry_audit (
@@ -499,9 +506,13 @@ export interface Entry {
 	notes: string | null;
 	tags: string | null;
 	photo: string | null;
+	proof_status: ProofStatus | null;
+	proof_note: string | null;
 	deleted_at: string | null;
 	created_at: string;
 }
+
+export type ProofStatus = 'ok' | 'rejected';
 
 export interface EntryWithNames extends Entry {
 	person_name: string;
@@ -953,11 +964,34 @@ export function getEntry(id: number): Entry | undefined {
 	return db.prepare('SELECT * FROM entries WHERE id = ?').get(id) as Entry | undefined;
 }
 
+/** Photos of active people that the tracker has not looked at yet. */
+export function countProofToReview(seasonId: number): number {
+	const row = db.prepare(`
+		SELECT COUNT(*) as count FROM entries e JOIN people p ON e.person_id = p.id
+		WHERE e.season_id = ? AND e.deleted_at IS NULL AND p.is_active = 1 AND e.photo IS NOT NULL AND e.proof_status IS NULL
+	`).get(seasonId) as { count: number };
+	return row.count;
+}
+
+/** The tracker's verdict. Only entries that have a photo can get one. */
+export function setProofStatus(ids: number[], status: ProofStatus, note: string | null): void {
+	const update = db.prepare('UPDATE entries SET proof_status = ?, proof_note = ? WHERE id = ? AND photo IS NOT NULL AND deleted_at IS NULL');
+	db.transaction(() => {
+		for (const id of ids) update.run(status, note, id);
+	})();
+}
+
+/** Puts a new photo on an entry; it has to be reviewed again unless the tracker added it. */
+export function replaceEntryPhoto(entry: Entry, photo: string, byPersonId?: number): void {
+	db.prepare('UPDATE entries SET photo = ?, proof_status = ?, proof_note = NULL WHERE id = ?').run(photo, byPersonId ? null : 'ok', entry.id);
+	logAudit(entry.id, 'update', 'tracker', { photo: entry.photo }, { photo }, byPersonId);
+}
+
 export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photo?: string, byPersonId?: number): Entry {
 	const result = db.prepare(`
-		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo)
-		VALUES (?, ?, ?, ?, ?, ?, ?)
-	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null);
+		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, proof_status)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, photo && !byPersonId ? 'ok' : null); // the tracker has seen a photo they add themselves
 	
 	const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(result.lastInsertRowid) as Entry;
 	
@@ -1125,7 +1159,7 @@ export interface ImportData {
 	seasons?: Array<{ id: number; year: number; name: string; is_active: number; created_at: string }>;
 	people?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
 	metrics?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
-	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; created_at: string }>;
+	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; proof_status?: string | null; proof_note?: string | null; created_at: string }>;
 	entry_audit?: Array<{ id: number; entry_id: number; action: string; old_values: string | null; new_values: string | null; performed_at: string; performed_by: string; performed_by_person_id?: number | null }>;
 	goals?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; target: number; created_at: string; updated_at: string }>;
 	achievements?: Array<{ id: number; season_id: number; person_id: number; achievement_key: string; unlocked_at: string }>;
@@ -1204,12 +1238,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// Import entries
 		if (data.entries && data.entries.length > 0) {
 			const insertEntry = db.prepare(`
-				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, photo, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, photo, proof_status, proof_note, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			`);
 			for (const entry of data.entries) {
 				try {
-					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.photo ?? null, entry.created_at);
+					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.photo ?? null, entry.proof_status ?? null, entry.proof_note ?? null, entry.created_at);
 					imported.entries = (imported.entries || 0) + 1;
 				} catch (e) {
 					errors.push(`Entry ${entry.id}: ${(e as Error).message}`);

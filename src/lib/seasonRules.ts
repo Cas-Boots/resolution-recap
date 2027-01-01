@@ -40,6 +40,11 @@ export function seasonDayOfYear(year: number, now = new Date()): number {
 	return Math.min(daysInYear(year), Math.max(1, days));
 }
 
+/** True while an entry still needs a (new) photo from the person who logged it. */
+export function needsNewPhoto(entry: { photo: string | null; proof_status: string | null; entry_date: string }): boolean {
+	return photoRequired(Number(entry.entry_date.slice(0, 4))) && (!entry.photo || entry.proof_status === 'rejected');
+}
+
 export const MAX_GOAL = 999;
 
 /** A goal as typed: a whole number from 1 to MAX_GOAL, otherwise null. "12,5" is refused, not rounded. */
