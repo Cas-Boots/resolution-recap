@@ -3,6 +3,7 @@
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
+	import InstallCard from '#lib/components/InstallCard.svelte';
 	import ShareButton from '#lib/components/ShareButton.svelte';
 	import Tally from '#lib/components/Tally.svelte';
 	import { getT, L, toggleLocale } from '#lib/stores/locale.svelte.ts';
@@ -59,6 +60,7 @@
 				<ShareButton text={pin} variant="copy" />
 			</div>
 			<a href={resolve('log')} data-sveltekit-reload class="btn w-full h-14 mt-4 text-lg bg-gold text-gold-ink">{L('Ga verder', 'Continue')}</a>
+			<div class="mt-6"><InstallCard inviting /></div>
 		{:else if !data.valid}
 			<h1 class="text-4xl font-extrabold leading-tight">{L('Deze link werkt niet meer', 'This link no longer works')}</h1>
 			<p class="mt-3 text-lg text-white/85">{L('Vraag om een nieuwe uitnodigingslink, of log in met je PIN.', 'Ask for a new invite link, or log in with your PIN.')}</p>

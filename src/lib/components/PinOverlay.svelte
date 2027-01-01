@@ -1,4 +1,6 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
+	import { isOpenAsApp } from '#lib/install.svelte.ts';
 	import { login } from '#lib/login.ts';
 	import { L, toggleLocale, getT } from '#lib/stores/locale.svelte.ts';
 	import Tally from './Tally.svelte';
@@ -7,7 +9,12 @@
 	let pin = $state('');
 	let error = $state('');
 	let loading = $state(false);
+	let inApp = $state(false);
 	let input: HTMLInputElement | undefined = $state();
+
+	onMount(() => {
+		inApp = isOpenAsApp();
+	});
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
@@ -55,6 +62,12 @@
 			</button>
 		</form>
 
+		{#if inApp}
+			<!-- An iPhone keeps the login of the app apart from that of the browser -->
+			<p class="mt-6 font-semibold">
+				{L('Net op je beginscherm gezet? Log dan hier één keer in. PIN kwijt? In je browser kies je onderaan Loggen een nieuwe.', 'Just added it to your home screen? Then log in here once. Lost your PIN? In your browser you can choose a new one at the bottom of Log.')}
+			</p>
+		{/if}
 		<p class="mt-6 text-white/85">
 			{L('Eerste keer hier, of je PIN kwijt? Vraag degene die Recap beheert om de uitnodigingslink of een nieuwe PIN.', 'First time here, or lost your PIN? Ask whoever runs Recap for the invite link or a new PIN.')}
 		</p>

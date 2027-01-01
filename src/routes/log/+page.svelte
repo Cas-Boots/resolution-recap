@@ -18,6 +18,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Tally from '#lib/components/Tally.svelte';
+	import InstallCard from '#lib/components/InstallCard.svelte';
 	import NotifyCard from '#lib/components/NotifyCard.svelte';
 	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
@@ -181,6 +182,7 @@
 					{#if data.goalLocked}{t.log.goalOnce}{:else if data.goalDeadline}{t.log.goalUntil} {formatDate(data.goalDeadline)}.{/if}
 				</p>
 			</section>
+			<InstallCard inviting />
 		{:else}
 			{#each data.photoRequests as request (request.id)}
 				<PhotoRequest
@@ -190,6 +192,7 @@
 				/>
 			{/each}
 			<LogForm {data} year={data.season.year} />
+			<InstallCard inviting />
 			<NotifyCard inviting />
 
 			<section class="card p-4 sm:p-6">
@@ -259,6 +262,7 @@
 		<AvatarEditor person={{ id: data.personId, ...data.person }} />
 	</section>
 	<ChangePin />
+	<InstallCard />
 	<Account />
 </div>
 <PhotoButtons bind:this={adder} onphoto={(photo) => void sendPhoto(photo)} onfail={() => (error = t.log.photoFailed)} hidden max={MAX_PHOTOS - (addTo?.photos.length ?? 0)} />

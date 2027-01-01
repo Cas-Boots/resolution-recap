@@ -1,5 +1,6 @@
 import { resolve } from '$app/paths';
 import { callApi } from '#lib/api.ts';
+import { isApple, isOpenAsApp } from '#lib/install.svelte.ts';
 
 export type PushState = 'on' | 'off' | 'blocked' | 'install' | 'unsupported';
 
@@ -7,9 +8,7 @@ const registration = () => navigator.serviceWorker?.getRegistration();
 
 /** Where this phone stands with notifications. iPhones only allow them for an app on the home screen. */
 export async function pushState(): Promise<PushState> {
-	const installed = matchMedia('(display-mode: standalone)').matches;
-	const apple = /iPhone|iPad|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
-	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return apple && !installed ? 'install' : 'unsupported';
+	if (!('serviceWorker' in navigator) || !('PushManager' in window) || !('Notification' in window)) return isApple(navigator) && !isOpenAsApp() ? 'install' : 'unsupported';
 	if (Notification.permission === 'denied') return 'blocked';
 	const subscription = await (await registration())?.pushManager.getSubscription();
 	return subscription && Notification.permission === 'granted' ? 'on' : 'off';

@@ -154,6 +154,10 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 - `src/lib/server/reminders.ts` checks every five minutes whether somebody needs a reminder: no goal yet, the standings on Sunday evening, or a week without an entry (once per silence). At most one a day per person, kept in `reminders_sent`. People choose per phone (`push_subscriptions.photos` and `.reminders`).
 - iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
 
+### Home Screen
+
+`src/lib/install.svelte.ts` knows how Recap gets on the home screen of this phone: one tap when Chrome offers it (`app.html` catches `beforeinstallprompt`, which can come before the page has started), otherwise the steps for an iPhone, another Android browser or the browser inside another app. `InstallSteps` shows that. `InstallCard inviting` is the invitation on `/log` and after joining; after "Niet nu" it is folded up at the bottom of `/log`. Nothing shows on a computer or when the app is already there. An iPhone may ask for the PIN again in the app, so `PinOverlay` explains that.
+
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker/index.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
