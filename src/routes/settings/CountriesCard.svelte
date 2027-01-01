@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import X from '@lucide/svelte/icons/x';
@@ -66,7 +67,7 @@
 			{@const open = openPerson === person.id}
 			<li class="py-3">
 				<div class="flex items-center gap-3">
-					<span class="text-2xl" aria-hidden="true">{person.emoji}</span>
+					<span class="text-2xl"><Avatar name={person.name} emoji={person.emoji} /></span>
 					<div class="flex-1 min-w-0">
 						<h3 class="font-bold truncate">{person.name}</h3>
 						<p class="text-sm text-gray-600">

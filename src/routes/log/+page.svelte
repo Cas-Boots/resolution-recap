@@ -13,12 +13,15 @@
 	import { translateMetric } from '$lib/i18n';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { metricEmoji, sportFirst } from '$lib/metrics';
-	import { localDateString, photoRequired } from '$lib/seasonRules';
+	import { localDateString, MAX_GOAL, parseGoal, photoRequired } from '$lib/seasonRules';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
 	import SportPicker from '$lib/components/SportPicker.svelte';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
+	import PhotoRequest from './PhotoRequest.svelte';
+	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
+	import ChangePin from './ChangePin.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -26,7 +29,8 @@
 	const locale = $derived(getLocale());
 	const pending = $derived(getPendingEntriesCount());
 
-	let goalInput = $state<number | null>(null);
+	let goalInput = $state('');
+	const newGoal = $derived(parseGoal(goalInput));
 	let editingGoal = $state(false);
 	let metricId = $state<number | null>(null);
 	let sport = $state('');
@@ -78,14 +82,15 @@
 
 	async function saveGoal(event: SubmitEvent) {
 		event.preventDefault();
-		if (!goalInput || data.sportingMetricId === null) return;
+		if (!newGoal || data.sportingMetricId === null) return;
+		if (data.goalLocked && !confirm(L(`Je doel van ${newGoal} is meteen definitief. Klopt het?`, `Your goal of ${newGoal} is final right away. Is it correct?`))) return;
 		busy = true;
 		error = '';
 		try {
 			const res = await fetch(`${base}/api/goals`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId: data.personId, metricId: data.sportingMetricId, target: goalInput })
+				body: JSON.stringify({ personId: data.personId, metricId: data.sportingMetricId, target: newGoal })
 			});
 			if (!res.ok) error = t.log.saveFailed;
 			else editingGoal = false;
@@ -153,20 +158,24 @@
 	<form onsubmit={saveGoal} class="mt-4">
 		<label for="goal" class="block font-semibold mb-2">{L('Aantal keer sporten', 'Number of sessions')}</label>
 		<div class="flex gap-2">
-			<input id="goal" type="number" inputmode="numeric" min="1" max="999" required bind:value={goalInput} class="field score !w-32 h-14 text-3xl text-center" />
-			<button type="submit" disabled={busy || !goalInput} class="btn btn-solid h-14 flex-1 sm:flex-none">{L('Doel opslaan', 'Save goal')}</button>
+			<input id="goal" type="text" inputmode="numeric" autocomplete="off" required bind:value={goalInput} aria-invalid={goalInput.trim() && !newGoal ? true : undefined} aria-describedby="goal-hint" class="field score !w-32 h-14 text-3xl text-center" />
+			<button type="submit" disabled={busy || !newGoal} class="btn btn-solid h-14 flex-1 sm:flex-none">{L('Doel opslaan', 'Save goal')}</button>
 		</div>
-		{#if goalInput}
+		<div id="goal-hint" role="status">
+		{#if goalInput.trim() && !newGoal}
+			<p class="mt-2 text-danger-700 font-medium">{L(`Vul een heel getal in van 1 tot en met ${MAX_GOAL}.`, `Enter a whole number from 1 to ${MAX_GOAL}.`)}</p>
+		{:else if newGoal}
 			<p class="mt-2 text-gray-600">
 				{L('Dat is gemiddeld', 'That is about')}
-				{(goalInput / 52).toLocaleString(getDateLocale(), { maximumFractionDigits: 1 })}
+				{(newGoal / 52).toLocaleString(getDateLocale(), { maximumFractionDigits: 1 })}
 				{L('keer per week.', 'times a week.')}
 			</p>
 		{/if}
+		</div>
 	</form>
 {/snippet}
 
-<PageHeader title="{data.person.emoji ?? ''} {data.person.name}" subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
+<PageHeader title={data.person.name} person={data.person} subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
 	{#if data.season && data.goal !== null}
 		<p class="mt-5 flex flex-wrap items-baseline gap-x-3">
 			<span class="score text-6xl">{data.sportingCount}</span>
@@ -186,12 +195,20 @@
 			<section class="card p-4 sm:p-6">
 				<h2 class="text-xl font-extrabold">{t.log.goalTitle} {data.season.year}</h2>
 				<p class="mt-1 text-gray-600">{t.log.goalIntro}</p>
+				{#if data.previous}<p class="mt-2 font-medium">{L(`In ${data.previous.year} sportte je ${data.previous.count} keer.`, `In ${data.previous.year} you worked out ${data.previous.count} times.`)}</p>{/if}
 				{@render goalForm()}
 				<p class="mt-4 text-gray-600">
 					{#if data.goalLocked}{t.log.goalOnce}{:else if data.goalDeadline}{t.log.goalUntil} {formatDate(data.goalDeadline)}.{/if}
 				</p>
 			</section>
 		{:else}
+			{#each data.photoRequests as request (request.id)}
+				<PhotoRequest
+					{request}
+					label={request.tags && request.metric_id === data.sportingMetricId ? sportLabel(request.tags) : metricLabel(request.metric_id)}
+					date={formatDate(request.entry_date)}
+				/>
+			{/each}
 			<form onsubmit={submit} class="card p-4 sm:p-6 space-y-7">
 				<fieldset>
 					<legend class="font-semibold mb-2">{t.log.what}</legend>
@@ -264,11 +281,16 @@
 						{#if editingGoal}
 							{@render goalForm()}
 						{:else}
-							<button type="button" class="btn btn-quiet mt-3" onclick={() => { goalInput = data.goal; editingGoal = true; }}>{t.log.changeGoal}</button>
+							<button type="button" class="btn btn-quiet mt-3" onclick={() => { goalInput = String(data.goal ?? ''); editingGoal = true; }}>{t.log.changeGoal}</button>
 						{/if}
 					{/if}
 				</section>
 			{/if}
 		{/if}
 	{/if}
+	<section class="card p-4 sm:p-6">
+		<h2 class="text-lg font-bold mb-3">{L('Je profielfoto', 'Your profile photo')}</h2>
+		<AvatarEditor person={{ id: data.personId, ...data.person }} />
+	</section>
+	<ChangePin />
 </div>

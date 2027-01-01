@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { base } from '$app/paths';
 	import ImageIcon from '@lucide/svelte/icons/image';
 	import { getMedal } from '$lib/ranking';
@@ -72,7 +73,7 @@
 								<span aria-hidden="true">{getMedal(row.rank)}</span><span class="sr-only">{row.rank}.</span>
 							</span>
 							<span class="min-w-0 flex-1">
-								<span class="block truncate {first ? 'text-2xl font-extrabold' : 'text-lg font-bold'}">{row.emoji} {row.name}</span>
+								<span class="block truncate {first ? 'text-2xl font-extrabold' : 'text-lg font-bold'}"><Avatar name={row.name} emoji={row.emoji} /> {row.name}</span>
 							</span>
 							<span class="score {first ? 'text-6xl' : 'text-4xl'}">{row.count}</span>
 						</span>
@@ -90,7 +91,7 @@
 					<a href="{base}/person/{row.id}" class="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-gray-50">
 						<span class="w-10 shrink-0 text-center font-bold text-gray-600">{row.count > 0 ? row.rank : ''}</span>
 						<span class="min-w-0 flex-1">
-							<span class="block truncate font-semibold">{row.emoji} {row.name}</span>
+							<span class="block truncate font-semibold"><Avatar name={row.name} emoji={row.emoji} /> {row.name}</span>
 							{#if row.count > 0 && detail(row)}<span class="block text-sm text-balance text-gray-600">{detail(row)}</span>{/if}
 						</span>
 						<span class="score text-2xl {row.count ? '' : 'text-gray-500'}">{row.count}</span>

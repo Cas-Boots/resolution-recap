@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { L } from '$lib/stores/locale.svelte';
+	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
 	import { send } from './api';
 
 	interface Props {
@@ -21,13 +22,14 @@
 	let error = $state('');
 
 	async function save(input: HTMLInputElement) {
-		const value = input.value.trim() === '' ? 0 : Number(input.value);
+		const text = input.value.trim();
+		const value = text === '' || text === '0' ? 0 : parseGoal(text);
 		const reset = () => (input.value = target === null ? '' : String(target));
 		error = '';
 		saved = false;
 		if (value === (target ?? 0)) return reset();
-		if (!Number.isInteger(value) || value < 0 || value > 999) {
-			error = L('Vul een heel getal in van 1 tot en met 999.', 'Enter a whole number from 1 to 999.');
+		if (value === null) {
+			error = L(`Vul een heel getal in van 1 tot en met ${MAX_GOAL}.`, `Enter a whole number from 1 to ${MAX_GOAL}.`);
 			return;
 		}
 		if (value === 0 && !confirm(L(`Het doel van ${personName} weghalen?`, `Remove ${personName}'s goal?`))) return reset();
@@ -60,10 +62,9 @@
 {:else}
 	<div class="text-right">
 		<input
-			type="number"
+			type="text"
 			inputmode="numeric"
-			min="0"
-			max="999"
+			autocomplete="off"
 			value={target ?? ''}
 			placeholder="–"
 			aria-label={`${metricLabel}: ${L(`doel van ${personName}`, `goal for ${personName}`)}`}

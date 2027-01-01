@@ -118,7 +118,7 @@
 				</div>
 			</header>
 		{:else}
-			<Navigation {role} onLogout={handleLogout} />
+			<Navigation {role} proofToReview={data.proofToReview} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">

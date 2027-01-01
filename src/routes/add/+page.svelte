@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import { onMount } from 'svelte';
@@ -160,7 +161,7 @@
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 				{#each data.people ?? [] as p (p.id)}
 					<button type="button" class="chip" aria-pressed={personId === p.id} onclick={() => (personId = p.id)}>
-						<span aria-hidden="true">{p.emoji || '👤'}</span>
+						<Avatar name={p.name} emoji={p.emoji} />
 						<span class="truncate">{p.name}</span>
 					</button>
 				{/each}

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PersonalRecord, Prediction, YearOverYearComparison } from '$lib/server/db';
 	import { L } from '$lib/stores/locale.svelte';
 	import { daysInYear } from '$lib/seasonRules';
@@ -80,7 +81,7 @@
 			{#each rows as row (row.name)}
 				<li class="p-4 sm:px-5">
 					<div class="flex items-start gap-3">
-						<span class="text-2xl">{row.emoji}</span>
+						<span class="text-2xl"><Avatar name={row.name} emoji={row.emoji} /></span>
 						<div class="min-w-0 flex-1">
 							<p class="font-bold text-gray-900">{row.name}</p>
 							{#if row.difference !== null}

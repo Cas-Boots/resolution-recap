@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { isCake } from '$lib/metrics';
 	import { L } from '$lib/stores/locale.svelte';
 	import MetricChips from './MetricChips.svelte';
@@ -47,7 +48,7 @@
 					<th class="w-9 sm:w-24"><span class="sr-only">{L('Maand', 'Month')}</span></th>
 					{#each people as person (person.id)}
 						<th scope="col" class="min-w-10 overflow-hidden pb-1 font-semibold">
-							<span class="block text-xl leading-tight" aria-hidden="true">{person.emoji}</span>
+							<span class="block text-xl leading-tight"><Avatar name={person.name} emoji={person.emoji} /></span>
 							<span class="block truncate [font-stretch:80%] sm:[font-stretch:100%]">{person.name}</span>
 						</th>
 					{/each}

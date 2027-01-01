@@ -53,7 +53,7 @@
 		{#if pin && chosen}
 			<h1 class="text-4xl font-extrabold leading-tight">{L(`Je bent binnen, ${chosen.name}`, `You’re in, ${chosen.name}`)}</h1>
 			<p class="mt-3 text-lg text-white/85">
-				{L('Op deze telefoon blijf je ingelogd. Bewaar je PIN voor als je ergens anders wilt inloggen. Je ziet hem alleen nu.', 'You stay logged in on this phone. Keep your PIN for logging in somewhere else. You only see it now.')}
+				{L('Op deze telefoon blijf je ingelogd. Bewaar je PIN voor als je ergens anders wilt inloggen. Je kunt hem later zelf wijzigen.', 'You stay logged in on this phone. Keep your PIN for logging in somewhere else. You can change it later.')}
 			</p>
 			<div class="mt-6 rounded-lg bg-surface text-gray-900 p-4" role="status">
 				<p class="text-sm">{L('Jouw PIN', 'Your PIN')}</p>

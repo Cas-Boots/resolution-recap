@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
@@ -144,7 +145,7 @@
 			{#each startList as person (person.id)}
 				<li class="border-t">
 					<a href="{base}/person/{person.id}" class="flex min-h-12 items-center gap-2">
-						<span class="min-w-0 flex-1 truncate font-semibold">{person.emoji} {person.name}</span>
+						<span class="min-w-0 flex-1 truncate font-semibold"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span>
 						{#if data.baselines[person.id] !== undefined}
 							<b>{data.baselines[person.id]}</b>
 						{/if}

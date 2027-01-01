@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { HistoricalSeason } from '$lib/server/db';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
@@ -44,7 +45,7 @@
 {#each winners as winner}
 	<div class="rounded-lg bg-gold-50 p-4">
 		<div class="flex items-center gap-3">
-			<span class="text-3xl">{winner.person_emoji}</span>
+			<span class="text-3xl"><Avatar name={winner.person_name} emoji={winner.person_emoji} size="1.6em" /></span>
 			<div class="min-w-0 flex-1">
 				<p class="text-xl font-bold text-gray-900">{winner.person_name}</p>
 				<p class="text-sm text-gray-700">🥇 {L('Winnaar', 'Winner')}</p>
@@ -62,7 +63,7 @@
 	{#each others as result}
 		<li class="grid grid-cols-[2rem_7rem_1fr_3rem] items-center gap-2 py-2">
 			<span class="text-center text-gray-600">{result.score === null ? '' : getMedal(result.rank) || result.rank}</span>
-			<span class="truncate font-medium text-gray-900">{result.person_emoji} {result.person_name}</span>
+			<span class="truncate font-medium text-gray-900"><Avatar name={result.person_name} emoji={result.person_emoji} /> {result.person_name}</span>
 			{#if result.score === null}
 				<span class="col-span-2 text-right text-sm text-gray-600">{L('Niet bijgehouden', 'Not recorded')}</span>
 			{:else}

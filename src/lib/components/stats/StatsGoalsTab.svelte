@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { base } from '$app/paths';
 	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
 	import { L } from '$lib/stores/locale.svelte';
@@ -78,7 +79,7 @@
 				<li>
 					<a href="{base}/person/{row.id}" class="block py-3">
 						<span class="flex items-baseline justify-between gap-3">
-							<span class="min-w-0 truncate font-semibold">{row.emoji} {row.name}</span>
+							<span class="min-w-0 truncate font-semibold"><Avatar name={row.name} emoji={row.emoji} /> {row.name}</span>
 							<span class="whitespace-nowrap text-gray-600">
 								<span class="score text-xl text-gray-900">{row.count}</span>
 								{L('van', 'of')} {row.target}

@@ -45,7 +45,7 @@
 			</div>
 			<div class="rounded-lg bg-danger-50 text-danger-800 px-3 py-2.5">
 				<dt class="font-semibold">{L('Zit er niet in: foto’s', 'Not included: photos')}</dt>
-				<dd class="text-sm mt-0.5">{L('De foto’s staan alleen op de server, in de map photos naast de database. Gaat de server verloren, dan zijn ze weg. Kopieer die map dus af en toe zelf.', 'Photos only exist on the server, in the photos folder next to the database. If the server is lost, so are they. Copy that folder yourself now and then.')}</dd>
+				<dd class="text-sm mt-0.5">{L('De foto’s staan alleen op de server, in de map photos naast de database. Gaat de server verloren, dan zijn ze weg. De tracker kan ze downloaden bij Bewijs. Doe dat af en toe.', 'Photos only exist on the server, in the photos folder next to the database. If the server is lost, so are they. The tracker can download them under Proof. Do that now and then.')}</dd>
 			</div>
 			<div>
 				<dt class="font-semibold">{L('Zit er niet in: PIN’s', 'Not included: PINs')}</dt>

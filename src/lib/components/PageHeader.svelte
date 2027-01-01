@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SeasonSwitcher from './SeasonSwitcher.svelte';
@@ -6,6 +7,8 @@
 	interface Props {
 		title: string;
 		subtitle?: string;
+		/** The person this page is about: their photo or emoji goes before the title */
+		person?: { name: string; emoji?: string | null };
 		/** Buttons next to the title. They sit on green: use .on-field */
 		actions?: Snippet;
 		/** Anything below the title, still on the green field */
@@ -14,7 +17,7 @@
 		seasonMenu?: boolean;
 	}
 
-	let { title, subtitle, actions, children, seasonMenu = true }: Props = $props();
+	let { title, subtitle, person, actions, children, seasonMenu = true }: Props = $props();
 
 	const seasonSwitch = $derived(page.data.seasonSwitch);
 </script>
@@ -24,7 +27,10 @@
 <header class="page-header text-white print:hidden">
 	<div class="flex flex-wrap items-center gap-x-4 gap-y-3">
 		<div class="min-w-0 flex-1 basis-40">
-			<h1 class="text-[1.75rem] sm:text-4xl font-extrabold leading-tight break-words">{title}</h1>
+			<h1 class="text-[1.75rem] sm:text-4xl font-extrabold leading-tight break-words {person ? 'flex items-center gap-3' : ''}">
+				{#if person}<Avatar name={person.name} emoji={person.emoji} size="3.5rem" />{/if}
+				<span class="min-w-0">{title}</span>
+			</h1>
 			{#if subtitle}<p class="mt-1 text-white/85 max-w-prose">{subtitle}</p>{/if}
 		</div>
 		<div class="flex flex-wrap items-center gap-2">

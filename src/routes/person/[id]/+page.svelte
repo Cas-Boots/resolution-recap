@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -94,7 +95,7 @@
 		<div class="flex flex-wrap gap-2">
 			{#each data.people as other (other.id)}
 				{#if other.id !== data.person?.id}
-					<a href="{base}/person/{other.id}{activeTab === 'overview' ? '' : `?tab=${activeTab}`}" class="chip">{other.emoji} {other.name}</a>
+					<a href="{base}/person/{other.id}{activeTab === 'overview' ? '' : `?tab=${activeTab}`}" class="chip"><Avatar name={other.name} emoji={other.emoji} /> {other.name}</a>
 				{/if}
 			{/each}
 		</div>
@@ -110,7 +111,7 @@
 {:else}
 	{@const season = data.season}
 	{@const person = data.person}
-	<PageHeader title="{person.emoji} {person.name}">
+	<PageHeader title={person.name} {person}>
 		{#snippet actions()}
 			{@render back()}
 			{#if data.role === 'tracker'}

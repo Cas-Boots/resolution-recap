@@ -1,10 +1,12 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import ShareButton from '$lib/components/ShareButton.svelte';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
+	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
 	import GoalField from './GoalField.svelte';
 	import { send } from './api';
 
@@ -158,7 +160,7 @@
 		{#each active as person (person.id)}
 			<li class="py-3">
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
-					<span class="text-2xl" aria-hidden="true">{person.emoji}</span>
+					<span class="text-2xl"><Avatar name={person.name} emoji={person.emoji} /></span>
 					<div class="flex-1 min-w-0">
 						<h3 class="font-bold truncate">{person.name}</h3>
 						<p class="text-sm {hasPin(person.id) ? 'text-gray-600' : 'text-danger-600 font-medium'}">
@@ -203,6 +205,7 @@
 							if (editing) void updatePerson(person, { name: editing.name, emoji: editing.emoji });
 						}}
 					>
+						<AvatarEditor {person} />
 						<div class="grid grid-cols-[4.5rem_minmax(0,1fr)] gap-2">
 							<label class="text-sm font-medium">
 								Emoji

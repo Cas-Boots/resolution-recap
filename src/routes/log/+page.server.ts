@@ -1,9 +1,9 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getGoal } from '$lib/server/db';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getGoal, getSeasonByYear } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
-import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
+import { goalChangeDeadline, goalsLocked, localDateString, needsNewPhoto } from '$lib/seasonRules';
 
 // The participant's own page. Only return their own data: the group standings stay a surprise.
 export const load: PageServerLoad = async ({ locals }) => {
@@ -18,6 +18,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
 	const entries = season ? getEntriesForPerson(season.id, personId, 1000) : [];
 
+	const previous = season ? getSeasonByYear(season.year - 1) : undefined;
+	const previousCount = previous ? getEntriesForPerson(previous.id, personId, 1000).filter((e) => e.metric_id === sporting?.id).length : 0;
+
 	return {
 		person: { name: person.name, emoji: person.emoji },
 		personId,
@@ -29,6 +32,15 @@ export const load: PageServerLoad = async ({ locals }) => {
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalLocked: season ? goalsLocked(season.year, today) : false,
 		sportingCount: entries.filter((e) => e.metric_id === sporting?.id).length,
+		previous: previous && previousCount > 0 ? { year: previous.year, count: previousCount } : null,
+		photoRequests: entries.filter(needsNewPhoto).map((e) => ({
+			id: e.id,
+			metric_id: e.metric_id,
+			entry_date: e.entry_date,
+			tags: e.tags,
+			rejected: e.proof_status === 'rejected',
+			reason: e.proof_note
+		})),
 		entries: entries.slice(0, 30).map((e) => ({
 			id: e.id,
 			metric_id: e.metric_id,

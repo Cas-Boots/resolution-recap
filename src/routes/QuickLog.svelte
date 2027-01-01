@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { onMount } from 'svelte';
 	import { base } from '$app/paths';
 	import { createEntryWithOfflineFallback } from '$lib/stores/offlineQueue.svelte';
@@ -83,7 +84,7 @@
 <dialog bind:this={dialog} {onclose} onclick={(e) => e.target === dialog && dialog.close()} aria-labelledby="quick-log-title" class="bg-surface text-gray-800">
 	<form onsubmit={submit} class="p-5 space-y-5 safe-area-bottom">
 		<h2 id="quick-log-title" class="text-2xl font-extrabold">
-			{person.emoji}
+			<Avatar name={person.name} emoji={person.emoji} />
 			{person.name}: {translateMetric(metric.name, getLocale(), metric.name_nl).toLowerCase()}
 		</h2>
 

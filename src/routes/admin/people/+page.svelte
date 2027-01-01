@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -33,7 +34,7 @@
 		{#each data.participants as p (p.id)}
 			<li>
 				<a href="{base}/person/{p.id}" class="flex items-center gap-3 p-4 hover:bg-gray-50">
-					<span class="text-3xl" aria-hidden="true">{p.emoji}</span>
+					<span class="text-3xl"><Avatar name={p.name} emoji={p.emoji} /></span>
 					<div class="flex-1 min-w-0 sm:flex sm:items-center sm:gap-6">
 						<div class="min-w-0 sm:flex-1">
 							<h2 class="font-bold truncate">{p.name}</h2>
