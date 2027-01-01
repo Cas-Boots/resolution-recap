@@ -92,7 +92,15 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 ### i18n
 
-Two locales: `en` and `nl`. Translation keys are defined in `src/lib/i18n.ts`. The active locale is a Svelte store in `src/lib/stores/locale.ts`; components subscribe to it directly.
+Two locales: `nl` (default) and `en`, kept in a cookie so the server renders the right language. Use `L('nl', 'en')` from `src/lib/stores/locale.svelte.ts` for text in a component and `getT()` for shared keys in `src/lib/i18n.ts`. Dutch achievement texts are in `src/lib/components/person/achievements.ts`.
+
+### Design
+
+- `src/app.css` holds the colours and the shared classes (`.btn`, `.card`, `.chip`, `.field`, `.score`). Colour scales flip in dark mode by themselves, so do not write `dark:` variants.
+- Green is sport and actions, berry is cake, gold is only for winners, records and the past-season marker, danger is for deleting and falling behind.
+- Every page starts with `PageHeader` (title, actions, season menu). Scores are drawn as tally marks with `Tally`. Icons come from `@lucide/svelte`.
+- Weeks start on Monday and "today" is Dutch time (`TZ` in the Dockerfile). Use `localDateString()` and `getWeekKey()` in `db.ts`, never `toISOString()` for a date.
+- The country map draws its own outlines from `src/routes/countries/world.json` (world-countries, ODbL: keep the credit).
 
 ## Deployment
 

@@ -1,198 +1,58 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import ShareButton from '$lib/components/ShareButton.svelte';
+	import { L } from '$lib/stores/locale.svelte';
+	import { callMessages, teaserMessage, type Section } from './messages';
 
-	interface Props {
-		data: PageData;
-	}
+	let { data }: { data: PageData } = $props();
 
-	let { data }: Props = $props();
+	const messages = $derived.by(() => {
+		if (!data.season) return [];
+		const { year } = data.season;
+		return [
+			...data.teasers.map((teaser) => teaserMessage(teaser, data.finished, year)),
+			...callMessages(data.finished, year, new Date().getDay(), data.teasers.some((teaser) => teaser.kind === 'today'))
+		];
+	});
 
-	let copiedIndex = $state<number | null>(null);
-	let filterCategory = $state<string>('all');
-
-	const categories = [
-		{ value: 'all', label: 'All', emoji: '📋' },
-		{ value: 'aggregate', label: 'Group Stats', emoji: '📊' },
-		{ value: 'streak', label: 'Streaks', emoji: '🔥' },
-		{ value: 'milestone', label: 'Milestones', emoji: '🎯' },
-		{ value: 'movement', label: 'Rankings', emoji: '🏁' },
-		{ value: 'mystery', label: 'Cryptic', emoji: '🤫' },
-		{ value: 'challenge', label: 'Challenges', emoji: '💪' }
-	];
-
-	const filteredTeasers = $derived(
-		filterCategory === 'all' 
-			? data.teasers 
-			: data.teasers?.filter(t => t.category === filterCategory) || []
+	const sections = $derived(
+		([
+			['now', L('Nu aan de hand', 'Happening now')],
+			['milestone', L('Mijlpalen', 'Milestones')],
+			['race', L('De strijd', 'The race')],
+			['call', L('Oproepen', 'Calls to the group')]
+		] as [Section, string][])
+			.map(([id, title]) => ({ id, title, messages: messages.filter((m) => m.section === id) }))
+			.filter((section) => section.messages.length > 0)
 	);
-
-	async function copyToClipboard(text: string, index: number) {
-		try {
-			await navigator.clipboard.writeText(text);
-			copiedIndex = index;
-			setTimeout(() => {
-				copiedIndex = null;
-			}, 2000);
-		} catch (err) {
-			console.error('Failed to copy:', err);
-		}
-	}
-
-	function getCategoryColor(category: string): string {
-		switch (category) {
-			case 'aggregate': return 'bg-brand-100 text-brand-700 ';
-			case 'streak': return 'bg-gold-100 text-gold-700 ';
-			case 'milestone': return 'bg-brand-100 text-brand-700 ';
-			case 'movement': return 'bg-brand-100 text-brand-700 ';
-			case 'mystery': return 'bg-gray-100 text-gray-700 ';
-			case 'challenge': return 'bg-danger-100 text-danger-700 ';
-			default: return 'bg-gray-100 text-gray-700';
-		}
-	}
 </script>
 
-<div class="space-y-6">
-	{#if data.authorized === false}
-		<div class="bg-surface rounded-2xl p-8 text-center">
-			<div class="text-6xl mb-4">🔒</div>
-			<p class="text-gray-500 ">Please log in to view teasers.</p>
-		</div>
-	{:else}
-	<div class="bg-surface rounded-2xl p-6">
-		<h1 class="text-2xl font-bold text-gray-800 mb-2">📱 WhatsApp Teasers</h1>
-		<p class="text-gray-500 ">
-			Share these cryptic messages in your group chat without revealing who's who!
-		</p>
-	</div>
+<PageHeader
+	title="Teasers"
+	subtitle={L('Berichten voor de groepsapp die niet verklappen wie het is.', 'Messages for the group chat that do not give away who it is.')}
+/>
 
-	{#if data.stats}
-		<!-- Quick Stats (for your reference only) -->
-		<div class="bg-solid rounded-2xl p-6 text-white">
-			<h2 class="text-lg font-bold mb-4 opacity-90">📊 Your Reference Stats</h2>
-			<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
-				<div class="bg-white/10 rounded-xl p-3">
-					<div class="text-2xl font-bold">{data.stats.totalEntries}</div>
-					<div class="text-xs opacity-80">Total Entries</div>
-				</div>
-				<div class="bg-white/10 rounded-xl p-3">
-					<div class="text-2xl font-bold">{data.stats.todayEntries}</div>
-					<div class="text-xs opacity-80">Today</div>
-				</div>
-				<div class="bg-white/10 rounded-xl p-3">
-					<div class="text-2xl font-bold">{data.stats.weekEntries}</div>
-					<div class="text-xs opacity-80">This Week</div>
-				</div>
-				<div class="bg-white/10 rounded-xl p-3">
-					<div class="text-2xl font-bold">🔥 {data.stats.maxStreak}</div>
-					<div class="text-xs opacity-80">Best Streak</div>
-				</div>
-			</div>
-			<p class="text-xs mt-4 opacity-60 text-center">This info is for you only - don't share these exact numbers!</p>
-		</div>
-	{/if}
-
-	<!-- Category Filter -->
-	<div class="flex flex-wrap gap-2">
-		{#each categories as cat}
-			<button
-				onclick={() => filterCategory = cat.value}
-				class="px-4 py-2 rounded-full text-sm font-medium transition-all {filterCategory === cat.value 
-					? 'bg-solid text-white ' 
-					: 'bg-surface text-gray-600 hover:bg-gray-100 '}"
-			>
-				{cat.emoji} {cat.label}
-			</button>
+{#if !data.season}
+	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. The admin can create one.')}</p>
+{:else}
+	<div class="space-y-6">
+		{#each sections as section (section.id)}
+			<section class="card p-4 sm:p-5">
+				<h2 class="text-lg font-bold">{section.title}</h2>
+				<ul class="divide-y">
+					{#each section.messages as { text } (text)}
+						{@const [title, body] = text.split('\n')}
+						<li class="py-4 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-3">
+							<p class="flex-1">
+								<strong class="block">{title.replaceAll('*', '')}</strong>
+								<span class="text-gray-700">{body}</span>
+							</p>
+							<ShareButton {text} />
+						</li>
+					{/each}
+				</ul>
+			</section>
 		{/each}
 	</div>
-
-	<!-- Teaser Cards -->
-	{#if filteredTeasers.length === 0}
-		<div class="bg-surface rounded-xl p-8 text-center text-gray-500 ">
-			No teasers available for this category yet. Log more entries to unlock more teasers!
-		</div>
-	{:else}
-		<div class="space-y-4">
-			{#each filteredTeasers as teaser, i}
-				<div class="bg-surface rounded-xl overflow-hidden">
-					<div class="p-4">
-						<div class="flex items-start gap-3">
-							<span class="text-3xl">{teaser.emoji}</span>
-							<div class="flex-1 min-w-0">
-								<div class="flex items-center gap-2 mb-1">
-									<span class="px-2 py-0.5 rounded-full text-xs font-medium {getCategoryColor(teaser.category)}">
-										{teaser.category}
-									</span>
-								</div>
-								<p class="text-gray-800 font-medium">{teaser.message}</p>
-							</div>
-						</div>
-					</div>
-					
-					<!-- Preview of WhatsApp message -->
-					<div class="bg-gray-50 px-4 py-3 border-t ">
-						<div class="text-xs text-gray-500 mb-2">WhatsApp preview:</div>
-						<div class="bg-brand-50 rounded-lg p-3 text-sm text-gray-700 whitespace-pre-wrap font-sans">
-							{teaser.copyText}
-						</div>
-					</div>
-					
-					<div class="px-4 py-3 bg-gray-50 border-t ">
-						<button
-							onclick={() => copyToClipboard(teaser.copyText, i)}
-							class="w-full py-2 rounded-lg font-medium transition-all {copiedIndex === i 
-								? 'bg-solid text-white' 
-								: 'bg-solid text-white hover:bg-solid-hover'}"
-						>
-							{copiedIndex === i ? '✅ Copied!' : '📋 Copy for WhatsApp'}
-						</button>
-					</div>
-				</div>
-			{/each}
-		</div>
-	{/if}
-
-	<!-- Custom Teaser Creator -->
-	<div class="bg-surface rounded-2xl p-6">
-		<h2 class="text-lg font-bold text-gray-800 mb-4">✏️ Custom Templates</h2>
-		<p class="text-sm text-gray-500 mb-4">
-			Use these templates to create your own teasers. Fill in the blanks!
-		</p>
-		
-		<div class="space-y-3">
-			{#each [
-				'🎯 *Update*\n\nEr is weer gelogd! Wie zou het zijn? 🤔',
-				'🔥 *Streak Watch*\n\nIemand is lekker aan het builden... 💪',
-				'📊 *Tussenstand*\n\nDe strijd is nog lang niet gestreden! Alles is nog mogelijk... 👀',
-				'⚡ *Plot Twist*\n\nEr zijn wat verrassende bewegingen in de rankings! 😱',
-				'🏆 *Reminder*\n\nVergeet niet te loggen vandaag! Elke entry telt! 🙌',
-				'🎲 *Random Fact*\n\nWist je dat we als groep al [X] entries hebben? 🎉'
-			] as template, i}
-				<button
-					onclick={() => copyToClipboard(template, 100 + i)}
-					class="w-full text-left bg-gray-50 p-3 rounded-lg hover:bg-gray-100 transition-colors group"
-				>
-					<div class="flex items-center justify-between">
-						<span class="text-sm text-gray-700 whitespace-pre-wrap">{template}</span>
-						<span class="text-gray-400 group-hover:text-brand-500 transition-colors shrink-0 ml-2">
-							{copiedIndex === 100 + i ? '✅' : '📋'}
-						</span>
-					</div>
-				</button>
-			{/each}
-		</div>
-	</div>
-
-	<!-- Tips -->
-	<div class="bg-gold-50 border border-gold-200 rounded-xl p-4">
-		<h3 class="font-semibold text-gold-800 mb-2">💡 Tips for Maximum Intrigue</h3>
-		<ul class="text-sm text-gold-700 space-y-1">
-			<li>• Share 1-2 teasers per day max - keep them wanting more!</li>
-			<li>• Mix up the categories - don't always use the same type</li>
-			<li>• Add your own spin to make it feel personal</li>
-			<li>• Never confirm or deny guesses about who it is 🤫</li>
-			<li>• Save the juicy reveals for the end-of-year presentation!</li>
-		</ul>
-	</div>
-	{/if}
-</div>
+{/if}

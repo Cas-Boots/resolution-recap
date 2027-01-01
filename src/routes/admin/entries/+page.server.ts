@@ -1,32 +1,39 @@
 import type { PageServerLoad } from './$types';
 import { getViewedSeason, getEntriesForSeason, getAllPeople, getAllMetrics, getAllAuditLogs } from '$lib/server/db';
+import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (locals.role !== 'admin') {
-		return { authorized: false };
-	}
+	requireRole(locals, 'admin');
 
 	const season = getViewedSeason(locals);
-	if (!season) {
-		return { authorized: true, season: null, entries: [], deletedEntries: [], people: [], metrics: [], auditLogs: [] };
-	}
+	if (!season) return { season: null, entries: [], deletedEntries: [], people: [], metrics: [], auditLogs: [] };
 
-	// Get all entries including deleted, but strip notes for admin view
-	const allEntries = getEntriesForSeason(season.id, true).map(({ notes, ...rest }) => rest);
-	const entries = allEntries.filter(e => !e.deleted_at);
-	const deletedEntries = allEntries.filter(e => e.deleted_at);
-	
-	const people = getAllPeople();
-	const metrics = getAllMetrics();
-	const auditLogs = getAllAuditLogs(50);
+	// The admin does not get notes or photos
+	const all = getEntriesForSeason(season.id, true).map((e) => ({
+		id: e.id,
+		person_id: e.person_id,
+		person_name: e.person_name,
+		person_emoji: e.person_emoji,
+		metric_id: e.metric_id,
+		entry_date: e.entry_date,
+		tags: e.tags,
+		deleted_at: e.deleted_at
+	}));
 
 	return {
-		authorized: true,
-		season,
-		entries,
-		deletedEntries,
-		people,
-		metrics,
-		auditLogs
+		season: { year: season.year },
+		entries: all.filter((e) => !e.deleted_at),
+		deletedEntries: all.filter((e) => e.deleted_at),
+		people: getAllPeople(),
+		metrics: getAllMetrics(),
+		auditLogs: getAllAuditLogs(50).map((log) => ({
+			id: log.id,
+			action: log.action,
+			person_name: log.person_name,
+			metric_name: log.metric_name,
+			performed_at: log.performed_at,
+			performed_by: log.performed_by,
+			performed_by_person_id: log.performed_by_person_id
+		}))
 	};
 };

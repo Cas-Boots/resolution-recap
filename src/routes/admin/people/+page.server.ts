@@ -1,99 +1,41 @@
 import type { PageServerLoad } from './$types';
-import { seasonDayOfYear } from '$lib/seasonRules';
-import {
-	getViewedSeason, getActivePeople, getActiveMetrics,
-	getConsistencyScores, getStreakWarnings, getPredictions,
-	getEntriesForSeasonInRange, getGoalsForSeason, getStreaks
-} from '$lib/server/db';
+import { localDateString } from '$lib/seasonRules';
+import { getViewedSeason, getActivePeople, getActiveMetrics, getEntriesForSeason, getGoalsForSeason, getStreaks } from '$lib/server/db';
+import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (locals.role !== 'admin') {
-		return { authorized: false };
-	}
+	requireRole(locals, 'admin');
 
 	const season = getViewedSeason(locals);
-	if (!season) {
-		return { authorized: true, season: null, participants: [] };
-	}
+	if (!season) return { season: null, finished: false, metrics: [], participants: [] };
 
-	const people = getActivePeople();
-	const metrics = getActiveMetrics();
-	const now = new Date();
-
-	// Current day of year
-	const currentDayOfYear = seasonDayOfYear(season.year);
-
-	// Get all aggregations
-	const allEntries = getEntriesForSeasonInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`);
+	const today = localDateString();
+	const finished = today > `${season.year}-12-31`;
+	const metrics = getActiveMetrics()
+		.map((m) => ({ id: m.id, name: m.name, nameNl: m.name_nl, emoji: m.emoji }))
+		.sort((a, b) => Number(b.name.toLowerCase() === 'sporting') - Number(a.name.toLowerCase() === 'sporting'));
 	const goals = getGoalsForSeason(season.id);
-	const consistency = getConsistencyScores(season.id);
-	const streakWarnings = getStreakWarnings(season.id);
-	const predictions = getPredictions(season.id, currentDayOfYear);
+	const entries = getEntriesForSeason(season.id);
+	const streaks = metrics.flatMap((m) => getStreaks(season.id, m.id));
 
-	// Get streaks for each person (use max current_daily_streak across all metrics)
-	const allStreaks: Map<number, number> = new Map(); // person_id → current_daily_streak
-	for (const metric of metrics) {
-		const metricStreaks = getStreaks(season.id, metric.id);
-		for (const streak of metricStreaks) {
-			const existing = allStreaks.get(streak.person_id) || 0;
-			allStreaks.set(streak.person_id, Math.max(existing, streak.current_daily_streak));
-		}
-	}
-
-	// Build per-person participant data
-	const participants = people.map(person => {
-		const personEntries = allEntries.filter(e => e.person_id === person.id);
-		const totalEntries = personEntries.length;
-
-		// Last entry date
-		const lastEntry = personEntries.length > 0
-			? personEntries.reduce((latest, e) => e.entry_date > latest ? e.entry_date : latest, personEntries[0].entry_date)
-			: null;
-
-		// Days since last entry
-		const daysSinceLastEntry = lastEntry
-			? Math.floor((now.getTime() - new Date(`${lastEntry}T00:00:00`).getTime()) / (1000 * 60 * 60 * 24))
-			: null;
-
-		const personGoals = goals.filter(g => g.person_id === person.id);
-		const totalGoalTarget = personGoals.reduce((sum, g) => sum + g.target, 0);
-		const goalCompletion = totalGoalTarget > 0
-			? Math.min(100, Math.round((totalEntries / totalGoalTarget) * 100))
-			: null;
-
-		const personConsistency = consistency.find(c => c.person_id === person.id);
-		const hasStreakWarning = streakWarnings.some(w => w.person_id === person.id);
-		const prediction = predictions.find(p => p.person_name === person.name);
-		const currentStreak = allStreaks.get(person.id) || 0;
-
-		// Health status: red if 14+ days inactive, amber if streak warning or low consistency, green otherwise
-		let status: 'healthy' | 'warning' | 'inactive' = 'healthy';
-		if (daysSinceLastEntry !== null && daysSinceLastEntry >= 14) {
-			status = 'inactive';
-		} else if (hasStreakWarning || (personConsistency && personConsistency.consistency_percentage < 50)) {
-			status = 'warning';
-		}
-
+	const participants = getActivePeople().map((person) => {
+		const own = entries.filter((e) => e.person_id === person.id);
+		const lastEntry = own.reduce<string | null>((latest, e) => (latest === null || e.entry_date > latest ? e.entry_date : latest), null);
 		return {
 			id: person.id,
 			name: person.name,
 			emoji: person.emoji,
-			totalEntries,
-			currentStreak,
-			consistencyPercentage: personConsistency?.consistency_percentage ?? null,
-			goalCompletion,
 			lastEntry,
-			daysSinceLastEntry,
-			prediction: prediction ? { projected_final: prediction.projected_final, confidence: prediction.confidence } : null,
-			hasStreakWarning,
-			status
+			daysSinceLastEntry: lastEntry && !finished ? Math.max(0, Math.round((Date.parse(today) - Date.parse(lastEntry)) / 86400000)) : null,
+			streak: finished ? 0 : Math.max(0, ...streaks.filter((s) => s.person_id === person.id).map((s) => s.current_daily_streak)),
+			// Goals are per metric: cakes do not count towards a sporting goal
+			counts: metrics.map((m) => ({
+				metricId: m.id,
+				count: own.filter((e) => e.metric_id === m.id).length,
+				goal: goals.find((g) => g.person_id === person.id && g.metric_id === m.id)?.target ?? null
+			}))
 		};
 	});
 
-	return {
-		authorized: true,
-		season,
-		metrics,
-		participants
-	};
+	return { season: { year: season.year }, finished, metrics, participants };
 };

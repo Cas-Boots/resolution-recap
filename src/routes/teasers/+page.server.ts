@@ -4,259 +4,116 @@ import {
 	getSeasonStats,
 	getEntriesForSeason,
 	getActivePeople,
-	getActiveMetrics
+	getActiveMetrics,
+	getGoalsForSeason,
+	getStreaks
 } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
+import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
 
-interface TeaserMessage {
-	emoji: string;
-	category: 'streak' | 'milestone' | 'movement' | 'mystery' | 'aggregate' | 'challenge';
-	message: string;
-	copyText: string;
+export interface TeaserMetric {
+	name: string;
+	nameNl: string | null;
+}
+
+/** Facts only, never a name; the page turns them into a message in the chosen language. */
+export type Teaser =
+	| { kind: 'today' | 'week'; count: number }
+	| { kind: 'earlyBird' | 'nightOwl' | 'comeback' }
+	| { kind: 'dayStreak' | 'weekStreak'; length: number }
+	| { kind: 'groupMilestone'; metric: TeaserMetric; count: number }
+	| { kind: 'personMilestone'; metric: TeaserMetric; count: number; people: number }
+	| { kind: 'race'; metric: TeaserMetric; gap: number }
+	| { kind: 'topThree'; metric: TeaserMetric; gap: number }
+	| { kind: 'goalsMissing'; people: number; deadline: string };
+
+const GROUP_MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
+const PERSON_MILESTONES = [10, 25, 50, 75, 100, 150, 200];
+// Below this a small gap says nothing: everyone is close at the start of the year
+const RACE_FROM = 10;
+
+/** The milestone that was passed at most `margin` ago */
+function passed(milestones: number[], count: number, margin: number): number | undefined {
+	return milestones.findLast((m) => count >= m && count <= m + margin);
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireRole(locals, 'tracker');
 
 	const season = getViewedSeason(locals);
-	if (!season) {
-		return { authorized: true, teasers: [], stats: null };
-	}
+	if (!season) return { season: null, finished: false, teasers: [] };
 
-	const stats = getSeasonStats(season.id);
-	const entries = getEntriesForSeason(season.id);
-	const people = getActivePeople();
+	const now = new Date();
+	const daysAgo = (days: number) => localDateString(new Date(now.getFullYear(), now.getMonth(), now.getDate() - days));
+	const today = daysAgo(0);
+	const finished = today > `${season.year}-12-31`;
+
+	const people = new Set(getActivePeople().map((p) => p.id));
 	const metrics = getActiveMetrics();
+	const stats = getSeasonStats(season.id);
+	const entries = getEntriesForSeason(season.id).filter((e) => people.has(e.person_id) && e.entry_date <= today);
+	const teasers: Teaser[] = [];
 
-	const teasers: TeaserMessage[] = [];
-
-	// Calculate various stats for teasers
-	const today = new Date().toISOString().split('T')[0];
-	const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
-	const thisWeekStart = new Date();
-	thisWeekStart.setDate(thisWeekStart.getDate() - thisWeekStart.getDay());
-	const weekStartStr = thisWeekStart.toISOString().split('T')[0];
-
-	// Group entries by person
-	const personEntries = new Map<number, typeof entries>();
-	for (const entry of entries) {
-		if (!personEntries.has(entry.person_id)) {
-			personEntries.set(entry.person_id, []);
+	if (!finished) {
+		const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
+		const deadline = goalChangeDeadline(season.year);
+		if (sporting && deadline && today <= deadline) {
+			const withGoal = new Set(getGoalsForSeason(season.id).filter((g) => g.metric_id === sporting.id).map((g) => g.person_id));
+			const missing = [...people].filter((id) => !withGoal.has(id)).length;
+			if (missing > 0) teasers.push({ kind: 'goalsMissing', people: missing, deadline });
 		}
-		personEntries.get(entry.person_id)!.push(entry);
-	}
 
-	// Calculate streaks for each person
-	const streaks = new Map<number, number>();
-	for (const [personId, pEntries] of personEntries) {
-		const dates = [...new Set(pEntries.map(e => e.entry_date))].sort().reverse();
-		let streak = 0;
-		let checkDate = new Date(today);
-		
-		for (let i = 0; i < 365; i++) {
-			const dateStr = checkDate.toISOString().split('T')[0];
-			if (dates.includes(dateStr)) {
-				streak++;
-				checkDate.setDate(checkDate.getDate() - 1);
-			} else if (i === 0) {
-				// Allow missing today
-				checkDate.setDate(checkDate.getDate() - 1);
-			} else {
-				break;
-			}
-		}
-		streaks.set(personId, streak);
-	}
+		const todayCount = entries.filter((e) => e.entry_date === today).length;
+		if (todayCount > 0) teasers.push({ kind: 'today', count: todayCount });
+		const monday = daysAgo((now.getDay() + 6) % 7);
+		const weekCount = entries.filter((e) => e.entry_date >= monday).length;
+		if (weekCount > todayCount && weekCount >= 3) teasers.push({ kind: 'week', count: weekCount });
 
-	// Total entries
-	const totalEntries = entries.length;
-	const todayEntries = entries.filter(e => e.entry_date === today).length;
-	const yesterdayEntries = entries.filter(e => e.entry_date === yesterday).length;
-	const weekEntries = entries.filter(e => e.entry_date >= weekStartStr).length;
+		// created_at is UTC; only count entries logged on the day itself
+		const loggedAt = entries
+			.map((e) => ({ date: e.entry_date, at: new Date(`${e.created_at.replace(' ', 'T')}Z`) }))
+			.filter((e) => localDateString(e.at) === e.date);
+		if (loggedAt.some((e) => e.date === today && e.at.getHours() >= 5 && e.at.getHours() < 8)) teasers.push({ kind: 'earlyBird' });
+		if (loggedAt.some((e) => e.date === daysAgo(1) && e.at.getHours() >= 22)) teasers.push({ kind: 'nightOwl' });
 
-	// Per-metric totals
-	const metricTotals = new Map<string, number>();
-	for (const stat of stats) {
-		metricTotals.set(stat.metric_name, (metricTotals.get(stat.metric_name) || 0) + stat.count);
-	}
-
-	// Rankings per metric
-	const rankings = new Map<string, { personId: number; count: number }[]>();
-	for (const metric of metrics) {
-		const metricStats = stats
-			.filter(s => s.metric_name === metric.name)
-			.map(s => ({ personId: s.person_id, count: s.count }))
-			.sort((a, b) => b.count - a.count);
-		rankings.set(metric.name, metricStats);
-	}
-
-	// Find interesting facts for teasers
-	const maxStreak = Math.max(...streaks.values(), 0);
-	const avgEntries = totalEntries / Math.max(people.length, 1);
-
-	// === Generate Teasers ===
-
-	// Aggregate stats (safe to share)
-	teasers.push({
-		emoji: '📊',
-		category: 'aggregate',
-		message: `Total group entries: ${totalEntries}`,
-		copyText: `📊 *Recap Update*\n\nOnze groep heeft nu al ${totalEntries} entries gelogd! 🎯`
-	});
-
-	if (todayEntries > 0) {
-		teasers.push({
-			emoji: '📅',
-			category: 'aggregate',
-			message: `${todayEntries} entries logged today`,
-			copyText: `📅 *Vandaag*\n\nEr ${todayEntries === 1 ? 'is' : 'zijn'} vandaag al ${todayEntries} ${todayEntries === 1 ? 'entry' : 'entries'} toegevoegd! Wie zou dat zijn? 🤔`
+		const datesByPerson = new Map<number, string[]>();
+		for (const e of entries) datesByPerson.set(e.person_id, [...(datesByPerson.get(e.person_id) ?? []), e.entry_date]);
+		const comeback = [...datesByPerson.values()].some((dates) => {
+			const [latest, previous] = [...new Set(dates)].sort().reverse();
+			return latest >= daysAgo(2) && previous !== undefined && Date.parse(latest) - Date.parse(previous) >= 14 * 86400000;
 		});
+		if (comeback) teasers.push({ kind: 'comeback' });
 	}
 
-	if (weekEntries > 0) {
-		teasers.push({
-			emoji: '📈',
-			category: 'aggregate',
-			message: `${weekEntries} entries this week`,
-			copyText: `📈 *Deze week*\n\n${weekEntries} entries deze week! Blijven gaan team! 💪`
-		});
-	}
+	const streaks = metrics.flatMap((m) => getStreaks(season.id, m.id)).filter((s) => people.has(s.person_id));
+	const days = Math.max(0, ...streaks.map((s) => (finished ? s.longest_daily_streak : s.current_daily_streak)));
+	const weeks = Math.max(0, ...streaks.map((s) => (finished ? s.longest_weekly_streak : s.current_weekly_streak)));
+	if (days >= 3) teasers.push({ kind: 'dayStreak', length: days });
+	if (weeks >= (finished ? 9 : 4)) teasers.push({ kind: 'weekStreak', length: weeks });
 
-	// Streak teasers (anonymous)
-	if (maxStreak >= 3) {
-		teasers.push({
-			emoji: '🔥',
-			category: 'streak',
-			message: `Someone has a ${maxStreak}-day streak!`,
-			copyText: `🔥 *Streak Alert*\n\nIemand heeft een streak van ${maxStreak} dagen op rij! Wie zou het zijn? 🤫`
-		});
-	}
+	for (const { id, name, name_nl } of metrics) {
+		const metric = { name, nameNl: name_nl };
+		const counts = stats.filter((s) => s.metric_id === id).map((s) => s.count).sort((a, b) => b - a);
 
-	if (maxStreak >= 7) {
-		teasers.push({
-			emoji: '⚡',
-			category: 'streak',
-			message: `A week-long streak is active!`,
-			copyText: `⚡ *Impressive!*\n\nEen van ons heeft al een hele week lang elke dag gelogd! Dedication! 💪`
-		});
-	}
+		const total = counts.reduce((sum, count) => sum + count, 0);
+		const groupMilestone = finished
+			? GROUP_MILESTONES.findLast((m) => total >= m)
+			: passed(GROUP_MILESTONES, total, total >= 100 ? 10 : 4);
+		if (groupMilestone) teasers.push({ kind: 'groupMilestone', metric, count: groupMilestone });
 
-	// Milestone teasers
-	for (const [metricName, total] of metricTotals) {
-		const milestones = [10, 25, 50, 75, 100, 150, 200, 250, 500];
-		for (const milestone of milestones) {
-			if (total >= milestone && total < milestone + 5) {
-				teasers.push({
-					emoji: '🎯',
-					category: 'milestone',
-					message: `Group hit ${milestone}+ ${metricName}!`,
-					copyText: `🎯 *Milestone!*\n\nAls groep hebben we de ${milestone} ${metricName} gepasseerd! 🎉`
-				});
+		if (!finished) {
+			const perMilestone = new Map<number, number>();
+			for (const count of counts) {
+				const milestone = passed(PERSON_MILESTONES, count, 2);
+				if (milestone) perMilestone.set(milestone, (perMilestone.get(milestone) ?? 0) + 1);
 			}
+			for (const [count, reached] of perMilestone) teasers.push({ kind: 'personMilestone', metric, count, people: reached });
 		}
 
-		// Individual milestones (anonymous)
-		const ranking = rankings.get(metricName) || [];
-		for (const { count } of ranking) {
-			for (const milestone of [10, 25, 50, 100]) {
-				if (count >= milestone && count < milestone + 3) {
-					teasers.push({
-						emoji: '🏆',
-						category: 'milestone',
-						message: `Someone reached ${milestone} ${metricName}!`,
-						copyText: `🏆 *Personal Milestone*\n\nIemand heeft de ${milestone} ${metricName} bereikt! Wie zou deze ijverige speler zijn? 👀`
-					});
-					break;
-				}
-			}
-		}
+		const [first, second, third] = counts;
+		if (second >= RACE_FROM && first - second <= 3) teasers.push({ kind: 'race', metric, gap: first - second });
+		if (third >= RACE_FROM && first - third <= 5) teasers.push({ kind: 'topThree', metric, gap: first - third });
 	}
 
-	// Movement/Competition teasers
-	for (const [metricName, ranking] of rankings) {
-		if (ranking.length >= 2) {
-			const gap = ranking[0].count - ranking[1].count;
-			if (gap <= 3 && gap >= 0) {
-				teasers.push({
-					emoji: '🏁',
-					category: 'movement',
-					message: `Tight race for #1 in ${metricName}!`,
-					copyText: `🏁 *Spannend!*\n\nHet verschil tussen #1 en #2 voor ${metricName} is maar ${gap}! Wie pakt de leiding? 😱`
-				});
-			}
-
-			if (ranking.length >= 3) {
-				const topGap = ranking[0].count - ranking[2].count;
-				if (topGap <= 5) {
-					teasers.push({
-						emoji: '📊',
-						category: 'movement',
-						message: `Top 3 is very close in ${metricName}!`,
-						copyText: `📊 *Neck and neck*\n\nDe top 3 voor ${metricName} zit super dicht bij elkaar! Alles kan nog gebeuren... 🎲`
-					});
-				}
-			}
-		}
-	}
-
-	// Mystery/Cryptic teasers
-	const crypticMessages = [
-		{ emoji: '🌅', message: 'An early bird caught the worm today...', copy: '🌅 *Cryptisch...*\n\nEen vroege vogel heeft vanochtend al gelogd... Wie is onze early bird? 🐦' },
-		{ emoji: '🦉', message: 'A night owl was active last night...', copy: '🦉 *Laat bezig...*\n\nEen nachtuil was gisteravond nog actief... 🌙' },
-		{ emoji: '📈', message: 'Someone is on a roll...', copy: '📈 *On a roll*\n\nIemand is lekker bezig de laatste tijd... Keep it up! 💫' },
-		{ emoji: '🎯', message: 'A comeback story is brewing...', copy: '🎯 *Comeback?*\n\nIemand die eerst wat achterliep is aan een comeback bezig... 👀' },
-		{ emoji: '⭐', message: 'Consistency is being rewarded...', copy: '⭐ *Consistent*\n\nSommigen blijven gewoon elke week leveren. Respect! 🙌' },
-	];
-
-	function fisherYates<T>(arr: T[]): T[] {
-		const a = [...arr];
-		for (let i = a.length - 1; i > 0; i--) {
-			const j = Math.floor(Math.random() * (i + 1));
-			[a[i], a[j]] = [a[j], a[i]];
-		}
-		return a;
-	}
-
-	// Add 2 random cryptic messages
-	const shuffled = fisherYates(crypticMessages);
-	for (let i = 0; i < Math.min(2, shuffled.length); i++) {
-		teasers.push({
-			emoji: shuffled[i].emoji,
-			category: 'mystery',
-			message: shuffled[i].message,
-			copyText: shuffled[i].copy
-		});
-	}
-
-	// Challenge teasers
-	const challenges = [
-		{ emoji: '💪', message: 'Weekend challenge: Can we beat last week?', copyText: '💪 *Weekend Challenge*\n\nKunnen we dit weekend meer loggen dan vorige week? Let\'s go! 🚀' },
-		{ emoji: '🎯', message: 'Who will log next?', copyText: '🎯 *Wie is de volgende?*\n\nWie logt als volgende? Niet te lang wachten! ⏰' },
-		{ emoji: '🔥', message: 'Can anyone start a streak today?', copyText: '🔥 *Streak starten?*\n\nVandaag is een perfecte dag om een streak te beginnen! Wie doet mee? 🙋' },
-		{ emoji: '📊', message: 'Midweek motivation needed!', copyText: '📊 *Midweek Motivatie*\n\nWe zijn halverwege de week! Niet vergeten te loggen! 💪' },
-	];
-
-	// Add 1 random challenge
-	const shuffledChallenges = fisherYates(challenges);
-	teasers.push({
-		...shuffledChallenges[0],
-		category: 'challenge'
-	});
-
-	// Summary stats for the page
-	const summaryStats = {
-		totalEntries,
-		todayEntries,
-		weekEntries,
-		maxStreak,
-		avgEntries: Math.round(avgEntries * 10) / 10,
-		peopleCount: people.length,
-		metricTotals: Object.fromEntries(metricTotals)
-	};
-
-	return { 
-		authorized: true,
-		teasers: teasers.slice(0, 15), // Limit to 15 teasers
-		stats: summaryStats 
-	};
+	return { season: { year: season.year }, finished, teasers };
 };

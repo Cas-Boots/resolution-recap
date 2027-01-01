@@ -15,7 +15,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const availableCountries = getSortedCountries();
 
 	return {
-		authorized: true,
 		people,
 		personIdsWithPin: getPersonIdsWithPin(),
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,

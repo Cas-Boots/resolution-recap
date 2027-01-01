@@ -1,11 +1,6 @@
 import type { PageServerLoad } from './$types';
+import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (locals.role !== 'admin') {
-		return { authorized: false };
-	}
-
-	return {
-		authorized: true
-	};
+	requireRole(locals, 'admin');
 };
