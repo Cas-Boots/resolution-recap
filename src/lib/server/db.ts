@@ -1722,10 +1722,13 @@ function calculateDailyStreaks(uniqueDates: string[], today: string) {
 	};
 }
 
+// ISO week: starts on Monday and belongs to the year its Thursday is in
 function getWeekKey(date: Date): string {
-	const year = date.getFullYear();
-	const week = Math.ceil((((date.getTime() - new Date(year, 0, 1).getTime()) / 86400000) + new Date(year, 0, 1).getDay() + 1) / 7);
-	return `${year}-W${week.toString().padStart(2, '0')}`;
+	const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+	thursday.setUTCDate(thursday.getUTCDate() + 3 - ((thursday.getUTCDay() + 6) % 7));
+	const year = thursday.getUTCFullYear();
+	const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000)) + 1;
+	return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
 function calculateWeeklyStreaks(uniqueDates: string[]) {
@@ -1974,12 +1977,7 @@ export function checkAndUnlockAchievements(seasonId: number, personId: number): 
 	}
 	
 	// Weekly streaks
-	const weeks = [...new Set(uniqueDates.map(d => {
-		const date = new Date(d);
-		const year = date.getFullYear();
-		const week = Math.ceil((((date.getTime() - new Date(year, 0, 1).getTime()) / 86400000) + new Date(year, 0, 1).getDay() + 1) / 7);
-		return `${year}-W${week.toString().padStart(2, '0')}`;
-	}))].sort();
+	const weeks = [...new Set(uniqueDates.map(d => getWeekKey(new Date(d))))].sort();
 	
 	let maxWeeklyStreak = 1;
 	let weeklyStreak = 1;
@@ -2262,57 +2260,6 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 	return results.sort((a, b) => b.consistency_percentage - a.consistency_percentage);
 }
 
-export function getCumulativeStats(seasonId: number): { date: string; person_id: number; person_name: string; person_emoji: string; cumulative: number; expected: number }[] {
-	const entries = db.prepare(`
-		SELECT e.entry_date, e.person_id, p.name as person_name, p.emoji as person_emoji, COUNT(*) as count
-		FROM entries e
-		JOIN people p ON e.person_id = p.id
-		WHERE e.season_id = ? AND e.deleted_at IS NULL
-		GROUP BY e.entry_date, e.person_id
-		ORDER BY e.entry_date, e.person_id
-	`).all(seasonId) as { entry_date: string; person_id: number; person_name: string; person_emoji: string; count: number }[];
-	
-	const season = getActiveSeason();
-	if (!season) return [];
-	
-	const goals = getGoalsForSeason(seasonId);
-	const goalsByPerson = new Map<number, number>();
-	for (const goal of goals) {
-		const current = goalsByPerson.get(goal.person_id) || 0;
-		goalsByPerson.set(goal.person_id, current + goal.target);
-	}
-	
-	// Build cumulative data
-	const cumulativeByPerson = new Map<number, { name: string; emoji: string; cumulative: number }>();
-	const results: { date: string; person_id: number; person_name: string; person_emoji: string; cumulative: number; expected: number }[] = [];
-	
-	for (const entry of entries) {
-		if (!cumulativeByPerson.has(entry.person_id)) {
-			cumulativeByPerson.set(entry.person_id, { name: entry.person_name, emoji: entry.person_emoji, cumulative: 0 });
-		}
-		const data = cumulativeByPerson.get(entry.person_id)!;
-		data.cumulative += entry.count;
-		
-		// Calculate expected based on day of year
-		const entryDate = new Date(entry.entry_date);
-		const yearStart = new Date(season.year, 0, 1);
-		const dayOfYear = Math.floor((entryDate.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-		const yearlyGoal = goalsByPerson.get(entry.person_id) || 100;
-		const expected = Math.round((dayOfYear / 365) * yearlyGoal);
-		
-		results.push({
-			date: entry.entry_date,
-			person_id: entry.person_id,
-			person_name: entry.person_name,
-			person_emoji: entry.person_emoji,
-			cumulative: data.cumulative,
-			expected
-		});
-	}
-	
-	return results;
-}
-
 export function getStreakWarnings(seasonId: number): { person_id: number; person_name: string; person_emoji: string; metric_name: string; metric_emoji: string; current_streak: number; last_entry: string; days_since: number }[] {
 	const metrics = getActiveMetrics();
 	const warnings: { person_id: number; person_name: string; person_emoji: string; metric_name: string; metric_emoji: string; current_streak: number; last_entry: string; days_since: number }[] = [];
@@ -2534,43 +2481,6 @@ export function getSportProgressionByPerson(seasonId: number): SportProgressionB
 	}
 	
 	return results;
-}
-
-// Get sport stats summary per person
-export interface SportStatsByPerson {
-	person_id: number;
-	person_name: string;
-	person_emoji: string;
-	total: number;
-	first_entry: string;
-	last_entry: string;
-	days_active: number;
-}
-
-export function getSportStatsByPerson(seasonId: number): SportStatsByPerson[] {
-	// Find the "Sporting" metric
-	const sportingMetric = getActiveMetrics().find(m => m.name.toLowerCase() === 'sporting');
-	if (!sportingMetric) return [];
-	
-	const rows = db.prepare(`
-		SELECT 
-			p.id as person_id,
-			p.name as person_name,
-			p.emoji as person_emoji,
-			COUNT(*) as total,
-			MIN(e.entry_date) as first_entry,
-			MAX(e.entry_date) as last_entry,
-			COUNT(DISTINCT e.entry_date) as days_active
-		FROM entries e
-		JOIN people p ON e.person_id = p.id
-		WHERE e.season_id = ? 
-			AND e.metric_id = ?
-			AND e.deleted_at IS NULL
-		GROUP BY p.id
-		ORDER BY total DESC
-	`).all(seasonId, sportingMetric.id) as SportStatsByPerson[];
-	
-	return rows;
 }
 
 // Historical seasons data - archived final results from previous years
