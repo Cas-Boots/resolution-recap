@@ -58,6 +58,7 @@ export const SPORTS: readonly SportEntry[] = [
 	{ value: 'boxing',        emoji: '🥊',  group: 'Combat',        translationKey: 'boxing',       englishLabel: 'Boxing' },
 	{ value: 'martial-arts',  emoji: '🥋',  group: 'Combat',        translationKey: 'martialArts',  englishLabel: 'Martial Arts' },
 	// Other
+	{ value: 'golf',          emoji: '⛳',  group: 'Other',         translationKey: 'golf',         englishLabel: 'Golf' },
 	{ value: 'dance',         emoji: '💃',  group: 'Other',         translationKey: 'dance',        englishLabel: 'Dance' },
 	{ value: 'other',         emoji: '🏅',  group: 'Other',         translationKey: 'other',        englishLabel: 'Other' },
 ];

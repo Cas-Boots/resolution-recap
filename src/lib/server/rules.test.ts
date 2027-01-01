@@ -53,6 +53,13 @@ describe('what counts', () => {
 	});
 });
 
+describe('sports', () => {
+	it('knows golf by both names, without adding it as a new sport', () => {
+		expect(['golf', 'Golf', 'golfen'].map(db.resolveSportTag)).toEqual(['golf', 'golf', 'golf']);
+		expect(db.getCustomSports()).toEqual([]);
+	});
+});
+
 describe('reminderFor', () => {
 	const person = { goal: 100, lastEntry: '2027-03-01' };
 	it('only speaks early in the evening', () => {

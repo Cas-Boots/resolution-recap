@@ -50,6 +50,9 @@ function getDb(): DatabaseType {
 		// Seed data if needed
 		seedDatabase(_db, dbPath);
 		startSeason2027(_db);
+		// Somebody may have typed a sport that is on the fixed list by now; its entries already have the right tag
+		const forget = _db.prepare('DELETE FROM custom_sports WHERE value = ?');
+		for (const sport of SPORTS) forget.run(sport.value);
 		loadCustomSports(_db);
 		
 		console.log('✅ Database initialized successfully');
