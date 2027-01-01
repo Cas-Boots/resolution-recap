@@ -1,5 +1,5 @@
 import type { LayoutServerLoad } from './$types';
-import { countProofToReview, getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason } from '$lib/server/db';
+import { countProofToReview, getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
 
 /** Profile photos by name, as the last part of their URL. */
 function avatars(locals: App.Locals): Record<string, string> {
@@ -21,6 +21,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		sportsToReview: locals.role === 'admin' ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
 		customSports: locals.role ? getCustomSports(locals.role === 'participant' ? locals.personId : undefined) : [],
 		latestFeedId: locals.role === 'participant' ? getLatestFeedId(locals.personId) : 0,
+		keepsBoardGames: isBoardGameKeeper(locals),
 		role: locals.role,
 		avatars: avatars(locals),
 		locale: locals.locale,

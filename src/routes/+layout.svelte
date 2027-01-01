@@ -2,6 +2,7 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
+	import { LogOut } from '@lucide/svelte';
 	import { disablePush } from '$lib/push';
 	import { getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
@@ -65,7 +66,8 @@
 	});
 	const participantLinks = $derived([
 		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
-		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen }
+		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen },
+		...(data.keepsBoardGames ? [{ href: `${base}/boardgames`, label: L('Spellen', 'Games'), dot: false }] : [])
 	]);
 
 	async function logoutParticipant() {
@@ -143,8 +145,14 @@
 							</a>
 						{/each}
 					</nav>
-					<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold">{t.log.switchLanguage}</button>
-					<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
+					{#if data.keepsBoardGames}
+						<!-- A third link leaves no room for words on a small phone -->
+						<button onclick={toggleLocale} aria-label={t.log.switchLanguage} class="min-h-11 min-w-11 text-sm font-semibold">{L('EN', 'NL')}</button>
+						<button onclick={logoutParticipant} aria-label={t.log.logout} class="-mr-2 flex min-h-11 min-w-11 items-center justify-center"><LogOut size={20} aria-hidden="true" /></button>
+					{:else}
+						<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold">{t.log.switchLanguage}</button>
+						<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
+					{/if}
 				</div>
 			</header>
 		{:else}

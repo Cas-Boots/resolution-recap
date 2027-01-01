@@ -93,6 +93,12 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 `/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large, because it is the proof; the entry can be logged from there. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Use `PhotoButtons` for picking proof photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
 
+### Board Games
+
+`/boardgames` is for the person who makes the next quiz (Rik): a participant whose id is in the setting `board_game_keeper`, set once at startup. `isBoardGameKeeper(locals)` guards the page and `/api/boardgames`; nobody else may see it, the tracker and admin included, because it is a surprise. It is separate from metrics and entries.
+
+A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts` makes one key for all spellings of a name, `board_game_names` holds every name of a game by that key (also names of merged games), and the catalogue there knows common games with their Dutch and English names. Always look a game up with `resolveBoardGame()`. Changing `gameKey()` means recalculating the stored keys.
+
 ### Feed and Notifications
 
 - Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react. The standings must stay a surprise, so never show totals, a streak per person or older entries there; the streak is for the whole group. `getFeedEntry()` decides what is visible (also for `/api/entries/<id>/photo`): not when deleted, rejected or older, and not for entries from before the feed existed (`entries.shared = 0`).

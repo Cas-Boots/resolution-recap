@@ -1,6 +1,7 @@
 import * as v from 'valibot';
 import { MAX_GOAL } from '$lib/seasonRules';
 import { MAX_CAPTION } from '$lib/feed';
+import { MAX_TIMES, parseGameName } from '$lib/boardGames';
 
 export const EntryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
@@ -94,3 +95,19 @@ export const CountryCreateSchema = v.object({
 	countryCode: v.pipe(v.string(), v.length(2)),
 	countryName: v.pipe(v.string(), v.minLength(1))
 });
+
+const Id = v.pipe(v.number(), v.integer());
+const GameName = v.pipe(v.string(), v.transform(parseGameName), v.string());
+const PlayFields = {
+	date: v.pipe(v.string(), v.isoDate(), v.check((date) => !isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 'No such day')),
+	people: v.pipe(v.array(Id), v.minLength(1), v.maxLength(100))
+};
+const PlayedGame = v.object({ name: GameName, times: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_TIMES)) });
+
+export const BoardGameSchema = v.variant('action', [
+	v.object({ action: v.literal('add'), ...PlayFields, games: v.pipe(v.array(PlayedGame), v.minLength(1), v.maxLength(50)) }),
+	v.object({ action: v.literal('update'), id: Id, ...PlayFields, game: PlayedGame }),
+	v.object({ action: v.literal('delete'), id: Id }),
+	v.object({ action: v.literal('rename'), id: Id, name: GameName }),
+	v.object({ action: v.literal('merge'), id: Id, into: Id })
+]);

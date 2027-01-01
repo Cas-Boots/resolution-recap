@@ -3,14 +3,18 @@ import os from 'os';
 import { base } from '$app/paths';
 import { isRedirect, redirect } from '@sveltejs/kit';
 import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
-import { getPersonPinFingerprint } from '$lib/server/db';
+import { getPersonPinFingerprint, isBoardGameKeeper } from '$lib/server/db';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
 
 // The only pages and endpoints a participant can reach; everything else shows other people's data
 const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/api/push', '/health', '/ping'];
 
-function participantMayAccess(pathname: string): boolean {
-	return PARTICIPANT_PATHS.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
+// Only for who keeps the board games
+const KEEPER_PATHS = ['/boardgames', '/api/boardgames'];
+
+function participantMayAccess(pathname: string, locals: App.Locals): boolean {
+	const paths = isBoardGameKeeper(locals) ? [...PARTICIPANT_PATHS, ...KEEPER_PATHS] : PARTICIPANT_PATHS;
+	return paths.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
 }
 
 // Log network interfaces at startup
@@ -131,7 +135,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.locals.viewSeasonId = viewSeasonId;
 		}
 
-		if (role === 'participant' && !participantMayAccess(event.url.pathname)) {
+		if (role === 'participant' && !participantMayAccess(event.url.pathname, event.locals)) {
 			if (event.url.pathname.startsWith(`${base}/api/`)) {
 				return new Response(JSON.stringify({ error: 'Unauthorized' }), {
 					status: 401,
