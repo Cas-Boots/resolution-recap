@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { MAX_CAPTION } from '$lib/feed';
-	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
+	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STICKER_SHADOW, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
 	import { L } from '$lib/stores/locale.svelte';
 	import Download from '@lucide/svelte/icons/download';
 	import Pencil from '@lucide/svelte/icons/pencil';
@@ -16,10 +16,12 @@
 		edits: Edits;
 		/** Ready-made labels about this entry, such as the sport and the day */
 		labels: string[];
+		/** Our own pictures of the sports; the most likely ones first */
+		stickers: { tag: string; name: string; src: string }[];
 	}
-	let { photo, edits = $bindable(), labels }: Props = $props();
+	let { photo, edits = $bindable(), labels, stickers }: Props = $props();
 
-	const EMOJI = ['💪', '🔥', '😅', '🥵', '😎', '🤩', '😂', '🫠', '🥇', '🏆', '⚡', '💯', '👑', '🎉', '❤️', '👀', '🏃', '🚴', '🏋️', '🏊', '🎾', '⚽', '🧗', '⛸️', '🧘', '🥾', '🍰', '🎂', '🍺', '☕', '🌧️', '☀️'];
+	const EMOJI = ['💪', '🔥', '😅', '🥵', '😎', '🤩', '😂', '🫠', '🥇', '🏆', '⚡', '💯', '👑', '🎉', '❤️', '👀', '🍺', '☕', '🌧️', '☀️'];
 	const phrases = $derived([...labels, L('Lekker bezig!', 'Nice work!'), L('Geen excuses', 'No excuses'), L('Helemaal kapot', 'Totally wrecked'), L('Taart verdiend', 'Cake earned')]);
 
 	let mode = $state<'view' | 'text' | 'stickers' | 'draw'>('view');
@@ -65,9 +67,18 @@
 		// A little lower each time, so new ones do not cover each other
 		edits.items.push({ id: nextId++, text, lines: look === 'emoji' ? [text] : wrapText(text), look, color: itemColor, x: 0.5, y: Math.min(0.75, y + (edits.items.length % 5) * 0.07), scale: 1, angle: 0 });
 	}
+	function addSticker({ tag, name, src }: Props['stickers'][number]) {
+		add(name, 'emoji', '#ffffff', 0.35);
+		Object.assign(edits.items.at(-1)!, { sticker: { tag, src }, scale: 1.6 });
+		mode = 'view';
+	}
 	function remove(id: number) {
 		edits.items = edits.items.filter((i) => i.id !== id);
 	}
+
+	const FIRST_STICKERS = 12;
+	let allStickers = $state(false);
+	const shownStickers = $derived(allStickers ? stickers : stickers.slice(0, FIRST_STICKERS));
 
 	let ownEmoji = $state('');
 	function addOwnEmoji(event: SubmitEvent) {
@@ -259,11 +270,12 @@
 				type="button"
 				data-item={item.id}
 				class="item {item.look}"
+				class:sticker={item.sticker}
 				onkeydown={(e) => keyed(e, item)}
 				onclick={(e) => e.detail === 0 && item.look !== 'emoji' && openText(item)}
 				aria-label={L(`${item.lines.join(' ')}. Verplaatsen met de pijltjes, groter of kleiner met plus en min, weg met Delete.`, `${item.lines.join(' ')}. Move with the arrow keys, resize with plus and minus, remove with Delete.`)}
-				style="left: {item.x * 100}%; top: {item.y * 100}%; font-size: {(item.look === 'emoji' ? EMOJI_SIZE : TEXT_SIZE) * width * item.scale}px; line-height: {LINE_HEIGHT}; transform: translate(-50%, -50%) rotate({item.angle}deg); color: {item.look === 'box' ? inkOn(item.color) : item.look === 'neon' ? '#ffffff' : item.color}; --fill: {item.color}; --glow-size: {GLOW}em; --glow: {item.color === '#101a15' ? 'rgb(255 255 255 / 0.7)' : 'rgb(0 0 0 / 0.7)'}"
-			>{#each item.lines as line}<span>{line || ' '}</span>{/each}</button>
+				style="left: {item.x * 100}%; top: {item.y * 100}%; font-size: {(item.look === 'emoji' ? EMOJI_SIZE : TEXT_SIZE) * width * item.scale}px; line-height: {LINE_HEIGHT}; transform: translate(-50%, -50%) rotate({item.angle}deg); color: {item.look === 'box' ? inkOn(item.color) : item.look === 'neon' ? '#ffffff' : item.color}; --fill: {item.color}; --glow-size: {GLOW}em; --shadow: {STICKER_SHADOW}em; --glow: {item.color === '#101a15' ? 'rgb(255 255 255 / 0.7)' : 'rgb(0 0 0 / 0.7)'}"
+			>{#if item.sticker}<img src={item.sticker.src} alt="" draggable="false" />{:else}{#each item.lines as line}<span>{line || ' '}</span>{/each}{/if}</button>
 		{/each}
 		{#if active !== null && moved}
 			<div class="trash" class:over={overTrash}><Trash2 size={26} aria-hidden="true" /></div>
@@ -334,11 +346,19 @@
 					<button type="button" class="phrase" style="background: {COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]]}; color: {inkOn(COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]])}" onclick={() => { add(phrase, 'box', COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]], 0.2); mode = 'view'; }}>{phrase}</button>
 				{/each}
 			</div>
+			<div class="grid grid-cols-4 gap-1 sm:grid-cols-6" role="group" aria-label={L('Sporten', 'Sports')}>
+				{#each shownStickers as sticker (sticker.tag)}
+					<button type="button" class="sport" onclick={() => addSticker(sticker)}><img src={sticker.src} alt="" /><span>{sticker.name}</span></button>
+				{/each}
+			</div>
+			{#if !allStickers && stickers.length > FIRST_STICKERS}
+				<button type="button" onclick={() => (allStickers = true)} class="btn btn-quiet">{L('Alle sporten', 'All sports')}</button>
+			{/if}
 			<form onsubmit={addOwnEmoji} class="flex gap-2">
 				<input type="text" bind:value={ownEmoji} autocomplete="off" enterkeyhint="done" placeholder={L('Andere emoji van je toetsenbord', 'Another emoji from your keyboard')} aria-label={L('Andere emoji', 'Another emoji')} class="own min-w-0 flex-1" />
 				{#if ownEmoji.trim()}<button type="submit" class="btn btn-solid">{L('Plak', 'Stick')}</button>{/if}
 			</form>
-			<div class="grid grid-cols-6 gap-1 overflow-y-auto sm:grid-cols-8">
+			<div class="grid grid-cols-6 gap-1 sm:grid-cols-8">
 				{#each EMOJI as emoji}
 					<button type="button" class="min-h-13 rounded-lg text-3xl hover:bg-white/15" onclick={() => { add(emoji, 'emoji', '#ffffff', 0.35); mode = 'view'; }}>{emoji}</button>
 				{/each}
@@ -380,6 +400,13 @@
 		white-space: pre;
 		cursor: grab;
 		touch-action: none;
+	}
+	.item.sticker img {
+		width: 1em;
+		max-width: none;
+		height: 1em;
+		filter: drop-shadow(0 0 var(--shadow) rgb(0 0 0 / 0.45));
+		pointer-events: none;
 	}
 	.item.plain {
 		text-shadow: 0 0 0.2em var(--glow);
@@ -555,6 +582,30 @@
 	}
 	.own::placeholder {
 		color: rgb(255 255 255 / 0.75);
+	}
+	.sport {
+		display: grid;
+		align-content: start;
+		justify-items: center;
+		gap: 0.15rem;
+		min-width: 0;
+		padding: 0.35rem 0.1rem;
+		border-radius: 0.5rem;
+		font-size: 0.75rem;
+		font-weight: 600;
+		line-height: 1.2;
+	}
+	.sport:hover {
+		background: rgb(255 255 255 / 0.15);
+	}
+	.sport img {
+		width: 3.75rem;
+		height: 3.75rem;
+	}
+	.sport span {
+		max-width: 100%;
+		overflow-wrap: anywhere;
+		hyphens: auto;
 	}
 	.phrase {
 		min-height: 2.75rem;

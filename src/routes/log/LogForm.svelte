@@ -7,7 +7,8 @@
 	import { translateMetric } from '$lib/i18n';
 	import { isCake, metricEmoji } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, SPORTS, type SportEntry } from '$lib/sports';
+	import { cakeIcon, sportIcon } from '$lib/sportIcons';
 	import { sportInText } from '$lib/sportText';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
@@ -61,12 +62,12 @@
 		return metric ? metricEmoji(metric.name, metric.emoji) : '';
 	});
 
-	/** The sport comes from the text on the photo, so other text may change it */
-	let fromText = $state(false);
+	/** The choice comes from a sticker or text on the photo, so another one may change it */
+	let fromPhoto = $state(false);
 
 	function choose(metricId: number, sport = '') {
 		choice = { metricId, sport };
-		fromText = false;
+		fromPhoto = false;
 		error = '';
 		done = null;
 	}
@@ -191,15 +192,33 @@
 		const left = shots[at];
 		if (left) void renderPhoto(left.photo, left.edits).then((made) => (left.thumbnail = made)).catch(() => {});
 	}
-	// "Lekker gepadeld" on the photo: then it was padel. What was tapped always wins.
-	const written = $derived(sportInText(shots.map((s) => textOf(s.edits, MAX_CAPTION)).join(' ')));
+	const cake = $derived(others.find((m) => isCake(m.name)));
+	/** Our own pictures to stick on the photo: what was chosen and your usual sports first */
+	const stickers = $derived.by(() => {
+		const first = [choice?.sport, ...data.sportTiles].flatMap((value) => (value && findSport(value)?.value) || []);
+		const list = [...new Set([...first, ...SPORTS.map((s) => s.value)])].flatMap((value) => {
+			const icon = sportIcon(value);
+			return 'src' in icon ? [{ tag: value, name: shortName(findSport(value)!), src: icon.src }] : [];
+		});
+		// On the first row, as it is logged often too
+		if (cake) list.splice(3, 0, { tag: 'cake', name: L('Taart', 'Cake'), src: cakeIcon });
+		return list;
+	});
+	// A padel sticker or "Lekker gepadeld" on the photo: then it was padel. What was tapped always wins.
+	const hint = $derived.by<Choice | null>(() => {
+		const tag = shots.flatMap((s) => s.edits.items).find((i) => i.sticker)?.sticker?.tag;
+		if (tag === 'cake') return cake ? { metricId: cake.id, sport: '' } : null;
+		const sport = tag ?? sportInText(shots.map((s) => textOf(s.edits, MAX_CAPTION)).join(' '));
+		return sport && data.sportingMetricId !== null ? { metricId: data.sportingMetricId, sport } : null;
+	});
+	const hintKey = $derived(hint && `${hint.metricId} ${hint.sport}`);
 	$effect(() => {
-		const sport = written;
+		void hintKey; // only when it changes, not on every move of a sticker
 		untrack(() => {
-			if (data.sportingMetricId === null || (choice && !fromText)) return;
-			if (sport) choice = { metricId: data.sportingMetricId, sport };
-			else if (fromText) choice = null;
-			fromText = !!sport;
+			if (choice && !fromPhoto) return;
+			if (hint) choice = hint;
+			else if (fromPhoto) choice = null;
+			fromPhoto = !!hint;
 		});
 	});
 	const photoTip = $derived.by(() => {
@@ -236,7 +255,7 @@
 			if (!result.offline) await invalidateAll();
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
-			fromText = false;
+			fromPhoto = false;
 			shots = [];
 			at = 0;
 			day = maxDay;
@@ -269,7 +288,7 @@
 				await invalidateAll();
 			}
 			({ choice, day } = last);
-			fromText = false;
+			fromPhoto = false;
 			shots = last.shots;
 			at = 0;
 			dayChosen = true;
@@ -354,14 +373,14 @@
 			{#if data.sportingMetricId !== null}
 				{#each sports as s (s.value)}
 					<button type="button" class="tile" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>
-						<ActivityIcon sport={s.value} size="2.25rem" />
+						<ActivityIcon sport={s.value} size="3.25rem" />
 						<span class="name">{shortName(s)}</span>
 					</button>
 				{/each}
 				<!-- The phone's own list opens with one tap: the select lies invisibly on top of the tile -->
 				<div class="tile other" class:on={otherSport}>
 					{#if otherSport}
-						<ActivityIcon sport={otherSport} size="2.25rem" />
+						<ActivityIcon sport={otherSport} size="3.25rem" />
 						<span class="name" aria-hidden="true">{choiceName}</span>
 					{:else}
 						<Plus size={28} aria-hidden="true" />
@@ -378,7 +397,7 @@
 					aria-pressed={choice?.metricId === metric.id}
 					onclick={() => choose(metric.id)}
 				>
-					<ActivityIcon {metric} size="2.25rem" />
+					<ActivityIcon {metric} size="3.25rem" />
 					<span class="name">{translateMetric(metric.name, getLocale(), metric.name_nl)}</span>
 				</button>
 			{/each}
@@ -476,7 +495,7 @@
 	<div class="stage">
 		{#if shot}
 			<!-- The fallback is only used while the editor of a removed photo closes -->
-			{#key shot.id}<PhotoEditor photo={shot.photo} bind:this={editor} bind:edits={() => shots[at]?.edits ?? noEdits(), (edits) => shots[at] && (shots[at].edits = edits)} labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(shot.takenAt ? [`🕒 ${shot.takenAt}`] : []), `📅 ${dayName}`]} />{/key}
+			{#key shot.id}<PhotoEditor photo={shot.photo} bind:this={editor} bind:edits={() => shots[at]?.edits ?? noEdits(), (edits) => shots[at] && (shots[at].edits = edits)} labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(shot.takenAt ? [`🕒 ${shot.takenAt}`] : []), `📅 ${dayName}`]} {stickers} />{/key}
 		{/if}
 	</div>
 	<div class="foot">
@@ -496,14 +515,14 @@
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
 				{#each sports as s (s.value)}
-					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="1.5rem" /> {shortName(s)}</button>
+					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="2rem" /> {shortName(s)}</button>
 				{/each}
 				{#each others as metric (metric.id)}
-					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="1.5rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
+					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="2rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
 				{/each}
 				{#if data.sportingMetricId !== null}
 					<div class="pick-other" class:on={otherSport}>
-						{#if otherSport}<ActivityIcon sport={otherSport} size="1.5rem" />{/if}
+						{#if otherSport}<ActivityIcon sport={otherSport} size="2rem" />{/if}
 						<span aria-hidden="true">{otherSport ? choiceName : L('Andere sport', 'Other sport')}</span>
 						{@render otherSelect()}
 					</div>
@@ -513,7 +532,7 @@
 		{#if shot?.dark}
 			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
-			{#if fromText}<p role="status" class="font-semibold">{L(`${choiceName}, want dat staat op je foto.`, `${choiceName}, because your photo says so.`)}</p>{/if}
+			{#if fromPhoto}<p role="status" class="font-semibold">{L(`${choiceName}, want dat staat op je foto.`, `${choiceName}, because your photo says so.`)}</p>{/if}
 			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
 			<p>{shots.length > 1 ? L('Iedereen ziet deze foto’s in de feed en het album.', 'Everybody sees these photos in the feed and the album.') : L('Iedereen ziet deze foto in de feed en het album.', 'Everybody sees this photo in the feed and the album.')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
 		{/if}
@@ -556,12 +575,6 @@
 	}
 	.tile:active {
 		background: var(--color-gray-100);
-	}
-	.tile:not([aria-pressed='true'], .on) > :global(svg) {
-		color: var(--color-brand-600);
-	}
-	.tile.cake:not([aria-pressed='true']) > :global(svg) {
-		color: var(--color-berry-600);
 	}
 	.tile .name {
 		max-width: 100%;

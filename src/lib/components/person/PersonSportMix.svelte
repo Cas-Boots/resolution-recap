@@ -19,7 +19,7 @@
 		{@const info = sport(tag)}
 		<li>
 			<div class="flex items-center justify-between gap-3 text-gray-900">
-				<span class="flex min-w-0 items-center gap-2"><ActivityIcon sport={tag} size="1.5rem" /> {info.name}</span>
+				<span class="flex min-w-0 items-center gap-2"><ActivityIcon sport={tag} size="2rem" /> {info.name}</span>
 				<strong>{num(count)}</strong>
 			</div>
 			<div class="mt-1 h-2.5 rounded-sm bg-gray-100" aria-hidden="true">

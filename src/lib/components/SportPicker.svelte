@@ -32,7 +32,7 @@
 	<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 		{#each shortcuts as s (s!.value)}
 			<button type="button" class="chip" aria-pressed={sport === s!.value} onclick={() => (sport = s!.value)}>
-				<ActivityIcon sport={s!.value} size="1.5rem" />
+				<ActivityIcon sport={s!.value} size="2rem" />
 				<span class="truncate">{t.sports[s!.translationKey] ?? s!.englishLabel}</span>
 			</button>
 		{/each}

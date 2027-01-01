@@ -137,7 +137,7 @@
 							/>
 						</a>
 					{:else}
-						<span class="grid w-12 shrink-0 place-items-center text-gray-700"><ActivityIcon {...what.icon} size="2rem" /></span>
+						<span class="grid w-12 shrink-0 place-items-center text-gray-700"><ActivityIcon {...what.icon} size="2.5rem" /></span>
 					{/if}
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold text-gray-900">{what.name}</p>

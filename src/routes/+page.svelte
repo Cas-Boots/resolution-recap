@@ -408,7 +408,7 @@
 									class="btn text-white px-3 gap-1 {isCake(metric.name) ? 'bg-cake' : 'btn-solid'}"
 								>
 									<Plus size={18} strokeWidth={3} aria-hidden="true" />
-									<ActivityIcon {metric} size="1.5rem" />
+									<ActivityIcon {metric} size="2rem" />
 								</button>
 							{/each}
 						{/if}

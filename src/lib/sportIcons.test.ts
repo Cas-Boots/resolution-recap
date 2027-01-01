@@ -5,9 +5,9 @@ import { setCustomSports, SPORTS } from './sports';
 afterEach(() => setCustomSports([]));
 
 describe('sportIcon', () => {
-	it('has a different pictogram for every sport', () => {
+	it('has a different picture for every sport', () => {
 		const icons = SPORTS.map((s) => sportIcon(s.value));
-		expect(icons.every((i) => 'svg' in i)).toBe(true);
+		expect(icons.every((i) => 'src' in i)).toBe(true);
 		expect(new Set(icons.map((i) => JSON.stringify(i))).size).toBe(SPORTS.length);
 	});
 
@@ -17,7 +17,7 @@ describe('sportIcon', () => {
 			{ value: 'darts', name: 'Darts', emoji: null, status: 'new' },
 			{ value: 'fishing', name: 'Fishing', emoji: '🎣', status: 'approved' }
 		]);
-		expect(sportIcon('riding')).toHaveProperty('svg');
+		expect(sportIcon('riding')).toHaveProperty('src');
 		expect(sportIcon('darts')).toEqual(sportIcon('other'));
 		expect(sportIcon('fishing')).toEqual({ emoji: '🎣' });
 	});
