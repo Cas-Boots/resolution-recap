@@ -18,6 +18,8 @@ services:
       # Trust proxy headers from Traefik (REQUIRED for proper HTTPS detection)
       - PROTOCOL_HEADER=x-forwarded-proto
       - HOST_HEADER=x-forwarded-host
+      # The visitor's own address, so wrong PINs are counted per visitor and not for everyone together
+      - ADDRESS_HEADER=x-forwarded-for
       # Set these in Dokploy environment variables!
       - TRACKER_PIN=${TRACKER_PIN}
       - ADMIN_PIN=${ADMIN_PIN}

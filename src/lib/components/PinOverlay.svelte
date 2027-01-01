@@ -38,7 +38,7 @@
 			error =
 				res.status === 429
 					? L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.')
-					: L('Deze PIN klopt niet. Vraag je PIN op bij de tracker.', 'This PIN is wrong. Ask the tracker for your PIN.');
+					: L('Deze PIN klopt niet. Kijk hem na en probeer het opnieuw.', 'This PIN is wrong. Check it and try again.');
 			pin = '';
 		} catch {
 			error = L('Geen verbinding. Controleer je internet en probeer het opnieuw.', 'No connection. Check your internet and try again.');
@@ -80,6 +80,10 @@
 				{loading ? L('Even kijken…', 'Checking…') : L('Naar mijn stand', 'Open my tally')}
 			</button>
 		</form>
+
+		<p class="mt-6 text-white/85">
+			{L('Eerste keer hier, of je PIN kwijt? Vraag degene die Recap beheert om de uitnodigingslink of een nieuwe PIN.', 'First time here, or lost your PIN? Ask whoever runs Recap for the invite link or a new PIN.')}
+		</p>
 
 		<button type="button" onclick={toggleLocale} class="mt-6 min-h-11 underline underline-offset-4">{t.log.switchLanguage}</button>
 	</div>
