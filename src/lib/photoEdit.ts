@@ -1,6 +1,6 @@
 // What somebody puts on a photo before posting it. Everything is kept apart from the photo until it is
 // posted, in shares of the photo's size, so the screen and the final picture look the same.
-import { shrink } from '$lib/photo';
+import { shrink } from '#lib/photo.ts';
 
 export interface Item {
 	id: number;
@@ -50,7 +50,7 @@ export const LINE_HEIGHT = 1.25;
 export const STROKES = [0.007, 0.014, 0.035];
 /** Glow around neon text, in text sizes */
 export const GLOW = 0.35;
-export const FONT = '"Archivo Variable", system-ui, sans-serif';
+const FONT = '"Archivo Variable", system-ui, sans-serif';
 
 /** Rows of [red, green, blue, constant]. Not ctx.filter, because Safari on iPhone does not have that. */
 type Matrix = [number, number, number, number, number, number, number, number, number, number, number, number];

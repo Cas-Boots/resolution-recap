@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import Film from '@lucide/svelte/icons/film';
-	import YearForecast from '$lib/components/YearForecast.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '$lib/standings';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import YearForecast from '#lib/components/YearForecast.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '#lib/standings.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -76,7 +76,7 @@
 </PageHeader>
 
 {#if data.film}
-	<a href="{base}/film" class="card mx-auto mb-4 flex max-w-lg items-center gap-3 p-4 font-bold"><Film size={24} aria-hidden="true" />{L(`Bekijk de film van ${data.film}`, `Watch the film of ${data.film}`)}</a>
+	<a href={resolve('film')} class="card mx-auto mb-4 flex max-w-lg items-center gap-3 p-4 font-bold"><Film size={24} aria-hidden="true" />{L(`Bekijk de film van ${data.film}`, `Watch the film of ${data.film}`)}</a>
 {/if}
 {#if !data.year}
 	<p class="card p-6">{L('Er is nog geen seizoen.', 'There is no season yet.')}</p>
@@ -95,10 +95,10 @@
 			</div>
 			<ol>
 				{#each ranked as row (row.name)}
-					{@const first = row.rank === 1}
+					{const first = $derived(row.rank === 1)}
 					<li class="border-t {row.own ? 'bg-brand-50' : ''}">
-						<a href="{base}/album?person={encodeURIComponent(row.name)}" class="flex items-center gap-3 px-4 py-3">
-							<span class="place score" class:first>
+						<a href={resolve(`album?person=${encodeURIComponent(row.name)}`)} class="flex items-center gap-3 px-4 py-3">
+							<span class={['place score', { first }]}>
 								{#if row.rank}<span class="sr-only">{L('Plaats', 'Place')}</span>{row.rank}{:else}<span aria-hidden="true">–</span><span class="sr-only">{L('Nog geen plaats', 'No place yet')}</span>{/if}
 							</span>
 							<span class="text-3xl leading-none"><Avatar name={row.name} emoji={row.emoji} size="2.5rem" /></span>
@@ -107,7 +107,7 @@
 									<span class="truncate font-bold">{row.name}{row.own ? L(' (jij)', ' (you)') : ''}</span>
 									<span class="score text-xl">{value(row)}</span>
 								</span>
-								<span class="bar" aria-hidden="true"><i class:cake={board === 'cake'} style="width: {Math.min(100, board === 'goal' ? row.score : (row.score / top) * 100)}%"></i></span>
+								<span class="bar" aria-hidden="true"><i class={{ cake: board === 'cake' }} style="width: {Math.min(100, board === 'goal' ? row.score : (row.score / top) * 100)}%"></i></span>
 								{#if board === 'goal'}<span class="block text-sm text-gray-600">{row.goal ? L(`${row.sport} van de ${row.goal} keer`, `${row.sport} of ${row.goal} times`) : L('Nog geen doel gekozen', 'No goal chosen yet')}</span>{/if}
 							</span>
 						</a>

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { metricLabel, type Metric } from './stats';
 
 	let { metrics, selected = $bindable() }: { metrics: Metric[]; selected: number } = $props();

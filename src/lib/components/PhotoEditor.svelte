@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { MAX_CAPTION } from '$lib/feed';
-	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STICKER_SHADOW, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
-	import { L } from '$lib/stores/locale.svelte';
+	import { MAX_CAPTION } from '#lib/feed.ts';
+	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STICKER_SHADOW, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '#lib/photoEdit.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Sticker from '@lucide/svelte/icons/sticker';
@@ -54,11 +54,9 @@
 		drawStrokes(ink, edits.strokes);
 	});
 
-	function preview(canvas: HTMLCanvasElement, filter: number) {
-		$effect(() => {
-			if (image) drawPhoto(canvas, image, filter);
-		});
-	}
+	const preview = (filter: number) => (canvas: HTMLCanvasElement) => {
+		if (image) drawPhoto(canvas, image, filter);
+	};
 
 	// --- Adding ---
 	let nextId = Math.max(0, ...edits.items.map((i) => i.id)) + 1;
@@ -269,8 +267,7 @@
 			<button
 				type="button"
 				data-item={item.id}
-				class="item {item.look}"
-				class:sticker={item.sticker}
+				class={[`item ${item.look}`, { sticker: item.sticker }]}
 				onkeydown={(e) => keyed(e, item)}
 				onclick={(e) => e.detail === 0 && item.look !== 'emoji' && openText(item)}
 				aria-label={L(`${item.lines.join(' ')}. Verplaatsen met de pijltjes, groter of kleiner met plus en min, weg met Delete.`, `${item.lines.join(' ')}. Move with the arrow keys, resize with plus and minus, remove with Delete.`)}
@@ -278,7 +275,7 @@
 			>{#if item.sticker}<img src={item.sticker.src} alt="" draggable="false" />{:else}{#each item.lines as line}<span>{line || ' '}</span>{/each}{/if}</button>
 		{/each}
 		{#if active !== null && moved}
-			<div class="trash" class:over={overTrash}><Trash2 size={26} aria-hidden="true" /></div>
+			<div class={['trash', { over: overTrash }]}><Trash2 size={26} aria-hidden="true" /></div>
 		{/if}
 	</div>
 
@@ -292,7 +289,7 @@
 		<div class="filters scrollbar-hide" role="group" aria-label={L('Filter', 'Filter')}>
 			{#each FILTERS as filter, i}
 				<button type="button" aria-pressed={edits.filter === i} onclick={() => (edits.filter = i)}>
-					<canvas use:preview={i} width="96" height="96" aria-hidden="true"></canvas>
+					<canvas {@attach preview(i)} width="96" height="96" aria-hidden="true"></canvas>
 					<span>{L(filter.nl, filter.en)}</span>
 				</button>
 			{/each}

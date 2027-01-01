@@ -1,19 +1,20 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { setStories } from '$lib/photoSets';
-	import { postStories } from '$lib/posts';
-	import { findSport } from '$lib/sports';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { mostAlike, profiles, type Profile } from '$lib/profiles';
-	import { perMonth, topSports } from '$lib/yearStory';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { setStories } from '#lib/photoSets.ts';
+	import { postStories } from '#lib/posts.ts';
+	import { findSport } from '#lib/sports.ts';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { mostAlike, profiles, type Profile } from '#lib/profiles.ts';
+	import { perMonth, topSports } from '#lib/yearStory.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import Minimize from '@lucide/svelte/icons/minimize';
 	import X from '@lucide/svelte/icons/x';
-	import type { Film } from '$lib/server/film';
+	import type { Film } from '#lib/server/film.ts';
 	import Race from './Race.svelte';
 	import YearGrid from './YearGrid.svelte';
 
@@ -108,7 +109,7 @@
 	const scene = $derived(scenes[Math.min(index, scenes.length - 1)]);
 	const isLast = $derived(index >= scenes.length - 1);
 
-	const monthName = (month: number, style: 'long' | 'narrow') => new Intl.DateTimeFormat(getDateLocale(), { month: style }).format(new Date(film.year, month, 1));
+	const monthName = (month: number, style: 'long' | 'narrow') => formatDay(new Date(film.year, month, 1), getDateLocale(), { month: style });
 
 	onMount(() => {
 		dialog.showModal();
@@ -187,7 +188,7 @@
 							{#each sports as s, i}
 								<li>
 									<span class="label">{#if s.sport}<ActivityIcon sport={s.sport} />{/if} {sportName(s.sport)}</span>
-									<span class="lane"><i class:gold={i === 0} style="width: {(s.count / Math.max(...sports.map((x) => x.count))) * 100}%; --i: {i}"></i><b class="score">{s.count}</b></span>
+									<span class="lane"><i class={{ gold: i === 0 }} style="width: {(s.count / Math.max(...sports.map((x) => x.count))) * 100}%; --i: {i}"></i><b class="score">{s.count}</b></span>
 								</li>
 							{/each}
 						</ol>
@@ -199,7 +200,7 @@
 							{#each goals as g, i}
 								<li>
 									<span class="label"><Avatar name={g.name} emoji={g.emoji} /> {g.name}</span>
-									<span class="lane"><span class="track" style="width: {100 / widest}%"></span><i class:gold={g.part >= 1} style="width: {(g.part / widest) * 100}%; --i: {i}"></i>{#if g.part > 1}<span class="line" style="left: {100 / widest}%"></span>{/if}</span>
+									<span class="lane"><span class="track" style="width: {100 / widest}%"></span><i class={{ gold: g.part >= 1 }} style="width: {(g.part / widest) * 100}%; --i: {i}"></i>{#if g.part > 1}<span class="line" style="left: {100 / widest}%"></span>{/if}</span>
 									<span class="value"><b class="score">{g.count}</b> {L('van', 'of')} {g.goal}</span>
 								</li>
 							{/each}
@@ -207,14 +208,14 @@
 						{#if goals.some((g) => g.part > 1)}<p class="note">{L('Het streepje in een gouden balk is het doel.', 'The notch in a golden bar is the goal.')}</p>{/if}
 					</div>
 				{:else if scene.kind === 'guess' || scene.kind === 'types'}
-					{@const open = scene.kind === 'types'}
+					{const open = $derived(scene.kind === 'types')}
 					<div class="chart">
 						<h2 class="score title">{open ? L('Dit zijn we!', 'This is us!') : L('Wie is wie?', 'Who is who?')}</h2>
 						<ul class="types">
 							{#each riddles as p, i (p.person)}
-								{@const [title, why, rest] = typeOf(p)}
-								{@const person = film.people[p.person]}
-								<li style="--i: {i}" class:open>
+								{const [title, why, rest] = $derived(typeOf(p))}
+								{const person = $derived(film.people[p.person])}
+								<li style="--i: {i}" class={{ open }}>
 									<span class="face">{#if open}<Avatar name={person.name} emoji={person.emoji} size="2.2em" />{:else}<span class="score" aria-hidden="true">?</span>{/if}</span>
 									<span><strong>{title}{#if open}: {person.name}{/if}</strong><small>{why}, {rest}</small></span>
 								</li>
@@ -223,25 +224,25 @@
 						{#if !open}
 							<p class="lead alike">{L('Raad eerst, dan pas verder.', 'Guess first, then continue.')}</p>
 						{:else if alike}
-							{@const [a, b] = alike.pair.map((i) => film.people[i].name)}
+							{const [a, b] = $derived(alike.pair.map((i) => film.people[i].name))}
 							<p class="lead alike">{L(`${a} en ${b} lijken het meest op elkaar`, `${a} and ${b} are most alike`)}{#if alike.sport}: {L('allebei vaak', 'both often')} <ActivityIcon sport={alike.sport} /> {sportName(alike.sport)}{/if}.</p>
 						{/if}
 					</div>
 				{:else if scene.kind === 'moment'}
-					{@const m = moments[scene.number]}
+					{const m = $derived(moments[scene.number])}
 					<div class="end">
 						<div>
 							<h2 class="score title">{m.title}</h2>
-							<p class="lead">{new Date(`${m.takenOn}T12:00:00`).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' })}</p>
+							<p class="lead">{formatDay(new Date(`${m.takenOn}T12:00:00`), getDateLocale(), { day: 'numeric', month: 'long' })}</p>
 						</div>
 						<div class="wall big" aria-hidden="true">{#each m.stories as s, i}<img src={s.small} alt="" style="--i: {i}" />{/each}</div>
 						{#if m.text}<p class="story">{m.text}</p>{/if}
 					</div>
 				{:else if scene.kind === 'portrait'}
-					{@const p = portraits[scene.number]}
-					{@const top = Math.max(...p.months)}
-					{@const best = p.months.flatMap((count, m) => (count === top ? [m] : []))}
-					<div class="portrait" class:alone={!p.photo}>
+					{const p = $derived(portraits[scene.number])}
+					{const top = $derived(Math.max(...p.months))}
+					{const best = $derived(p.months.flatMap((count, m) => (count === top ? [m] : [])))}
+					<div class={['portrait', { alone: !p.photo }]}>
 						{#if p.photo}
 							<figure><img src={p.photo.src} alt={p.photo.alt} />{#if p.caption}<figcaption>“{p.caption}”</figcaption>{/if}</figure>
 						{/if}
@@ -254,7 +255,7 @@
 								<p class="lead mt-[2vh]">{best.length > 1 ? L('Beste maanden:', 'Best months:') : L('Beste maand:', 'Best month:')} <strong>{new Intl.ListFormat(getDateLocale()).format(best.map((m) => monthName(m, 'long')))}</strong>, {L(`${top} keer`, `${top} ${top === 1 ? 'time' : 'times'}`)}</p>
 								<div class="months" aria-hidden="true">
 									{#each p.months as count, m}
-										<span title="{monthName(m, 'long')}: {count}"><b><i class:gold={count === top} style="height: {(count / top) * 100}%; --i: {m}"></i></b><small>{monthName(m, 'narrow')}</small></span>
+										<span title="{monthName(m, 'long')}: {count}"><b><i class={{ gold: count === top }} style="height: {(count / top) * 100}%; --i: {m}"></i></b><small>{monthName(m, 'narrow')}</small></span>
 									{/each}
 								</div>
 							{/if}

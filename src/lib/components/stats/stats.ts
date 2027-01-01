@@ -1,15 +1,14 @@
-import { getRank } from '$lib/ranking';
-import { translateMetric } from '$lib/i18n';
-import { isCake, metricEmoji } from '$lib/metrics';
-import { getDateLocale, getLocale, L } from '$lib/stores/locale.svelte';
+import { formatDay } from '#lib/dates.ts';
+import { getRank } from '#lib/ranking.ts';
+import { translateMetric } from '#lib/i18n.ts';
+import { isCake, metricEmoji } from '#lib/metrics.ts';
+import { getDateLocale, getLocale, L } from '#lib/stores/locale.svelte.ts';
 import type { PageData } from '../../../routes/stats/$types';
 
 /** Everything /stats loads once there is a season. */
 export type StatsData = Extract<PageData, { season: { year: number } }>;
 export type Metric = StatsData['metrics'][number];
-export type Person = StatsData['people'][number];
 
-export const isSport = (name: string) => name.toLowerCase() === 'sporting';
 
 export function metricLabel(metric: { name: string; name_nl?: string | null }): string {
 	return translateMetric(metric.name, getLocale(), metric.name_nl);
@@ -39,17 +38,17 @@ export function parseDate(iso: string): Date {
 }
 
 export function formatDate(iso: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
-	return parseDate(iso).toLocaleDateString(getDateLocale(), options);
+	return formatDay(parseDate(iso), getDateLocale(), options);
 }
 
 /** month: 0-11 */
 export function monthName(month: number, style: 'long' | 'short' | 'narrow' = 'long'): string {
-	return new Date(2024, month, 1).toLocaleDateString(getDateLocale(), { month: style });
+	return formatDay(new Date(2024, month, 1), getDateLocale(), { month: style });
 }
 
 /** day: 0 = Monday */
 export function weekdayName(day: number, style: 'long' | 'short' | 'narrow' = 'long'): string {
-	return new Date(2024, 0, 1 + day).toLocaleDateString(getDateLocale(), { weekday: style });
+	return formatDay(new Date(2024, 0, 1 + day), getDateLocale(), { weekday: style });
 }
 
 export interface RankRow {

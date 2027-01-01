@@ -1,19 +1,14 @@
-import type { RequestHandler } from './$types';
-import { getActivePeople, getAlbum } from '$lib/server/db';
-import { checkAuth, getSeasonOrError } from '$lib/server/handlers';
-import { getPhotoSets, getSetPhotoNames } from '$lib/server/photoSets';
-import { readPhoto } from '$lib/server/photos';
-import { zipStream } from '$lib/server/zip';
+import { getActivePeople, getAlbum } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
+import { getPhotoSets, getSetPhotoNames } from '#lib/server/photoSets.ts';
+import { readPhoto } from '#lib/server/photos.ts';
+import { zipStream } from '#lib/server/zip.ts';
 
 // The whole album. Photos are not in the daily backup, so this is also how to keep a copy.
-export const GET: RequestHandler = async ({ locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'participant');
-	if (deny) return deny;
-	const { season, error } = getSeasonOrError(locals);
-	if (error) return error;
-
+export const GET = endpoint({ allow: ['person', 'manager'], season: true }, ({ locals, season }) => {
+	// eslint-disable-next-line no-control-regex -- these are not allowed in a file name either
 	const safe = (text: string) => text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
-	const files = getAlbum(season.id, locals.role === 'tracker').flatMap((e) =>
+	const files = getAlbum(season.id, locals.isManager).flatMap((e) =>
 		e.photos.map((photo, i) => ({
 			name: `${safe(e.person_name)}/${e.entry_date} ${safe(e.tags || e.metric_name)} ${e.id}${i ? `-${i + 1}` : ''}.jpg`,
 			date: e.entry_date,
@@ -35,4 +30,4 @@ export const GET: RequestHandler = async ({ locals }) => {
 			'Cache-Control': 'private, no-store'
 		}
 	});
-};
+});

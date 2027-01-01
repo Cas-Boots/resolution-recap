@@ -1,15 +1,14 @@
-import { forecastTotal, goalChance, paceForSure, type Progress } from '$lib/forecast';
-import { daysInYear, localDateString, seasonDayOfYear } from '$lib/seasonRules';
-import { getCountedEntries, getGoalsForSeason, getUsualPace, type Season } from './db';
-import { sportingMetric } from './standings';
+import { forecastTotal, goalChance, paceForSure, type Progress } from '#lib/forecast.ts';
+import { daysInYear, localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { getCountedEntries, getGoalsForSeason, getUsualPace, getSportingMetric, type Season } from './db';
 
 /** Days between two points of the forecast in the chart */
 const STEP = 7;
 
-/** One person's year so far and where it is heading. Only for that person and the tracker: the others never see it. */
+/** One person's year so far and where it is heading. Only for that person and managers: the others never see it. */
 export function getYearForecast(season: Season, person: { id: number; name: string }, now = new Date()) {
 	const { year } = season;
-	const metric = sportingMetric()?.id;
+	const metric = getSportingMetric()?.id;
 	const goal = getGoalsForSeason(season.id).find((g) => g.person_id === person.id && g.metric_id === metric)?.target;
 	if (!goal || !localDateString(now).startsWith(`${year}-`)) return null;
 

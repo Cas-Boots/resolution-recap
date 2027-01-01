@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { AchievementDef, UnlockedAchievement } from '$lib/server/db';
-	import { L } from '$lib/stores/locale.svelte';
+	import type { AchievementDef, UnlockedAchievement } from '#lib/server/db/index.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { achievementText, rarityText } from './achievements';
 	import { day } from './text';
 
@@ -20,7 +20,7 @@
 {#snippet list(items: AchievementDef[], done: boolean)}
 	<ul class="grid gap-x-8 sm:grid-cols-2">
 		{#each items as achievement (achievement.key)}
-			{@const text = achievementText(achievement)}
+			{const text = $derived(achievementText(achievement))}
 			<li class="flex items-center gap-3 border-t border-gray-200 py-3">
 				<span class="w-10 shrink-0 text-center text-3xl {done ? '' : 'opacity-50 grayscale'}" aria-hidden="true">{achievement.emoji}</span>
 				<div class="min-w-0">

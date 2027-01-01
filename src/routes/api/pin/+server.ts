@@ -1,29 +1,19 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { getPersonPinFingerprint, setPersonPin } from '$lib/server/db';
-import { checkAuthRateLimit, logIn } from '$lib/server/auth';
-import { checkAuth } from '$lib/server/handlers';
-import { isEasyPin } from '$lib/seasonRules';
+import * as v from 'valibot';
+import { isEasyPin } from '#lib/seasonRules.ts';
+import { checkAuthRateLimit, logIn } from '#lib/server/auth.ts';
+import { getPersonPinFingerprint, setPersonPin } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
 
-// Participants choose their own PIN. The PIN alone decides who logs in, so it has to be unique.
-export const POST: RequestHandler = async ({ request, locals, cookies }) => {
-	const deny = checkAuth(locals, 'participant');
-	if (deny) return deny;
+const NewPin = v.object({ newPin: v.pipe(v.string(), v.regex(/^\d{6}$/, 'PIN must be 6 digits')) });
+
+/** People choose their own PIN. The PIN alone decides who logs in, so it has to be unique. */
+export const POST = endpoint({ allow: ['person'], body: NewPin }, ({ body, locals, cookies }) => {
 	const personId = locals.personId!;
-
-	const { newPin } = await request.json();
-	if (typeof newPin !== 'string' || !/^\d{6}$/.test(newPin)) {
-		return json({ error: 'PIN must be 6 digits' }, { status: 400 });
-	}
 	// A refused PIN may be someone else's, so trying many must not be possible
-	if (!checkAuthRateLimit(`pin-change:${personId}`)) {
-		return json({ error: 'Too many attempts. Try again later.' }, { status: 429 });
-	}
-	if (isEasyPin(newPin) || !setPersonPin(personId, newPin)) {
-		return json({ error: 'Choose another PIN' }, { status: 409 });
-	}
+	if (!checkAuthRateLimit(`pin-change:${personId}`)) return problem(429, 'Too many attempts. Try again later.');
+	if (isEasyPin(body.newPin) || !setPersonPin(personId, body.newPin)) return problem(409, 'Choose another PIN');
 
 	// The old PIN's sessions end; keep this device logged in
-	logIn(cookies, locals.sessions, { role: 'participant', personId, pinFingerprint: getPersonPinFingerprint(personId)! });
-	return json({ success: true });
-};
+	logIn(cookies, locals.sessions, { person: personId, fingerprint: getPersonPinFingerprint(personId)! });
+	return { success: true };
+});

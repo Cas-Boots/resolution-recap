@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
-	import { isCake } from '$lib/metrics';
-	import { L } from '$lib/stores/locale.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
+	import { isCake } from '#lib/metrics.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
 	import { formatDate, metricLabel, monthName, parseDate, rankPeople, type StatsData } from './stats';
 

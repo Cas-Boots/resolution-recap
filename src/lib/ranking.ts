@@ -27,13 +27,3 @@ export function getMedal(rank: number): string {
 	if (rank === 3) return '🥉';
 	return '';
 }
-
-/**
- * Get display text for rank (medal or number)
- * @param rank - The rank (1-based)
- * @returns Medal emoji or rank number with #
- */
-export function getRankDisplay(rank: number): string {
-	const medal = getMedal(rank);
-	return medal || `#${rank}`;
-}

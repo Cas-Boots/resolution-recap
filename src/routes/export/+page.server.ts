@@ -1,10 +1,11 @@
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
-import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '$lib/server/db';
-import type { StreakData } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '#lib/server/db/index.ts';
+import type { StreakData } from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	const streaks: Record<number, StreakData[]> = {};
@@ -19,7 +20,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 		season: { year: season.year },
 		people,
 		// Sport first, as everywhere else
-		metrics: metrics.sort((a, b) => Number(b.name.toLowerCase() === 'sporting') - Number(a.name.toLowerCase() === 'sporting')),
+		metrics: metrics.sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name))),
 		stats: getSeasonStatsInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`),
 		goals: getGoalsForSeason(season.id),
 		monthly: getMonthlyStats(season.id),

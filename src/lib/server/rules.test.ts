@@ -14,7 +14,7 @@ const { getStandings } = await import('./standings');
 const SPORT = 1;
 const at = (month: number, day: number, hour = 19) => new Date(2027, month - 1, day, hour);
 const season = () => db.getActiveSeason()!;
-const log = (person: number, date: string, clientId?: string) => db.createEntry(season().id, person, SPORT, date, undefined, 'gym', ['x.jpg'], person, undefined, clientId);
+const log = (person: number, date: string, clientId?: string) => db.createEntry({ seasonId: season().id, personId: person, metricId: SPORT, entryDate: date, tags: 'gym', photos: ['x.jpg'], byPersonId: person, clientId });
 const total = (person: number) => getStandings(season(), undefined, at(6, 1)).find((p) => p.personId === person)!.sport;
 
 beforeAll(() => {
@@ -42,7 +42,7 @@ describe('what counts', () => {
 	it('forgets the votes when the sport is changed', () => {
 		const entry = log(3, '2027-01-02');
 		for (const p of [1, 2, 4]) db.voteAgainst(entry.id, p, true);
-		db.updateEntry(entry.id, 3, SPORT, '2027-01-02', 'tracker', 'padel');
+		db.updateEntry(entry.id, 3, SPORT, '2027-01-02', undefined, 'padel');
 		expect(total(3)).toBe(1);
 	});
 	it('refuses the same entry from a phone twice', () => {

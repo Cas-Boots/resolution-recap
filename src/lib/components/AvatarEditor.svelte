@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
+	import { callApi } from '#lib/api.ts';
 	import { page } from '$app/state';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Avatar from './Avatar.svelte';
 
@@ -76,14 +76,10 @@
 		busy = true;
 		error = '';
 		const photo = method === 'POST' ? canvas!.toDataURL('image/jpeg', 0.85).split(',')[1] : undefined;
-		const res = await fetch(`${base}/api/avatar/${person.id}`, {
-			method,
-			headers: { 'Content-Type': 'application/json' },
-			body: photo && JSON.stringify({ photo })
-		}).catch(() => null);
-		if (res?.ok) {
+		const { ok } = await callApi(`avatar/${person.id}`, method, photo && { photo });
+		if (ok) {
 			image = null;
-			await invalidateAll();
+			await refreshAll();
 		} else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That didn’t work. Check your internet and try again.');
 		busy = false;
 	}
@@ -91,7 +87,7 @@
 
 {#if image}
 	<div class="flex flex-wrap items-center gap-4">
-		<!-- svelte-ignore a11y_no_noninteractive_tabindex, a11y_no_noninteractive_element_interactions, a11y_no_interactive_element_to_noninteractive_role -->
+		<!-- svelte-ignore a11y_no_interactive_element_to_noninteractive_role -->
 		<canvas
 			bind:this={canvas}
 			width={SIZE}

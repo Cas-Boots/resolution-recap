@@ -36,8 +36,12 @@ export function isCake(name: string): boolean {
 	return name.toLowerCase() === 'cakes eaten';
 }
 
+/** The metric everything turns on: it has goals, photos, a standing and a forecast. */
+export function isSporting(name: string | undefined): boolean {
+	return name?.toLowerCase() === 'sporting';
+}
+
 /** Sport is the main event, so it comes before the other metrics. */
 export function sportFirst<T extends { name: string }>(metrics: T[]): T[] {
-	const isSport = (m: T) => Number(m.name.toLowerCase() === 'sporting');
-	return [...metrics].sort((a, b) => isSport(b) - isSport(a) || a.name.localeCompare(b.name));
+	return [...metrics].sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)) || a.name.localeCompare(b.name));
 }

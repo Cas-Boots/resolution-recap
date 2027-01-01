@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { callMessages, teaserMessage, type Section } from './messages';
 
 	let { data }: { data: PageData } = $props();
@@ -34,7 +34,7 @@
 />
 
 {#if !data.season}
-	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. The admin can create one.')}</p>
+	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. A manager can create one.')}</p>
 {:else}
 	<div class="space-y-6">
 		{#each sections as section (section.id)}
@@ -42,7 +42,7 @@
 				<h2 class="text-lg font-bold">{section.title}</h2>
 				<ul class="divide-y">
 					{#each section.messages as { text } (text)}
-						{@const [title, body] = text.split('\n')}
+						{const [title, body] = $derived(text.split('\n'))}
 						<li class="py-4 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-3">
 							<p class="flex-1">
 								<strong class="block">{title.replaceAll('*', '')}</strong>

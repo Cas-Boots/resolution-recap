@@ -1,17 +1,9 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { createInviteToken, removeInviteToken } from '$lib/server/db';
-import { checkAuth } from '$lib/server/handlers';
+import { createInviteToken, removeInviteToken } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
 
-export const POST: RequestHandler = async ({ locals }) => {
-	const deny = checkAuth(locals, 'tracker');
-	if (deny) return deny;
-	return json({ token: createInviteToken() }, { status: 201 });
-};
+export const POST = endpoint({ allow: ['manager'] }, () => Response.json({ token: createInviteToken() }, { status: 201 }));
 
-export const DELETE: RequestHandler = async ({ locals }) => {
-	const deny = checkAuth(locals, 'tracker');
-	if (deny) return deny;
+export const DELETE = endpoint({ allow: ['manager'] }, () => {
 	removeInviteToken();
-	return json({ success: true });
-};
+	return { success: true };
+});

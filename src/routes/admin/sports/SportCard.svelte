@@ -1,9 +1,9 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { groupedSports, parseSportName, sportGroupNl } from '$lib/sports';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { groupedSports, parseSportName, sportGroupNl } from '#lib/sports.ts';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 
 	interface Props {
@@ -35,14 +35,10 @@
 	async function send(body: object, message: string) {
 		busy = true;
 		error = '';
-		const res = await fetch(`${base}/api/sports`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id: sport.id, ...body })
-		}).catch(() => null);
-		if (res?.ok) {
+		const res = await callApi('sports', 'POST', { id: sport.id, ...body });
+		if (res.ok) {
 			ondone(message);
-			await invalidateAll();
+			await refreshAll();
 		} else error = L('Dat is niet gelukt. Probeer het opnieuw.', 'That didn’t work. Try again.');
 		busy = false;
 	}

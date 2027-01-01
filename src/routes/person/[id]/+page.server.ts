@@ -1,3 +1,4 @@
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	ACHIEVEMENTS,
@@ -16,12 +17,12 @@ import {
 	getStreakWarnings,
 	getViewedSeason,
 	getYearOverYearComparison
-} from '$lib/server/db';
-import type { StreakData } from '$lib/server/db';
-import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
-import { getPlayerStats } from '$lib/leveling';
-import { requireRole } from '$lib/server/auth';
-import { getYearForecast } from '$lib/server/yearForecast';
+} from '#lib/server/db/index.ts';
+import type { StreakData } from '#lib/server/db/index.ts';
+import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { getPlayerStats } from '#lib/leveling.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { getYearForecast } from '#lib/server/yearForecast.ts';
 
 /** Monday-based calendar weeks up to this day, counted the way getConsistencyScores counts active weeks. */
 function calendarWeeks(year: number, dayOfYear: number): number {
@@ -30,7 +31,7 @@ function calendarWeeks(year: number, dayOfYear: number): number {
 }
 
 export const load: PageServerLoad = async ({ locals, params }) => {
-	requireRole(locals, 'tracker', 'admin');
+	requireManager(locals);
 
 	const personId = Number(params.id);
 	const season = getViewedSeason(locals);
@@ -39,8 +40,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 
 	// Sport first: that is what the season is about
-	const isSport = (m: { name: string }) => m.name.toLowerCase() === 'sporting';
-	const metrics = getActiveMetrics().sort((a, b) => Number(isSport(b)) - Number(isSport(a)));
+	const metrics = getActiveMetrics().sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)));
 	const people = getActivePeople();
 	const person = people.find(p => p.id === personId);
 	
@@ -53,9 +53,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	// Get all entries for this person this year
 	const allEntries = getEntriesForSeasonInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`);
 	const personEntries = allEntries
-		.filter(e => e.person_id === personId)
-		// Notes are for the tracker only
-		.map(e => (locals.role === 'admin' ? { ...e, notes: null } : e));
+		.filter(e => e.person_id === personId);
 	
 	// Get streaks for each metric
 	const streaks: Record<number, StreakData | undefined> = {};
@@ -124,7 +122,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	const prediction = allPredictions.find(p => p.person_name === person.name) || null;
 
 	return {
-		role: locals.role === 'admin' ? ('admin' as const) : ('tracker' as const),
 		season,
 		dayOfYear: currentDayOfYear,
 		finished: localDateString() > `${season.year}-12-31`,
@@ -145,6 +142,6 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		streakWarnings,
 		yearOverYear,
 		prediction,
-		forecast: locals.role === 'tracker' ? getYearForecast(season, person) : null
+		forecast: getYearForecast(season, person)
 	};
 };

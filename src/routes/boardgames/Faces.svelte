@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 
 	/** Profile photos in a row. Write the names next to it, or in a label: this is only for the eye. */
 	let { people, size = '1.75rem' }: { people: { id: number; name: string; emoji: string }[]; size?: string } = $props();

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import { allSports, findSport, parseSportName, type SportEntry } from '$lib/sports';
-	import { getT, L } from '$lib/stores/locale.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import { allSports, findSport, parseSportName, type SportEntry } from '#lib/sports.ts';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
 
 	/** Gets the value of an existing sport, or the name of a new one */
 	let { onchoose }: { onchoose: (sport: string) => void } = $props();
@@ -56,7 +56,7 @@
 		{#if typed.length > 1 && !name}
 			<p role="alert" class="mt-3 text-danger-700">{L('Gebruik alleen letters en cijfers, en geen komma’s.', 'Use only letters and digits, no commas.')}</p>
 		{:else}
-			<p class="mt-3 text-gray-600">{L('Je kunt er meteen mee loggen. De beheerder zet de sport later in de lijst.', 'You can log with it right away. The admin adds the sport to the list later.')}</p>
+			<p class="mt-3 text-gray-600">{L('Je kunt er meteen mee loggen. De beheerder zet de sport later in de lijst.', 'You can log with it right away. A manager adds the sport to the list later.')}</p>
 		{/if}
 		<div class="mt-4 flex gap-2">
 			<button type="button" onclick={use} disabled={!name && !exact} class="btn btn-solid h-14 min-w-0 flex-1"><span class="truncate">{exact ? L(`${label(exact)} kiezen`, `Choose ${label(exact)}`) : L('Gebruiken', 'Use')}</span></button>

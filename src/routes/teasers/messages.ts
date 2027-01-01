@@ -1,6 +1,6 @@
 import type { Teaser, TeaserMetric } from './+page.server';
-import { getDateLocale, getLocale, L } from '$lib/stores/locale.svelte';
-import { translateMetric } from '$lib/i18n';
+import { getDateLocale, getLocale, L } from '#lib/stores/locale.svelte.ts';
+import { translateMetric } from '#lib/i18n.ts';
 
 export type Section = 'now' | 'milestone' | 'race' | 'call';
 

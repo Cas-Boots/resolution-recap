@@ -1,9 +1,9 @@
-import { base } from '$app/paths';
-import type { Story } from '$lib/components/StoryViewer.svelte';
-import { translateMetric } from '$lib/i18n';
-import type { Post } from '$lib/server/posts';
-import { canonicalSportTag, findSport } from '$lib/sports';
-import { getLocale, getT, L } from '$lib/stores/locale.svelte';
+import { resolve } from '$app/paths';
+import type { Story } from '#lib/components/StoryViewer.svelte';
+import { translateMetric } from '#lib/i18n.ts';
+import type { Post } from '#lib/server/posts.ts';
+import { canonicalSportTag, findSport } from '#lib/sports.ts';
+import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 
 /** What goes into <ActivityIcon /> */
 export function postIcon(post: Post) {
@@ -22,7 +22,7 @@ export function postStories(post: Post, when: string): Story[] {
 	const title = postTitle(post);
 	return post.photos.map((photo, i) => {
 		const number = post.photos.length > 1 ? ` (${i + 1} ${L('van', 'of')} ${post.photos.length})` : '';
-		const src = `${base}/api/entries/${post.id}/photo?v=${photo}`;
+		const src = resolve(`api/entries/${post.id}/photo?v=${photo}`);
 		return {
 			id: post.id,
 			photo,

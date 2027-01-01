@@ -1,4 +1,4 @@
-import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
+import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
 
 export interface Standing {
 	name: string;
@@ -16,7 +16,7 @@ export const BOARDS = ['goal', 'week', 'total', 'cake'] as const;
 export type Board = (typeof BOARDS)[number];
 
 /** What a board sorts on. Progress is not rounded, so 99.6% is not a goal reached. */
-export function scoreOf(row: Standing, board: Board): number {
+function scoreOf(row: Standing, board: Board): number {
 	if (board === 'goal') return row.goal ? (row.sport / row.goal) * 100 : 0;
 	return board === 'week' ? row.week : board === 'total' ? row.sport : row.cake;
 }

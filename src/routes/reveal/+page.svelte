@@ -1,9 +1,9 @@
 <script lang="ts">
+	import { callApi } from '#lib/api.ts';
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
 	import { page } from '$app/state';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Stage from './Stage.svelte';
 	import type { Slide } from './slides';
 
@@ -25,7 +25,7 @@
 			data.awards.forEach((award, i) => list.push({ type: 'award', award, number: i + 1, of: data.awards.length }));
 		}
 		const people = data.places.reduce((sum, place) => sum + place.people.length, 0);
-		list.push({ type: 'part', part: 'ranking', number: ++part, of: parts, count: people });
+		list.push({ type: 'part', part: 'ranking', number: part + 1, of: parts, count: people });
 		data.places.forEach((place, i) => list.push({ type: 'place', place, index: i }));
 		list.push({ type: 'standings' });
 		return list;
@@ -74,12 +74,8 @@
 
 	async function openSeason(seasonId: number) {
 		switchError = false;
-		const res = await fetch(`${base}/api/view-season`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ seasonId })
-		}).catch(() => null);
-		if (res?.ok) location.reload();
+		const res = await callApi('view-season', 'POST', { seasonId });
+		if (res.ok) location.reload();
 		else switchError = true;
 	}
 </script>

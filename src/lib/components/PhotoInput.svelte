@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { getT, L } from '$lib/stores/locale.svelte';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
 	import PhotoButtons from './PhotoButtons.svelte';
 
 	interface Props {

@@ -1,16 +1,18 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { generatePersonPin, getActivePeople, getPersonIdsWithPin, getPersonPinFingerprint, isInviteToken } from '$lib/server/db';
-import { logIn } from '$lib/server/auth';
+import { logIn } from '#lib/server/auth.ts';
+import { generatePersonPin, getActivePeople, getPersonIdsWithPin, getPersonPinFingerprint, isInviteToken } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { JoinSchema } from '#lib/server/schemas.ts';
 
-// Claim a person through the invite link. Someone who already has a PIN can't be claimed again.
-export const POST: RequestHandler = async ({ request, locals, cookies }) => {
-	const { token, personId } = await request.json();
-	if (!isInviteToken(token)) return json({ error: 'Invalid invite' }, { status: 403 });
-	if (!getActivePeople().some((p) => p.id === personId)) return json({ error: 'Unknown person' }, { status: 400 });
-	if (getPersonIdsWithPin().includes(personId)) return json({ error: 'Already claimed' }, { status: 409 });
+/** Claim a person through the invite link. Someone who already has a PIN can't be claimed again. */
+export const POST = endpoint({ allow: 'everyone', body: JoinSchema }, ({ body, locals, cookies }) => {
+	const { token, personId } = body;
+	if (!isInviteToken(token)) return problem(403, 'Invalid invite');
+	const person = getActivePeople().find((p) => p.id === personId);
+	if (!person) return problem(400, 'Unknown person');
+	// Managers get a PIN from another manager: the link must not give more than taking part
+	if (person.is_manager || getPersonIdsWithPin().includes(personId)) return problem(409, 'Already claimed');
 
 	const pin = generatePersonPin(personId);
-	logIn(cookies, locals.sessions, { role: 'participant', personId, pinFingerprint: getPersonPinFingerprint(personId)! });
-	return json({ pin }, { status: 201 });
-};
+	logIn(cookies, locals.sessions, { person: personId, fingerprint: getPersonPinFingerprint(personId)! });
+	return Response.json({ pin }, { status: 201 });
+});

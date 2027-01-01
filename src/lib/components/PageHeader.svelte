@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SeasonSwitcher from './SeasonSwitcher.svelte';
@@ -47,7 +47,7 @@
 	/* The field runs edge to edge; the chalk line closes it off */
 	.page-header {
 		margin: -1rem calc(50% - 50vw) 1.25rem;
-		padding: calc(1.25rem + env(safe-area-inset-top)) calc(50vw - 50%) 1.25rem;
+		padding: 1.25rem calc(50vw - 50%);
 		background: var(--color-field);
 		border-bottom: 3px solid rgb(255 255 255 / 0.85);
 	}

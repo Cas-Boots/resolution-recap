@@ -1,5 +1,5 @@
-import { getMedal } from '$lib/ranking';
-import { L } from '$lib/stores/locale.svelte';
+import { getMedal } from '#lib/ranking.ts';
+import { L } from '#lib/stores/locale.svelte.ts';
 import type { RankRow } from './stats';
 
 const WIDTH = 1080;

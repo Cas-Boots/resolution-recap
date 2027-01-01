@@ -4,7 +4,7 @@
 	import { onMount } from 'svelte';
 	import Minus from '@lucide/svelte/icons/minus';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	// Simplified outlines from the world-countries package (ODbL), so the map needs no tile server
 	import worldUrl from './world.json?url';
 	import type { Visited } from './types';

@@ -1,10 +1,8 @@
-import { json, error } from '@sveltejs/kit';
+import { requireManager } from '#lib/server/auth.ts';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals }) => {
-	if (locals.role !== 'admin') {
-		throw error(403, 'Forbidden');
-	}
+	requireManager(locals);
 
 	const debug: Record<string, unknown> = {
 		timestamp: new Date().toISOString(),
@@ -30,7 +28,7 @@ export const GET: RequestHandler = async ({ locals }) => {
 	};
 
 	try {
-		const { db } = await import('$lib/server/db');
+		const { db } = await import('#lib/server/db/index.ts');
 		const tables = db.prepare(`
 			SELECT name FROM sqlite_master
 			WHERE type='table'
@@ -41,5 +39,5 @@ export const GET: RequestHandler = async ({ locals }) => {
 		debug.database = { status: 'error' };
 	}
 
-	return json(debug, { headers: { 'Cache-Control': 'no-store' } });
+	return Response.json(debug, { headers: { 'Cache-Control': 'no-store' } });
 };

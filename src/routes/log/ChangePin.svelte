@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { isEasyPin } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { isEasyPin } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	let open = $state(false);
 	let pin = $state('');
@@ -19,25 +19,19 @@
 		}
 		busy = true;
 		error = '';
-		try {
-			const res = await fetch(`${base}/api/pin`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ newPin: pin.trim() })
-			});
-			if (res.ok) {
-				saved = true;
-				open = false;
-				pin = '';
-			} else if (res.status === 409) {
-				error = L('Deze PIN kun je niet gebruiken. Kies een andere.', 'You can’t use this PIN. Choose another.');
-			} else if (res.status === 429) {
-				error = L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.');
-			} else {
-				error = L('De PIN is niet gewijzigd. Probeer het opnieuw.', 'The PIN was not changed. Try again.');
-			}
-		} catch {
+		const res = await callApi('pin', 'POST', { newPin: pin.trim() });
+		if (res.ok) {
+			saved = true;
+			open = false;
+			pin = '';
+		} else if (res.status === 0) {
 			error = L('Geen verbinding. Controleer je internet en probeer het opnieuw.', 'No connection. Check your internet and try again.');
+		} else if (res.status === 409) {
+			error = L('Deze PIN kun je niet gebruiken. Kies een andere.', 'You can’t use this PIN. Choose another.');
+		} else if (res.status === 429) {
+			error = L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.');
+		} else {
+			error = L('De PIN is niet gewijzigd. Probeer het opnieuw.', 'The PIN was not changed. Try again.');
 		}
 		busy = false;
 	}

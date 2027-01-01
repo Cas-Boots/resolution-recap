@@ -1,5 +1,5 @@
-import { translations } from '$lib/i18n';
-import { allSports } from '$lib/sports';
+import { translations } from '#lib/i18n.ts';
+import { allSports } from '#lib/sports.ts';
 
 /** Other words that say which sport it was, besides its Dutch and English name */
 const WORDS: Record<string, string> = {

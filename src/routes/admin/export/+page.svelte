@@ -1,9 +1,13 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { localDateString } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
+	import type { PageData } from './$types';
+	import { resolve } from '$app/paths';
+	import PhotoBackupCard from './PhotoBackupCard.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
+
+	let { data }: { data: PageData } = $props();
 
 	let loading = $state(false);
 	let result = $state<'done' | 'failed' | null>(null);
@@ -12,7 +16,7 @@
 		loading = true;
 		result = null;
 		try {
-			const res = await fetch(`${base}/api/export`);
+			const res = await fetch(resolve('api/export'));
 			if (!res.ok) throw new Error(String(res.status));
 			const url = URL.createObjectURL(await res.blob());
 			const a = document.createElement('a');
@@ -67,4 +71,10 @@
 		<h2 class="text-lg font-bold">{L('Elke nacht automatisch', 'Automatically every night')}</h2>
 		<p class="mt-1 text-gray-700">{L('Elke nacht komt er ook een back-up in de map backups op GitHub, zonder foto’s. Krijg je van GitHub een mail dat de back-up is mislukt, download er dan hier zelf een.', 'Every night a backup is also saved in the backups folder on GitHub, without photos. If GitHub emails you that the backup failed, download one here yourself.')}</p>
 	</section>
+
+	<PhotoBackupCard status={data.photoBackup} />
+
+	<p class="text-sm text-gray-600">
+		<a href={resolve('admin/telemetry')} class="underline underline-offset-2 inline-flex items-center min-h-11">{L('Technische metingen van het overzicht', 'Technical measurements of the overview')}</a>
+	</p>
 </div>

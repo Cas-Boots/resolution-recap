@@ -2,9 +2,9 @@
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getT, L } from '$lib/stores/locale.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import Seasons from './Seasons.svelte';
 	import AllTime from './AllTime.svelte';
 	import Outlook from './Outlook.svelte';
@@ -27,9 +27,9 @@
 	]);
 
 	function select(tab: Tab) {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('tab', tab);
-		void goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(url, { replace: true, reset: false });
 	}
 </script>
 
@@ -39,7 +39,6 @@
 	seasonMenu={activeTab === 'predictions'}
 />
 
-{#if data.authorized}
 	<div class="space-y-5">
 		<Tabs {tabs} active={activeTab} onselect={select} label={L('Onderdelen van de geschiedenis', 'History sections')} />
 
@@ -55,7 +54,7 @@
 					onshowseasons={() => select('seasons')}
 				/>
 			{:else}
-				<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+				<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 			{/if}
 		{:else if activeTab === 'seasons'}
 			<Seasons seasons={data.historicalSeasons} />
@@ -67,4 +66,3 @@
 			<Timeline seasons={data.historicalSeasons} />
 		{/if}
 	</div>
-{/if}

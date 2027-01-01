@@ -1,10 +1,10 @@
 import type { PageServerLoad } from './$types';
-import { getViewedSeason, getActivePeople, getActiveMetrics, getSportTiles } from '$lib/server/db';
-import { localDateString } from '$lib/seasonRules';
-import { requireRole } from '$lib/server/auth';
+import { getViewedSeason, getActivePeople, getActiveMetrics, getSportTiles } from '#lib/server/db/index.ts';
+import { localDateString } from '#lib/seasonRules.ts';
+import { requireManager } from '#lib/server/auth.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	const people = getActivePeople();
@@ -17,7 +17,6 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const tiles = getSportTiles();
 	return {
 		sportTiles: Object.fromEntries(people.map((p) => [p.id, tiles(p.id)])),
-		authorized: true,
 		season,
 		people,
 		metrics,

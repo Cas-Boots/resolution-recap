@@ -1,5 +1,5 @@
-import { base } from '$app/paths';
-import { invalidateAll } from '$app/navigation';
+import { refreshAll } from '$app/navigation';
+import { callApi } from '#lib/api.ts';
 
 export interface Result {
 	/** HTTP status, 0 without a connection */
@@ -9,15 +9,9 @@ export interface Result {
 }
 
 /** Sends a change and refreshes the page. */
-export async function send(body: object): Promise<Result> {
-	const res = await fetch(`${base}/api/boardgames`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(body),
-		signal: AbortSignal.timeout(10_000) // a bad connection counts as none
-	}).catch(() => null);
-	const ids = res?.ok ? ((await res.json().catch(() => ({}))).ids ?? []) : [];
+export async function send(change: object): Promise<Result> {
+	const { ok, status, body } = await callApi<{ ids?: number[] }>('boardgames', 'POST', change, { timeout: 10_000 });
 	// Not without a connection: refreshing then replaces the page, and what was filled in, with an error
-	if (res?.ok) await invalidateAll().catch(() => {});
-	return { status: res?.status ?? 0, ids };
+	if (ok) await refreshAll().catch(() => {});
+	return { status, ids: body?.ids ?? [] };
 }

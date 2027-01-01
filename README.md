@@ -7,18 +7,15 @@ A mobile-friendly web app to track friend group metrics (sporting, cakes eaten, 
 - 📊 **Dashboard** - View current season totals per person/metric
 - ➕ **Quick Add** - Log entries with adjustable dates (for catching up on old snaps)
 - 📈 **Stats** - Filter by date range, leaderboard view for quiz night
-- ⚙️ **Settings** - Add/edit people and metrics
-- 📅 **Seasons** - Admin can create new seasons for future years
-- 📝 **Entry Management** - Admin can bulk edit/delete entries
+- ⚙️ **Managing** - People, PINs, seasons, entries, new sports and backups, all under one heading
 - 💾 **Automatic Backups** - Daily GitHub commits to prevent data loss
 
 ## Roles
 
-- **Tracker PIN** - Full access to dashboard, add entries, stats, and settings
-- **Participant PINs** - One per person, created by the tracker in Settings. Participants set their own sporting goal and log their own entries, without seeing anyone else's
-- **Admin PIN** - Manage seasons, bulk edit/delete entries (without seeing stats or notes), export data
+Everybody logs in as themselves, with their own PIN, to log their entries and set their goal.
 
-One device can be logged in with several PINs: as yourself and as tracker or admin, for example. Add a PIN under "Log in with another PIN" on your own page or in Settings, then you have the same app as everybody, with the managing pages in an extra menu.
+- **Managers** also manage the group: the pages under "Beheer". Any manager can make somebody else a manager, under Beheer → Mensen. They need a PIN first.
+- **The reserve PIN** belongs to nobody. It is for the first time, and for when no manager can log in anymore. With it you can manage everything, and make yourself a manager. Change it under Beheer → Mensen.
 
 ## Setup
 
@@ -64,9 +61,7 @@ Manual flow:
    ```
 3. Open the app at `http://localhost:5173`
 
-Default local testing PINs:
-- Tracker: `1111`
-- Admin: `9999`
+Reserve PIN for local testing: `1111`
 
 Optional reset (fresh local test DB):
 ```bash
@@ -89,8 +84,7 @@ Notes:
 2. Connect to your GitHub repository
 3. Set build method to **Docker Compose**
 4. Add environment variables:
-   - `TRACKER_PIN` - PIN for the tracker role
-   - `ADMIN_PIN` - PIN for the admin role
+   - `ADMIN_PIN` - The reserve PIN (`TRACKER_PIN` is an older name for a second one). Only used for an empty database
    - `BACKUP_TOKEN` - Secret token for automated backups
 5. Add a **volume mount** (or let Docker Compose create it):
    - Volume name: `resolution-recap-data`
@@ -108,7 +102,7 @@ The photos are only on the server and are not part of the GitHub backup. To keep
    - `PHOTO_BACKUP_URL` - `https://<account id>.r2.cloudflarestorage.com/recap-photos`
    - `PHOTO_BACKUP_KEY_ID` - the Access Key ID
    - `PHOTO_BACKUP_SECRET` - the Secret Access Key
-4. After a minute, the settings page of the tracker shows how many photos are safe.
+4. After a minute, Beheer → Back-up shows how many photos are safe.
 
 New photos are copied every hour. Photos that are in the database but missing on the server are brought back automatically, so after restoring the database the photos return by themselves.
 
@@ -122,7 +116,7 @@ New photos are copied every hour. Photos that are in the database but missing on
 
 ## Tech Stack
 
-- **Frontend**: SvelteKit 5 + TailwindCSS 4
+- **Frontend**: SvelteKit 3 (Svelte 5) + TailwindCSS 4
 - **Backend**: SvelteKit API routes
 - **Database**: SQLite with better-sqlite3
 - **Deployment**: Docker Compose / Dokploy

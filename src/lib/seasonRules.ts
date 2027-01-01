@@ -1,7 +1,6 @@
 // Rules that apply from season 2027 onwards. Shared by server (enforcement) and client (UI hints).
 // Earlier seasons are exempt, so late 2026 entries and 2026 goals keep working as they did.
 
-export type Role = 'tracker' | 'admin' | 'participant';
 
 const RULES_FROM_YEAR = 2027;
 

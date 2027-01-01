@@ -1,13 +1,13 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount, untrack } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { postStories } from '$lib/posts';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { cumulative, highlights, raceAt } from '$lib/yearStory';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { postStories } from '#lib/posts.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { cumulative, highlights, raceAt } from '#lib/yearStory.ts';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
-	import type { Film } from '$lib/server/film';
+	import type { Film } from '#lib/server/film.ts';
 
 	let { film }: { film: Film } = $props();
 
@@ -61,8 +61,8 @@
 	<div class="track">
 		<ol style="--n: {film.people.length}">
 			{#each film.people as person, i}
-				{@const row = race[i]}
-				<li style="--place: {row.place}" class:first={row.place === 0 && row.count > 0}>
+				{const row = $derived(race[i])}
+				<li style="--place: {row.place}" class={{ first: row.place === 0 && row.count > 0 }}>
 					<span class="who"><span class="face"><Avatar name={person.name} emoji={person.emoji} size="1.5em" /></span><span class="truncate">{person.name}</span></span>
 					<span class="lane"><i style="width: {(row.value / longest) * 100}%"></i><b class="score">{row.count}</b></span>
 				</li>
@@ -71,7 +71,7 @@
 		{#if photos.length > 0}
 			<div class="photos" aria-hidden="true">
 				{#each near as p, i (p.post.id)}
-					<figure class:on={i === 0 && current >= 0}>
+					<figure class={{ on: i === 0 && current >= 0 }}>
 						<img src={p.story.small} alt="" />
 						<figcaption class="truncate">{p.story.person.name} · {#if p.story.icon}<ActivityIcon {...p.story.icon} />{/if} {p.story.what}</figcaption>
 					</figure>

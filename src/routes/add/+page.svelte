@@ -1,20 +1,21 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { callApi } from '#lib/api.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { createEntryWithOfflineFallback, initOfflineSupport } from '$lib/stores/offlineQueue.svelte';
-	import { pushAchievementCelebrations, type AchievementCelebration } from '$lib/stores/celebrations.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { sportFirst } from '$lib/metrics';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
-	import SportPicker from '$lib/components/SportPicker.svelte';
+	import { resolve } from '$app/paths';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { createEntryWithOfflineFallback, initOfflineSupport } from '#lib/stores/offlineQueue.svelte.ts';
+	import { pushAchievementCelebrations, type AchievementCelebration } from '#lib/stores/celebrations.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { sportFirst, isSporting } from '#lib/metrics.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { localDateString, photoRequired } from '#lib/seasonRules.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
+	import SportPicker from '#lib/components/SportPicker.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -40,8 +41,8 @@
 
 	const person = $derived(data.people?.find((p) => p.id === personId));
 	const metric = $derived(data.metrics?.find((m) => m.id === metricId));
-	const isSporting = $derived(metric?.name.toLowerCase() === 'sporting');
-	const ready = $derived(!!person && !!metric && !!entryDate && (!isSporting || !!sport) && (!needsPhoto || !!photo));
+	const isSport = $derived(isSporting(metric?.name));
+	const ready = $derived(!!person && !!metric && !!entryDate && (!isSport || !!sport) && (!needsPhoto || !!photo));
 
 	const metricLabel = (m: { name: string; name_nl?: string | null }) => translateMetric(m.name, getLocale(), m.name_nl);
 	const formatDate = (date: string) =>
@@ -65,7 +66,7 @@
 		const query = new URLSearchParams({ personId: String(personId), metricId: String(metricId), entryDate });
 		const abort = new AbortController();
 		// Only a hint, so a failed check must not stand in the way of logging
-		fetch(`${base}/api/entries/check-duplicate?${query}`, { cache: 'no-store', signal: abort.signal })
+		fetch(resolve(`api/entries/check-duplicate?${query}`), { cache: 'no-store', signal: abort.signal })
 			.then((res) => (res.ok ? res.json() : null))
 			.then((result) => {
 				if (!result?.isDuplicate) return;
@@ -88,7 +89,7 @@
 				metric.id,
 				entryDate,
 				notes.trim() || undefined,
-				isSporting ? sport : undefined,
+				isSport ? sport : undefined,
 				photo ? [photo] : undefined
 			);
 			if (!result.success) {
@@ -106,7 +107,7 @@
 			notes = '';
 			photo = null;
 			scrollTo({ top: 0, behavior: 'smooth' });
-			if (!result.offline) await invalidateAll();
+			if (!result.offline) await refreshAll();
 		} catch {
 			error = t.log.saveFailed;
 		} finally {
@@ -116,17 +117,13 @@
 
 	async function undo() {
 		if (!added?.id) return;
-		const res = await fetch(`${base}/api/entries`, {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id: added.id })
-		}).catch(() => null);
-		if (!res?.ok) {
+		const res = await callApi('entries', 'DELETE', { id: added.id });
+		if (!res.ok) {
 			error = L('Ongedaan maken is niet gelukt. Probeer het opnieuw.', 'Undo failed. Try again.');
 			return;
 		}
 		added = null;
-		await invalidateAll();
+		await refreshAll();
 	}
 </script>
 
@@ -169,7 +166,7 @@
 			</div>
 		</fieldset>
 
-		{#if isSporting}<SportPicker bind:sport favourites={(personId && data.sportTiles[personId]) || undefined} />{/if}
+		{#if isSport}<SportPicker bind:sport favourites={(personId && data.sportTiles[personId]) || undefined} />{/if}
 
 		<div>
 			<label for="date" class="block font-semibold mb-2">{t.log.when}</label>

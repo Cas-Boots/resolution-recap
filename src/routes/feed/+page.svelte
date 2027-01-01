@@ -1,25 +1,27 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import NotifyCard from '$lib/components/NotifyCard.svelte';
-	import StoryViewer from '$lib/components/StoryViewer.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { FEED_DAYS } from '$lib/feed';
-	import { postIcon, postStories, postTitle } from '$lib/posts';
-	import { localDateString } from '$lib/seasonRules';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import NotifyCard from '#lib/components/NotifyCard.svelte';
+	import StoryViewer from '#lib/components/StoryViewer.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { FEED_DAYS } from '#lib/feed.ts';
+	import { postIcon, postStories, postTitle } from '#lib/posts.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
-	import PostTalk from '$lib/components/PostTalk.svelte';
+	import PostTalk from '#lib/components/PostTalk.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	type Post = PageData['posts'][number];
 
 	onMount(() => {
-		const refresh = () => void (document.hidden || invalidateAll());
+		const refresh = () => void (document.hidden || refreshAll());
 		document.addEventListener('visibilitychange', refresh);
 		return () => document.removeEventListener('visibilitychange', refresh);
 	});
@@ -74,13 +76,13 @@
 		if (minutes < 60) return L(`${minutes} min geleden`, `${minutes} min ago`);
 		const hours = Math.round(minutes / 60);
 		if (hours < 24) return L(`${hours} uur geleden`, `${hours} h ago`);
-		return posted(post).toLocaleDateString(getDateLocale(), { weekday: 'long' });
+		return formatDay(posted(post), getDateLocale(), { weekday: 'long' });
 	}
 
 	/** Only when it was logged for another day than it was posted */
 	function otherDay(post: Post): string {
 		if (post.entryDate === localDateString(posted(post))) return '';
-		return L('van ', 'from ') + new Date(`${post.entryDate}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+		return L('van ', 'from ') + formatDay(new Date(`${post.entryDate}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 	}
 
 	// --- "Seen by" for who posted it ---
@@ -102,10 +104,10 @@
 		const post = data.posts.find((p) => p.id === id);
 		if (!data.personId || !post || post.own || told.has(id)) return;
 		told.add(id);
-		void fetch(`${base}/api/feed/${id}/view`, { method: 'POST' }).then((res) => res.ok || told.delete(id)).catch(() => told.delete(id));
+		void callApi(`feed/${id}/view`, 'POST').then(({ ok }) => ok || told.delete(id));
 	}
 	/** Scrolling past does not count: half of the photo, or half a screen of it, for a second */
-	function watch(node: HTMLElement, id: number) {
+	const watch = (id: number) => (node: HTMLElement) => {
 		let timer: ReturnType<typeof setTimeout>;
 		const observer = new IntersectionObserver(
 			([entry]) => {
@@ -116,8 +118,8 @@
 			{ threshold: [0.1, 0.2, 0.3, 0.4, 0.5] }
 		);
 		observer.observe(node);
-		return { destroy: () => (clearTimeout(timer), observer.disconnect()) };
-	}
+		return () => (clearTimeout(timer), observer.disconnect());
+	};
 </script>
 
 <PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen. Oudere staan in het album.`, `Everybody’s photos from the last ${FEED_DAYS} days. Older ones are in the album.`)} seasonMenu={false}>
@@ -137,15 +139,13 @@
 		<section aria-label={L('Verhalen', 'Stories')} class="stories scrollbar-hide">
 			{#each people as p (p.name)}
 				<button type="button" onclick={() => playFrom(p.name)} aria-label={p.fresh ? L(`Nieuwe foto’s van ${p.name} bekijken`, `View new photos by ${p.name}`) : L(`Foto’s van ${p.name} bekijken`, `View photos by ${p.name}`)}>
-					<span class="circle" class:fresh={p.fresh}><Avatar name={p.name} emoji={p.emoji} size="3.5rem" /></span>
-					<span class="max-w-full truncate" class:font-bold={p.fresh}>{p.name}</span>
+					<span class={['circle', { fresh: p.fresh }]}><Avatar name={p.name} emoji={p.emoji} size="3.5rem" /></span>
+					<span class={['max-w-full truncate', { 'font-bold': p.fresh }]}>{p.name}</span>
 				</button>
 			{/each}
 		</section>
 	{/if}
-	<NotifyCard />
-
-	{#each data.posts as post (post.id)}
+	{#each data.posts as post, n (post.id)}
 		<article class="card overflow-hidden">
 			<header class="flex items-center gap-3 p-3">
 				<span class="text-3xl leading-none"><Avatar name={post.person.name} emoji={post.person.emoji} size="2.75rem" /></span>
@@ -155,31 +155,35 @@
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
-			<div class="strip" use:watch={post.id}>
-				{#each stories.filter((s) => s.id === post.id) as s (s.photo)}
-					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src={s.src} alt={s.alt} loading="lazy" class="photo" /></button>
+			<div class="strip" {@attach watch(post.id)}>
+				{#each stories.filter((s) => s.id === post.id) as s, i (s.photo)}
+					{const shape = $derived(data.shapes[s.photo])}
+					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src="{s.src}&medium" alt={s.alt} width={shape?.width} height={shape?.height} loading={n + i === 0 ? 'eager' : 'lazy'} fetchpriority={n + i === 0 ? 'high' : 'auto'} decoding="async" class="photo" /></button>
 				{/each}
 			</div>
 			{#if post.photos.length > 1}<p class="px-3 pt-2 text-sm text-gray-600">{L(`${post.photos.length} foto’s, veeg om ze te zien`, `${post.photos.length} photos, swipe to see them`)}</p>{/if}
 			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3"><PostTalk {post} personId={data.personId} /></footer>{/if}
 		</article>
+		<!-- It shows up a moment later: above the first photo it would push that down -->
+		{#if n === 0}<NotifyCard />{/if}
 	{:else}
+		<NotifyCard />
 		<div class="card p-6 text-center">
 			<p class="text-4xl" aria-hidden="true">📸</p>
 			<h2 class="mt-2 text-xl font-extrabold">{L('Nog geen foto’s', 'No photos yet')}</h2>
 			<p class="mt-1 text-gray-700">{L('Wie zet de eerste neer?', 'Who posts the first one?')}</p>
-			{#if data.personId}<a href="{base}/log?camera" class="btn btn-solid mt-4">{L('Maak foto', 'Take photo')}</a>{/if}
+			{#if data.personId}<a href={resolve('log?camera')} class="btn btn-solid mt-4">{L('Maak foto', 'Take photo')}</a>{/if}
 		</div>
 	{/each}
 </div>
 
 {#if data.personId && !writing}
-	<a href="{base}/log?camera" aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
+	<a href={resolve('log?camera')} aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
 {/if}
 
 <StoryViewer bind:this={viewer} {stories} onseen={markSeen}>
 	{#snippet reactions(story)}
-		{@const post = data.posts.find((p) => p.id === story.id)}
+		{const post = $derived(data.posts.find((p) => p.id === story.id))}
 		{#if post}<PostTalk {post} personId={data.personId} dark />{/if}
 	{/snippet}
 </StoryViewer>
@@ -204,6 +208,7 @@
 	.photo {
 		display: block;
 		width: 100%;
+		height: auto;
 		min-height: 12rem;
 		max-height: 85vh;
 		object-fit: contain; /* nothing that was put on the photo may fall off */

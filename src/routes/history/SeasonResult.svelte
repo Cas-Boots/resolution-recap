@@ -1,13 +1,14 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { HistoricalSeason } from '$lib/server/db';
-	import { base } from '$app/paths';
+	import { callApi } from '#lib/api.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { HistoricalSeason } from '#lib/server/db/index.ts';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { L } from '$lib/stores/locale.svelte';
-	import { getMedal } from '$lib/ranking';
-	import { isCake } from '$lib/metrics';
-	import { num, unit } from '$lib/components/person/text';
-	import Tally from '$lib/components/Tally.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import { isCake } from '#lib/metrics.ts';
+	import { num, unit } from '#lib/components/person/text.ts';
+	import Tally from '#lib/components/Tally.svelte';
 
 	let { season }: { season: HistoricalSeason } = $props();
 
@@ -27,14 +28,10 @@
 		opening = true;
 		failed = false;
 		try {
-			const res = await fetch(`${base}/api/view-season`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ seasonId: tracked.id })
-			});
+			const res = await callApi('view-season', 'POST', { seasonId: tracked.id });
 			if (!res.ok) throw new Error();
 			// Full load: several pages keep season data in local state
-			location.href = `${base}/stats`;
+			location.href = resolve('stats');
 		} catch {
 			failed = true;
 			opening = false;

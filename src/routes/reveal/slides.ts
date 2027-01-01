@@ -1,7 +1,7 @@
 import type { Award, Place, Question } from './+page.server';
-import { getLocale, getDateLocale, L } from '$lib/stores/locale.svelte';
-import { translateMetric } from '$lib/i18n';
-import { metricEmoji } from '$lib/metrics';
+import { getLocale, getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+import { translateMetric } from '#lib/i18n.ts';
+import { isCake, isSporting, metricEmoji } from '#lib/metrics.ts';
 
 export type Slide =
 	| { type: 'part'; part: 'quiz' | 'awards' | 'ranking'; number: number; of: number; count: number }
@@ -17,14 +17,12 @@ export function hasReveal(slide: Slide): boolean {
 
 type Metric = NonNullable<Award['metric']>;
 
-const isSporting = (metric: Metric) => metric.name.toLowerCase() === 'sporting';
-const isCakes = (metric: Metric) => metric.name.toLowerCase() === 'cakes eaten';
 const label = (metric: Metric) => translateMetric(metric.name, getLocale(), metric.nameNl);
 
 /** "gesport", "taart gegeten" or a neutral phrase for any other metric */
 function did(metric: Metric): string {
-	if (isSporting(metric)) return L('gesport', 'worked out');
-	if (isCakes(metric)) return L('taart gegeten', 'had cake');
+	if (isSporting(metric.name)) return L('gesport', 'worked out');
+	if (isCake(metric.name)) return L('taart gegeten', 'had cake');
 	return L(`"${label(metric)}" gelogd`, `logged "${label(metric)}"`);
 }
 
@@ -49,14 +47,14 @@ export function awardText(award: Award): { emoji: string; title: string; descrip
 		case 'dailyStreak':
 			return {
 				emoji: '🔥',
-				title: isCakes(metric!) ? L('Taartreeks', 'Cake streak') : L('Langste reeks', 'Longest streak'),
+				title: isCake(metric!.name) ? L('Taartreeks', 'Cake streak') : L('Langste reeks', 'Longest streak'),
 				description: L(`Wie heeft de meeste dagen achter elkaar ${did(metric!)}?`, `Who ${did(metric!)} the most days in a row?`),
 				value: L(`${value} dagen op rij`, `${value} days in a row`)
 			};
 		case 'weeklyStreak':
 			return {
-				emoji: isCakes(metric!) ? '🍽️' : '💪',
-				title: isCakes(metric!) ? L('Vaste taartgast', 'Cake regular') : L('De constante factor', 'Most consistent'),
+				emoji: isCake(metric!.name) ? '🍽️' : '💪',
+				title: isCake(metric!.name) ? L('Vaste taartgast', 'Cake regular') : L('De constante factor', 'Most consistent'),
 				description: L(`Wie heeft de meeste weken achter elkaar ${did(metric!)}?`, `Who ${did(metric!)} the most weeks in a row?`),
 				// A year touches up to 54 calendar weeks
 				value: value >= 52 ? L('Elke week van het jaar', 'Every week of the year') : L(`${value} weken op rij`, `${value} weeks in a row`)
@@ -71,9 +69,9 @@ export function awardText(award: Award): { emoji: string; title: string; descrip
 		case 'champion':
 			return {
 				emoji: metricEmoji(metric!.name, metric!.emoji),
-				title: isCakes(metric!) ? L('Taartkampioen', 'Cake champion') : L(`Kampioen: ${label(metric!)}`, `${label(metric!)} champion`),
+				title: isCake(metric!.name) ? L('Taartkampioen', 'Cake champion') : L(`Kampioen: ${label(metric!)}`, `${label(metric!)} champion`),
 				description: L(`Wie heeft het vaakst ${did(metric!)}?`, `Who ${did(metric!)} most often?`),
-				value: isCakes(metric!)
+				value: isCake(metric!.name)
 					? L(`${value} keer taart`, value === 1 ? '1 cake' : `${value} cakes`)
 					: L(`${value} keer`, value === 1 ? 'once' : `${value} times`)
 			};
@@ -106,9 +104,9 @@ export function questionText(question: Question): { question: string; answer: st
 		case 'total':
 			return {
 				...plain,
-				question: isCakes(metric!)
+				question: isCake(metric!.name)
 					? L('Hoeveel keer hebben we samen taart gegeten?', 'How many cakes did we eat together?')
-					: isSporting(metric!)
+					: isSporting(metric!.name)
 						? L('Hoeveel keer hebben we samen gesport?', 'How many times did we work out, all together?')
 						: L(`Hoeveel keer hebben we samen ${did(metric!)}?`, `How many times have we ${did(metric!)}, all together?`),
 				unit: L('keer', answer === 1 ? 'time' : 'times')
@@ -118,7 +116,7 @@ export function questionText(question: Question): { question: string; answer: st
 				...plain,
 				question: L(
 					`De langste reeks van één persoon: hoeveel dagen op rij is er ${did(metric!)}?`,
-					isCakes(metric!) ? 'What is the longest run of days with cake by one person?' : isSporting(metric!) ? 'What is the longest run of workout days by one person?' : `What is the longest run of days with "${label(metric!)}" by one person?`
+					isCake(metric!.name) ? 'What is the longest run of days with cake by one person?' : isSporting(metric!.name) ? 'What is the longest run of workout days by one person?' : `What is the longest run of days with "${label(metric!)}" by one person?`
 				),
 				unit: L('dagen op rij', 'days in a row')
 			};

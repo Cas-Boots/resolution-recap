@@ -1,21 +1,18 @@
-import { base } from '$app/paths';
-import { getT, L } from '$lib/stores/locale.svelte';
-import type { Role } from '$lib/seasonRules';
+import { resolve } from '$app/paths';
+import { L } from '#lib/stores/locale.svelte.ts';
 import CalendarDays from '@lucide/svelte/icons/calendar-days';
-import Camera from '@lucide/svelte/icons/camera';
+import ChartNoAxesColumn from '@lucide/svelte/icons/chart-no-axes-column';
 import Dumbbell from '@lucide/svelte/icons/dumbbell';
 import FileDown from '@lucide/svelte/icons/file-down';
 import Film from '@lucide/svelte/icons/film';
 import History from '@lucide/svelte/icons/history';
 import House from '@lucide/svelte/icons/house';
-import Images from '@lucide/svelte/icons/images';
 import List from '@lucide/svelte/icons/list';
 import MapIcon from '@lucide/svelte/icons/map';
 import MessageCircle from '@lucide/svelte/icons/message-circle';
 import PartyPopper from '@lucide/svelte/icons/party-popper';
 import Plus from '@lucide/svelte/icons/plus';
-import Settings from '@lucide/svelte/icons/settings';
-import Trophy from '@lucide/svelte/icons/trophy';
+import ShieldCheck from '@lucide/svelte/icons/shield-check';
 import Users from '@lucide/svelte/icons/users';
 
 export interface MenuLink {
@@ -24,52 +21,52 @@ export interface MenuLink {
 	icon: typeof House;
 }
 
-/**
- * The pages of a role: `main` is always in view in the bar, `more` only in the menu.
- * `besideSelf`: this device is also logged in as a person, whose pages open unless the tracker's are asked for.
- */
-export function menuLinks(role: Role, besideSelf = false): { main: MenuLink[]; more: MenuLink[] } {
-	const t = getT();
-	const shared = besideSelf ? '?tracker' : '';
-	if (role === 'participant') {
-		return {
-			main: [
-				{ href: `${base}/log`, label: L('Loggen', 'Log'), icon: Plus },
-				{ href: `${base}/feed`, label: 'Feed', icon: Camera },
-				{ href: `${base}/stand`, label: L('Stand', 'Standings'), icon: Trophy },
-				{ href: `${base}/album`, label: 'Album', icon: Images }
-			],
-			more: []
-		};
-	}
-	if (role === 'admin') {
-		return {
-			main: [
-				{ href: `${base}/admin`, label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
-				{ href: `${base}/admin/entries`, label: L('Logs', 'Entries'), icon: List },
-				{ href: `${base}/admin/people`, label: L('Mensen', 'People'), icon: Users },
-				{ href: `${base}/admin/sports`, label: L('Sporten', 'Sports'), icon: Dumbbell },
-				{ href: `${base}/admin/export`, label: L('Back-up', 'Backup'), icon: FileDown }
-			],
-			more: []
-		};
-	}
-	return {
-		main: [
-			{ href: `${base}/${shared}`, label: t.nav.home, icon: House },
-			{ href: `${base}/add`, label: t.nav.add, icon: Plus },
-			{ href: `${base}/stats`, label: L('Stand', 'Stats'), icon: Trophy },
-			{ href: `${base}/history`, label: L('Historie', 'History'), icon: History }
-		],
-		more: [
-			{ href: `${base}/feed${shared}`, label: 'Feed', icon: Camera },
-			{ href: `${base}/album${shared}`, label: 'Album', icon: Images },
-			{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
-			{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
-			{ href: `${base}/film${shared}`, label: L('Jaarfilm', 'Year film'), icon: Film },
-			{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
-			{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown },
-			{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }
-		]
-	};
+export interface Me {
+	personId: number | null;
+	isManager: boolean;
+	usesReserveKey: boolean;
+	keepsBoardGames: boolean;
+}
+
+/** The bar at the top, the same for everybody. */
+export function mainLinks(me: Me): { href: string; label: string }[] {
+	return [
+		// The reserve PIN is nobody in the group, so it has nothing to log for itself
+		me.personId === null ? { href: resolve('admin'), label: L('Beheer', 'Manage') } : { href: resolve('log'), label: L('Loggen', 'Log') },
+		{ href: resolve('feed'), label: 'Feed' },
+		{ href: resolve('stand'), label: L('Stand', 'Standings') },
+		{ href: resolve('album'), label: 'Album' },
+		...(me.keepsBoardGames ? [{ href: resolve('boardgames'), label: L('Spellen', 'Games') }] : [])
+	];
+}
+
+/** Everything for managing the group. A new page for that goes in here, and under /admin. */
+export function manageLinks(): MenuLink[] {
+	return [
+		{ href: resolve('admin'), label: L('Overzicht', 'Overview'), icon: House },
+		{ href: resolve('admin/entries'), label: L('Logs', 'Entries'), icon: List },
+		{ href: resolve('admin/people'), label: L('Mensen', 'People'), icon: Users },
+		{ href: resolve('admin/seasons'), label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
+		{ href: resolve('admin/sports'), label: L('Sporten', 'Sports'), icon: Dumbbell },
+		{ href: resolve('admin/export'), label: L('Back-up', 'Backup'), icon: ShieldCheck }
+	];
+}
+
+/** What only managers can look at, among others to prepare New Year's Eve. */
+export function insightLinks(): MenuLink[] {
+	return [
+		{ href: resolve('add'), label: L('Voor iemand loggen', 'Log for someone'), icon: Plus },
+		{ href: resolve('stats'), label: L('Statistieken', 'Statistics'), icon: ChartNoAxesColumn },
+		{ href: resolve('history'), label: L('Historie', 'History'), icon: History },
+		{ href: resolve('countries'), label: L('Landen', 'Countries'), icon: MapIcon },
+		{ href: resolve('teasers'), label: 'Teasers', icon: MessageCircle },
+		{ href: resolve('film'), label: L('Jaarfilm', 'Year film'), icon: Film },
+		{ href: resolve('reveal'), label: L('Onthulling', 'Reveal'), icon: PartyPopper },
+		{ href: resolve('export'), label: L('Exporteren', 'Export'), icon: FileDown }
+	];
+}
+
+/** Is this link for the page that is open, or for the page above it? */
+export function isOpen(href: string, pathname: string): boolean {
+	return pathname === href || (href !== resolve('admin') && pathname.startsWith(`${href}/`));
 }

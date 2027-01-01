@@ -1,8 +1,8 @@
 <script lang="ts">
-	import type { Metric } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake } from '$lib/metrics';
+	import type { Metric } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake } from '#lib/metrics.ts';
 	import { weekdayName } from './text';
 
 	interface Props {

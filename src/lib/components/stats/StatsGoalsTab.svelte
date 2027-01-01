@@ -1,10 +1,10 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { base } from '$app/paths';
-	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
-	import { isCake } from '$lib/metrics';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { isCake } from '#lib/metrics.ts';
 	import ProgressChart from './ProgressChart.svelte';
 	import { joinNames, metricLabel, parseDate, rankPeople, type StatsData } from './stats';
 
@@ -55,7 +55,7 @@
 		<p class="mt-1 max-w-prose text-gray-600">
 			{L('Stel in hoe vaak iedereen dit jaar wil sporten. Daarna zie je hier wie op schema ligt.', 'Set how often each person wants to work out this year. This page then shows who is on schedule.')}
 		</p>
-		<a href="{base}/settings" class="btn btn-solid mt-5">{L('Doelen instellen', 'Set goals')}</a>
+		<a href={resolve('admin/people')} class="btn btn-solid mt-5">{L('Doelen instellen', 'Set goals')}</a>
 	</section>
 {/if}
 
@@ -76,9 +76,9 @@
 
 		<ul class="mt-3 divide-y">
 			{#each rows as row (row.id)}
-				{@const { text, behind } = status(row.count, row.target)}
+				{const { text, behind } = $derived(status(row.count, row.target))}
 				<li>
-					<a href="{base}/person/{row.id}" class="block py-3">
+					<a href={resolve(`person/${row.id}`)} class="block py-3">
 						<span class="flex items-baseline justify-between gap-3">
 							<span class="min-w-0 truncate font-semibold"><Avatar name={row.name} emoji={row.emoji} /> {row.name}</span>
 							<span class="whitespace-nowrap text-gray-600">
@@ -112,7 +112,7 @@
 			</p>
 		{/if}
 		{#if !finished}
-			<a href="{base}/settings" class="btn btn-quiet mt-3 print:hidden">{L('Doelen aanpassen', 'Edit goals')}</a>
+			<a href={resolve('admin/people')} class="btn btn-quiet mt-3 print:hidden">{L('Doelen aanpassen', 'Edit goals')}</a>
 		{/if}
 	</section>
 {/each}

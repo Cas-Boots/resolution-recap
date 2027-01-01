@@ -1,3 +1,4 @@
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	getActiveMetrics,
@@ -16,9 +17,9 @@ import {
 	getStreaks,
 	getStreakWarnings,
 	getViewedSeason
-} from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
-import { localDateString } from '$lib/seasonRules';
+} from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { localDateString } from '#lib/seasonRules.ts';
 
 const TABS = ['overview', 'goals', 'monthly', 'streaks', 'calendar', 'insights', 'compare'] as const;
 type Tab = (typeof TABS)[number];
@@ -37,7 +38,7 @@ function baselinesById(year: number, people: { id: number; name: string }[]): Re
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const param = url.searchParams.get('tab');
 	const activeTab: Tab = TABS.find((t) => t === param) ?? 'overview';
@@ -45,8 +46,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!season) return { season: null, activeTab };
 
 	// Sport is the contest, so it comes first
-	const isSport = (name: string) => name.toLowerCase() === 'sporting';
-	const metrics = getActiveMetrics().sort((a, b) => Number(isSport(b.name)) - Number(isSport(a.name)));
+	const metrics = getActiveMetrics().sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)));
 	const people = getActivePeople();
 
 	// Only the ranking can be limited to a period; other tabs always cover the whole season

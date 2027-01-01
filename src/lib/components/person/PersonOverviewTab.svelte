@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import type { PlayerStats } from '$lib/leveling';
-	import type { GoalWithNames, Metric, Prediction, StreakData, YearOverYearComparison } from '$lib/server/db';
-	import { PACE_FROM } from '$lib/forecast';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake } from '$lib/metrics';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import type { PlayerStats } from '#lib/leveling.ts';
+	import type { GoalWithNames, Metric, Prediction, StreakData, YearOverYearComparison } from '#lib/server/db/index.ts';
+	import { PACE_FROM } from '#lib/forecast.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake } from '#lib/metrics.ts';
 	import PersonSportMix from './PersonSportMix.svelte';
 	import { days, num, weeks } from './text';
 

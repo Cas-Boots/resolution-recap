@@ -1,10 +1,11 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { callApi } from '#lib/api.ts';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import Tally from '$lib/components/Tally.svelte';
-	import { getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import Tally from '#lib/components/Tally.svelte';
+	import { getT, L, toggleLocale } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -20,20 +21,17 @@
 		busy = true;
 		error = '';
 		try {
-			const res = await fetch(`${base}/api/join`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ token: page.params.token, personId: person.id })
-			});
+			const res = await callApi<{ pin: string }>('join', 'POST', { token: page.params.token, personId: person.id });
+			if (res.status === 0) throw new Error();
 			if (res.ok) {
-				pin = (await res.json()).pin;
+				pin = res.body?.pin ?? null;
 			} else {
 				chosen = null;
 				error =
 					res.status === 409
 						? L(`${person.name} heeft al een account. Was jij dat niet? Vraag dan om een nieuwe PIN.`, `${person.name} already has an account. Wasn’t that you? Then ask for a new PIN.`)
 						: L('Dat is niet gelukt. Probeer het opnieuw.', 'That didn’t work. Try again.');
-				await invalidateAll();
+				await refreshAll();
 			}
 		} catch {
 			error = L('Geen verbinding. Controleer je internet en probeer het opnieuw.', 'No connection. Check your internet and try again.');
@@ -60,21 +58,21 @@
 				<p class="score text-5xl mt-1 mb-3 select-all" style="letter-spacing: 0.08em">{pin}</p>
 				<ShareButton text={pin} variant="copy" />
 			</div>
-			<a href="{base}/log" data-sveltekit-reload class="btn w-full h-14 mt-4 text-lg bg-gold text-gold-ink">{L('Ga verder', 'Continue')}</a>
+			<a href={resolve('log')} data-sveltekit-reload class="btn w-full h-14 mt-4 text-lg bg-gold text-gold-ink">{L('Ga verder', 'Continue')}</a>
 		{:else if !data.valid}
 			<h1 class="text-4xl font-extrabold leading-tight">{L('Deze link werkt niet meer', 'This link no longer works')}</h1>
 			<p class="mt-3 text-lg text-white/85">{L('Vraag om een nieuwe uitnodigingslink, of log in met je PIN.', 'Ask for a new invite link, or log in with your PIN.')}</p>
-			<a href="{base}/" class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">{L('Inloggen met PIN', 'Log in with PIN')}</a>
+			<a href={resolve('')} class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">{L('Inloggen met PIN', 'Log in with PIN')}</a>
 		{:else if chosen}
-			{@const person = chosen}
+			{const person = $derived(chosen)}
 			<p class="text-6xl" aria-hidden="true">{person.emoji}</p>
 			<h1 class="mt-3 text-4xl font-extrabold leading-tight">{L(`Ben jij ${person.name}?`, `Are you ${person.name}?`)}</h1>
 			<p class="mt-3 text-lg text-white/85">{L('Hierna kan niemand anders deze naam nog kiezen.', 'After this nobody else can choose this name.')}</p>
-			{#if data.role}
+			{#if data.me}
 				<p class="mt-3 rounded-lg bg-surface text-gray-900 px-3 py-2">
-					{data.role === 'participant'
+					{data.me.personId !== null
 						? L('Op dit toestel is al iemand anders ingelogd. Die wordt hier uitgelogd.', 'Someone else is already logged in on this device. They will be logged out here.')
-						: L('Je blijft op dit toestel ook ingelogd om te beheren. Die pagina’s staan in het menu.', 'You also stay logged in on this device to manage the group. Those pages are in the menu.')}
+						: L('Je blijft op dit toestel ook beheerder.', 'You also stay a manager on this device.')}
 				</p>
 			{/if}
 			<button type="button" disabled={busy} onclick={() => claim(person)} class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">
@@ -106,7 +104,7 @@
 				<p class="mt-3 text-lg text-white/85">{L('Iedereen heeft al een account.', 'Everyone already has an account.')}</p>
 			{/if}
 			<p class="mt-6 text-white/85">{L('Staat je naam er niet bij? Dan heb je al een PIN.', 'Is your name not here? Then you already have a PIN.')}</p>
-			<a href="{base}/" class="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">{L('Inloggen met PIN', 'Log in with PIN')}</a>
+			<a href={resolve('')} class="inline-flex items-center min-h-11 font-semibold underline underline-offset-4">{L('Inloggen met PIN', 'Log in with PIN')}</a>
 		{/if}
 
 		{#if error}

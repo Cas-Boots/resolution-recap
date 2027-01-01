@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { metricEmoji } from '$lib/metrics';
-	import { emojiIcon, sportIcon } from '$lib/sportIcons';
+	import { metricEmoji } from '#lib/metrics.ts';
+	import { emojiIcon, sportIcon } from '#lib/sportIcons.ts';
 
 	interface Props {
 		/** Tag of the sport. Without one the icon is that of the metric */

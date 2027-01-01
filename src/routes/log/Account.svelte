@@ -1,9 +1,8 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { disablePush } from '$lib/push';
-	import { version } from '$app/environment';
-	import { loadLatest } from '$lib/update';
-	import { getDateLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import { logout } from '#lib/login.ts';
+	import { version } from '$app/env';
+	import { loadLatest } from '#lib/update.ts';
+	import { getDateLocale, getT, L, toggleLocale } from '#lib/stores/locale.svelte.ts';
 
 	const t = $derived(getT());
 	let failed = $state(false);
@@ -11,17 +10,14 @@
 	// The version is the moment it was built
 	const built = $derived(new Date(Number(version)).toLocaleString(getDateLocale(), { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Amsterdam' }));
 
-	async function logout() {
-		await disablePush().catch(() => {});
-		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' }).catch(() => null);
-		if (res?.ok) location.href = `${base}/`;
-		else failed = true;
+	async function leave() {
+		failed = !(await logout());
 	}
 </script>
 
 <div class="flex gap-2">
 	<button type="button" onclick={toggleLocale} class="chip justify-center flex-1">{t.log.switchLanguage}</button>
-	<button type="button" onclick={logout} class="chip justify-center flex-1">{t.log.logout}</button>
+	<button type="button" onclick={leave} class="chip justify-center flex-1">{t.log.logout}</button>
 </div>
 <div class="text-center">
 	<button type="button" disabled={loading} onclick={() => ((loading = true), loadLatest())} class="chip justify-center w-full">{loading ? L('Even wachten…', 'One moment…') : L('Nieuwste versie laden', 'Load the newest version')}</button>

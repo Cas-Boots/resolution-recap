@@ -1,4 +1,4 @@
-import { MAX_SET_PHOTOS } from '$lib/feed';
+import { MAX_SET_PHOTOS } from '#lib/feed.ts';
 import { db } from './db';
 import { removePhoto } from './photos';
 
@@ -19,8 +19,8 @@ interface PhotoRow {
 
 export const getPhotoSet = (id: number) => db.prepare('SELECT * FROM photo_sets WHERE id = ?').get(id) as SetRow | undefined;
 
-/** The tracker may change every set, the others the ones they started. */
-export const mayEditSet = (set: SetRow, locals: App.Locals) => locals.role === 'tracker' || (locals.personId !== undefined && set.person_id === locals.personId);
+/** Managers may change every set, the others the ones they started. */
+export const mayEditSet = (set: SetRow, locals: App.Locals) => locals.isManager || (locals.personId !== undefined && set.person_id === locals.personId);
 
 /** What the album may know about the sets of a season, newest moment first */
 export function getPhotoSets(seasonId: number, locals: App.Locals) {

@@ -1,11 +1,13 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import type { EntryWithNames, Metric, Person } from '$lib/server/db';
-	import { base } from '$app/paths';
-	import { invalidateAll } from '$app/navigation';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
+	import { callApi } from '#lib/api.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import type { EntryWithNames, Metric, Person } from '#lib/server/db/index.ts';
+	import { resolve } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isSporting } from '#lib/metrics.ts';
+	import { groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
 	import { day, firstTag, num, sport } from './text';
 
 	interface Props {
@@ -46,7 +48,7 @@
 	let editSport = $state('');
 	let busy = $state<'save' | 'delete' | null>(null);
 	let error = $state('');
-	const isSport = $derived(editing?.metric_name.toLowerCase() === 'sporting');
+	const isSport = $derived(isSporting(editing?.metric_name));
 
 	function edit(entry: EntryWithNames) {
 		editing = entry;
@@ -60,13 +62,9 @@
 		busy = action;
 		error = '';
 		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method,
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(body)
-			});
+			const res = await callApi('entries', method, body);
 			if (!res.ok) throw new Error();
-			await invalidateAll();
+			await refreshAll();
 			dialog?.close();
 		} catch {
 			error = failure;
@@ -125,12 +123,12 @@
 	{:else}
 		<ul class="mt-3 divide-y divide-gray-200 border-t border-gray-200">
 			{#each onDate ? matching : matching.slice(0, shown) as entry (entry.id)}
-				{@const what = label(entry)}
+				{const what = $derived(label(entry))}
 				<li class="flex items-center gap-3 py-2">
 					{#if entry.photo}
-						<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener" class="shrink-0">
+						<a href={resolve(`api/entries/${entry.id}/photo`)} target="_blank" rel="noopener" class="shrink-0">
 							<img
-								src="{base}/api/entries/{entry.id}/photo?v={entry.photo.slice(0, 8)}&small"
+								src={resolve(`api/entries/${entry.id}/photo?v=${entry.photo.slice(0, 8)}&small`)}
 								alt={L(`Foto bij ${what.name}, ${day(entry.entry_date)}`, `Photo of ${what.name}, ${day(entry.entry_date)}`)}
 								loading="lazy"
 								class="size-12 rounded-lg object-cover"
@@ -164,7 +162,7 @@
 	class="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-surface p-0 text-gray-800 backdrop:bg-black/60"
 >
 	{#if editing}
-		{@const metric = metricOf(editing)}
+		{const metric = $derived(metricOf(editing))}
 		<form class="space-y-4 p-5" novalidate onsubmit={save}>
 			<div>
 				<h2 id="edit-title" class="text-xl font-bold text-gray-900">{L('Log wijzigen', 'Edit entry')}</h2>

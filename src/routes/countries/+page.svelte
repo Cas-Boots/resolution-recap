@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { getMedal, getRank } from '$lib/ranking';
-	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { getMedal, getRank } from '#lib/ranking.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import CountryMap from './CountryMap.svelte';
 	import ManageCountries from './ManageCountries.svelte';
 	import type { Country, Visited } from './types';
@@ -79,9 +79,8 @@
 	{/if}
 </PageHeader>
 
-{#if data.authorized}
 	{#if !data.season}
-		<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+		<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 	{:else}
 		<div class="space-y-5">
 			{#if visited.length === 0}
@@ -98,7 +97,7 @@
 					<h2 class="px-4 py-3 text-lg font-bold text-gray-900 sm:px-5">{L('Wie kwam het verst rond?', 'Who got around the most?')}</h2>
 					<ol class="divide-y divide-gray-200 border-t border-gray-200">
 						{#each ranking as person, i (person.id)}
-							{@const rank = getRank(i, ranking, (p) => p.countries.length)}
+							{const rank = $derived(getRank(i, ranking, (p) => p.countries.length))}
 							<li class="p-4 sm:px-5 {rank === 1 ? 'bg-gold-50' : ''}">
 								<div class="flex items-center gap-3">
 									<span class="w-7 shrink-0 text-center text-lg text-gray-600">{getMedal(rank) || rank}</span>
@@ -129,4 +128,3 @@
 			{/if}
 		</div>
 	{/if}
-{/if}

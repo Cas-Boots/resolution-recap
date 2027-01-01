@@ -1,4 +1,5 @@
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
+import { callApi } from '#lib/api.ts';
 
 export type PushState = 'on' | 'off' | 'blocked' | 'install' | 'unsupported';
 
@@ -19,7 +20,7 @@ export async function enablePush(): Promise<PushState> {
 	if ((await Notification.requestPermission()) !== 'granted') return Notification.permission === 'denied' ? 'blocked' : 'off';
 	const worker = await registration();
 	if (!worker) throw new Error('No service worker');
-	const { publicKey } = await (await fetch(`${base}/api/push`)).json();
+	const { publicKey } = await (await fetch(resolve('api/push'))).json();
 	const key = Uint8Array.from(atob(publicKey.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 	const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 	await register(subscription);
@@ -32,13 +33,9 @@ export interface PushChoices {
 }
 
 async function register(subscription: PushSubscription): Promise<PushChoices> {
-	const res = await fetch(`${base}/api/push`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(subscription)
-	});
-	if (!res.ok) throw new Error('Subscription refused');
-	return res.json();
+	const { ok, body } = await callApi<PushChoices>('push', 'POST', subscription);
+	if (!ok || !body) throw new Error('Subscription refused');
+	return body;
 }
 
 /** Tells the server again who uses this phone and in which language; it may have forgotten, or somebody else logged in. */
@@ -49,22 +46,14 @@ export async function refreshPush(): Promise<PushChoices | null> {
 
 export async function choosePush(choices: PushChoices): Promise<void> {
 	const subscription = await (await registration())?.pushManager.getSubscription();
-	const res = await fetch(`${base}/api/push`, {
-		method: 'PATCH',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ endpoint: subscription?.endpoint, ...choices })
-	});
-	if (!res.ok) throw new Error('Not saved');
+	const { ok } = await callApi('push', 'PATCH', { endpoint: subscription?.endpoint, ...choices });
+	if (!ok) throw new Error('Not saved');
 }
 
 /** Also needed before logging out, or this phone keeps getting the group's photos. */
 export async function disablePush(): Promise<void> {
 	const subscription = await (await registration())?.pushManager?.getSubscription();
 	if (!subscription) return;
-	await fetch(`${base}/api/push`, {
-		method: 'DELETE',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ endpoint: subscription.endpoint })
-	}).catch(() => {});
+	await callApi('push', 'DELETE', { endpoint: subscription.endpoint });
 	await subscription.unsubscribe();
 }

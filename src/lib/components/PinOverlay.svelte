@@ -1,14 +1,7 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import { L, toggleLocale, getT } from '$lib/stores/locale.svelte';
-	import type { Role } from '$lib/seasonRules';
+	import { login } from '#lib/login.ts';
+	import { L, toggleLocale, getT } from '#lib/stores/locale.svelte.ts';
 	import Tally from './Tally.svelte';
-
-	interface Props {
-		onSuccess: (role: Role) => void;
-	}
-
-	let { onSuccess }: Props = $props();
 
 	const t = $derived(getT());
 	let pin = $state('');
@@ -21,30 +14,11 @@
 		if (!pin.trim()) return;
 
 		loading = true;
-		error = '';
-
-		try {
-			const res = await fetch(`${base}/api/auth`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ pin: pin.trim() })
-			});
-
-			if (res.ok) {
-				const data = await res.json();
-				onSuccess(data.role);
-				return;
-			}
-			error =
-				res.status === 429
-					? L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.')
-					: L('Deze PIN klopt niet. Kijk hem na en probeer het opnieuw.', 'This PIN is wrong. Check it and try again.');
-			pin = '';
-		} catch {
-			error = L('Geen verbinding. Controleer je internet en probeer het opnieuw.', 'No connection. Check your internet and try again.');
-		} finally {
-			loading = false;
-		}
+		error = (await login(pin.trim())) ?? '';
+		// The same address again, now with its contents
+		if (!error) return location.reload();
+		pin = '';
+		loading = false;
 		// The field was disabled while checking, so it lost focus
 		requestAnimationFrame(() => input?.focus());
 	}

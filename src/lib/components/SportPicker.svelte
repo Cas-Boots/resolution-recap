@@ -1,7 +1,7 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import { getT, L } from '$lib/stores/locale.svelte';
-	import { favouriteSports, findSport, groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
+	import { favouriteSports, findSport, groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
 	import NewSport from './NewSport.svelte';
 
 	interface Props {

@@ -1,47 +1,40 @@
 import type { LayoutServerLoad } from './$types';
-import type { Role } from '$lib/seasonRules';
-import { photoBackupFailed } from '$lib/server/photoBackup';
-import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
+import { resolve } from '$app/paths';
+import { photoBackupFailed } from '#lib/server/photoBackup.ts';
+import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '#lib/server/db/index.ts';
 
 /** Profile photos by name, as the last part of their URL. */
-function avatars(locals: App.Locals): Record<string, string> {
+function avatars(): Record<string, string> {
 	const result: Record<string, string> = {};
-	if (!locals.role) return result;
 	for (const p of getAllPeople()) {
 		if (!p.photo) continue;
-		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}`;
+		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}&small`;
 		if (p.name === 'Bastiaan') result['Bas'] = result[p.name]; // that is his name in the 2025 results
 	}
 	return result;
 }
 
-/** The other logins of this device, to switch to. */
-function otherLogins(locals: App.Locals): { role: Role; name: string | null }[] {
-	return locals.sessions.slice(1).map(({ role, personId }) => ({
-		role,
-		name: getAllPeople().find((p) => p.id === personId)?.name ?? null
-	}));
-}
+/** Pages where a manager has to look at something, with how many things. */
+const attention = (): Record<string, number> => ({
+	[resolve('admin/sports')]: getCustomSportsWithUse().filter((s) => s.status === 'new').length,
+	[resolve('admin/export')]: photoBackupFailed() ? 1 : 0
+});
 
 export const load: LayoutServerLoad = async ({ locals }) => {
-	const canSwitch = locals.role === 'tracker' || locals.role === 'admin';
-	const self = locals.sessions.find((s) => s.role === 'participant');
-	const hasLogin = (role: Role) => locals.sessions.some((s) => s.role === role);
-	const viewed = canSwitch ? getViewedSeason(locals) : undefined;
+	const { personId, isManager, usesReserveKey, locale } = locals;
+	const loggedIn = personId !== undefined || isManager;
 	return {
-		sportsToReview: hasLogin('admin') ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
-		customSports: locals.role ? getCustomSports() : [],
-		photoBackupFailed: hasLogin('tracker') && photoBackupFailed(),
-		latestFeedId: self ? getLatestFeedId(self.personId) : 0,
-		keepsBoardGames: isBoardGameKeeper(self ?? {}),
-		role: locals.role,
-		otherLogins: otherLogins(locals),
-		avatars: avatars(locals),
-		locale: locals.locale,
-		seasonSwitch: canSwitch
+		/** Who is using the app; null without a login */
+		me: loggedIn ? { personId: personId ?? null, isManager, usesReserveKey, keepsBoardGames: isBoardGameKeeper(locals) } : null,
+		locale,
+		avatars: loggedIn ? avatars() : {},
+		customSports: loggedIn ? getCustomSports() : [],
+		latestFeedId: personId !== undefined ? getLatestFeedId(personId) : 0,
+		attention: isManager ? attention() : {},
+		seasonSwitch: isManager
 			? {
 					seasons: getAllSeasons().map(({ id, year, name }) => ({ id, year, name })),
-					viewedId: viewed?.id ?? null,
+					viewedId: getViewedSeason(locals)?.id ?? null,
 					activeId: getActiveSeason()?.id ?? null
 				}
 			: null

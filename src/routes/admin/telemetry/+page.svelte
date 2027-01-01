@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -45,7 +45,7 @@
 	async function refresh() {
 		if (refreshing) return;
 		refreshing = true;
-		await invalidateAll();
+		await refreshAll();
 		refreshing = false;
 	}
 
@@ -58,12 +58,12 @@
 
 <PageHeader
 	title={L('Technische metingen', 'Technical measurements')}
-	subtitle={L('Hoe snel het startscherm zijn cijfers ververst. Alleen nuttig als de app traag aanvoelt.', 'How fast the home screen refreshes its figures. Only useful when the app feels slow.')}
+	subtitle={L('Hoe snel het overzicht zijn cijfers ververst. Alleen nuttig als de app traag aanvoelt.', 'How fast the overview refreshes its figures. Only useful when the app feels slow.')}
 	seasonMenu={false}
 >
 	{#snippet actions()}
 		<button type="button" onclick={refresh} disabled={refreshing} class="on-field">{L('Verversen', 'Refresh')}</button>
-		<a href="{base}/admin" class="on-field">{L('Terug naar seizoenen', 'Back to seasons')}</a>
+		<a href={resolve('admin/export')} class="on-field">{L('Terug naar back-up', 'Back to backup')}</a>
 	{/snippet}
 </PageHeader>
 
@@ -84,7 +84,7 @@
 	</section>
 
 	{#if data.events.length === 0}
-		<p class="card p-5">{L('Er zijn nog geen metingen sinds de laatste herstart. Open eerst het startscherm als tracker.', 'There are no measurements since the last restart. Open the home screen as the tracker first.')}</p>
+		<p class="card p-5">{L('Er zijn nog geen metingen sinds de laatste herstart. Open eerst het overzicht.', 'There are no measurements since the last restart. Open the overview first.')}</p>
 	{:else}
 		<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
 			<label class="text-sm font-medium">
@@ -117,7 +117,7 @@
 				<table class="w-full text-sm">
 					<thead>
 						<tr class="border-b text-left">
-							{#each [L('Tijd', 'Time'), L('Aanleiding', 'Source'), L('Duur', 'Duration'), L('Periode', 'Period'), L('Resultaat', 'Result'), L('Rol', 'Role'), L('Internet', 'Online'), L('Wachtrij', 'Queue')] as head}
+							{#each [L('Tijd', 'Time'), L('Aanleiding', 'Source'), L('Duur', 'Duration'), L('Periode', 'Period'), L('Resultaat', 'Result'), L('Internet', 'Online'), L('Wachtrij', 'Queue')] as head}
 								<th scope="col" class="py-2 pr-4 font-semibold">{head}</th>
 							{/each}
 						</tr>
@@ -130,7 +130,6 @@
 								<td class="py-2 pr-4 whitespace-nowrap">{event.durationMs} ms</td>
 								<td class="py-2 pr-4">{periodLabel(event.period)}</td>
 								<td class="py-2 pr-4 {event.success ? '' : 'text-danger-600 font-semibold'}">{event.success ? L('gelukt', 'succeeded') : L('mislukt', 'failed')}</td>
-								<td class="py-2 pr-4">{event.role}</td>
 								<td class="py-2 pr-4">{event.online ? L('ja', 'yes') : L('nee', 'no')}</td>
 								<td class="py-2 pr-4">{event.pendingOfflineCount}</td>
 							</tr>

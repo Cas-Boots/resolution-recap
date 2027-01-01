@@ -1,112 +1,92 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { base } from '$app/paths';
-	import { L } from '$lib/stores/locale.svelte';
-	import type { Login } from '$lib/logins';
-	import { menuLinks } from '$lib/menuLinks';
-	import MainMenu from './MainMenu.svelte';
+	import { resolve } from '$app/paths';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { isOpen, mainLinks, manageLinks, type Me } from '#lib/menuLinks.ts';
+	import CountBadge from './CountBadge.svelte';
+	import ManagerMenu from './ManagerMenu.svelte';
+	import UpdateBar from './UpdateBar.svelte';
 	import Menu from '@lucide/svelte/icons/menu';
 
 	interface Props {
-		role: 'tracker' | 'admin';
-		onLogout: () => void;
-		/** Pages where something has to be looked at, with how many */
-		attention?: Record<string, number>;
-		/** Other logins of this device */
-		otherLogins?: Login[];
+		me: Me;
+		/** The newest photo in the feed of somebody else */
+		latestFeedId: number;
+		/** Pages where a manager has to look at something, with how many things */
+		attention: Record<string, number>;
 	}
 
-	let { role, onLogout, attention = {}, otherLogins = [] }: Props = $props();
+	let { me, latestFeedId, attention }: Props = $props();
 
-	let menu: MainMenu | undefined = $state();
+	let menu: ManagerMenu | undefined = $state();
+	const path = $derived(page.url.pathname);
+	const links = $derived(mainLinks(me));
+	const managing = $derived(path === resolve('admin') || path.startsWith(`${resolve('admin')}/`));
+	// With five pages, and a menu, a phone has no room to spare
+	const tight = $derived(links.length > 4);
 
-	const links = $derived(menuLinks(role));
-	const badge = (href: string) => attention[href] ?? 0;
+	// A dot on "Feed" until the newest photo of somebody else has been seen on this phone
+	const SEEN = 'feed-seen';
+	let feedSeen = $state(Infinity);
+	$effect(() => {
+		const latest = Math.max(latestFeedId, ...(page.data.posts ?? []).map((p: { id: number }) => p.id));
+		try {
+			if (page.route.id === '/feed') localStorage.setItem(SEEN, String(latest));
+			feedSeen = Number(localStorage.getItem(SEEN) ?? 0);
+		} catch {
+			// Private mode: no dot then
+		}
+	});
 
-	function isActive(href: string): boolean {
-		const path = page.url.pathname;
-		// The two home pages are a prefix of everything below them
-		if (href === `${base}/` || href === `${base}/admin`) return path === href;
-		return path === href || path.startsWith(`${href}/`);
+	/** On a phone the pages of Beheer do not fit next to each other: bring the open one into view */
+	function showInRow(link: HTMLElement) {
+		const row = link.parentElement;
+		if (row) row.scrollLeft = link.offsetLeft - row.offsetLeft - (row.clientWidth - link.clientWidth) / 2;
 	}
-
-	const moreActive = $derived(links.more.some((link) => isActive(link.href)));
 </script>
 
-{#snippet count(n: number, classes = '')}
-	{#if n}
-		<span class="count {classes}"><span aria-hidden="true">{n > 99 ? '99+' : n}</span><span class="sr-only">, {n} {L('te bekijken', 'to review')}</span></span>
+<header class="sticky top-0 z-30 bg-field text-white border-b border-white/25 print:hidden">
+	<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
+		<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 {tight ? 'justify-between sm:justify-start sm:gap-6' : 'gap-4 min-[375px]:gap-6'}">
+			{#each links as link (link.href)}
+				{const active = $derived(isOpen(link.href, path) || (managing && link.href === resolve('admin')))}
+				<a
+					href={link.href}
+					aria-current={active ? 'page' : undefined}
+					class="relative flex min-h-12 items-center border-b-4 {tight ? 'text-[0.9375rem] min-[375px]:text-base sm:text-lg' : 'min-[375px]:text-lg'} {active ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
+				>
+					{link.label}
+					{#if link.href === resolve('feed') && latestFeedId > feedSeen}
+						<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>
+					{/if}
+				</a>
+			{/each}
+		</nav>
+		{#if me.isManager}
+			<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="relative -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-white/15 {managing ? 'text-gold' : ''}">
+				<Menu size={24} aria-hidden="true" /><span class="max-sm:sr-only">{L('Beheer', 'Manage')}</span>
+				<span class="absolute right-0 top-0"><CountBadge count={Object.values(attention).reduce((sum, n) => sum + n, 0)} /></span>
+			</button>
+		{/if}
+	</div>
+	{#if managing}
+		<nav aria-label={L('Beheer', 'Manage')} class="border-t border-white/25">
+			<div class="row max-w-4xl mx-auto px-1 min-[375px]:px-2 flex overflow-x-auto">
+				{#each manageLinks() as link (link.href)}
+					{const active = $derived(isOpen(link.href, path))}
+					<a href={link.href} {@attach active && showInRow} aria-current={active ? 'page' : undefined} class="flex min-h-11 shrink-0 items-center gap-1 px-2 {active ? 'font-extrabold underline decoration-gold decoration-4 underline-offset-8' : 'font-medium text-white/85'}">
+						{link.label}<CountBadge count={attention[link.href] ?? 0} />
+					</a>
+				{/each}
+			</div>
+		</nav>
 	{/if}
-{/snippet}
-
-<!-- Wide screens: everything in one bar -->
-<nav aria-label={L('Hoofdmenu', 'Main menu')} class="hidden lg:block sticky top-0 z-40 bg-field text-white border-b border-white/20 print:hidden">
-	<div class="max-w-6xl mx-auto px-6 flex items-center h-14 gap-1">
-		<a href={links.main[0].href} class="font-extrabold text-xl mr-4">Recap</a>
-		{#each [...links.main, ...links.more] as link, i}
-			<!-- The tracker has many links: on a narrow screen "Recap" is the way home -->
-			<a
-				href={link.href}
-				aria-current={isActive(link.href) ? 'page' : undefined}
-				class="px-1.5 xl:px-2.5 h-full {i === 0 && links.more.length > 0 ? 'hidden xl:flex' : 'flex'} items-center text-[0.9375rem] border-b-4 {isActive(link.href)
-					? 'border-gold font-bold'
-					: 'border-transparent font-medium text-white/85 hover:text-white'}"
-			>
-				{link.label}{@render count(badge(link.href), 'ml-1')}
-			</a>
-		{/each}
-		<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="ml-auto flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibold hover:bg-white/15">
-			<Menu size={20} aria-hidden="true" />Menu
-		</button>
-	</div>
-</nav>
-
-<!-- Phones and tablets: bar within reach of the thumb -->
-<nav
-	aria-label={L('Hoofdmenu', 'Main menu')}
-	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-gray-200 pb-[env(safe-area-inset-bottom)] print:hidden"
->
-	<div class="flex h-16 max-w-xl mx-auto px-1">
-		{#each links.main as link}
-			{@const Icon = link.icon}
-			<a
-				href={link.href}
-				aria-current={isActive(link.href) ? 'page' : undefined}
-				class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {isActive(link.href) ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
-			>
-				<span class="relative">
-					<Icon size={24} strokeWidth={isActive(link.href) ? 2.5 : 1.9} aria-hidden="true" />
-					{@render count(badge(link.href), 'absolute -top-1.5 left-3.5')}
-				</span>
-				<span class="text-xs">{link.label}</span>
-			</a>
-		{/each}
-		<button
-			type="button"
-			onclick={() => menu?.open()}
-			aria-haspopup="dialog"
-			class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {moreActive ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
-		>
-			<Menu size={24} strokeWidth={moreActive ? 2.5 : 1.9} aria-hidden="true" />
-			<span class="text-xs">Menu</span>
-		</button>
-	</div>
-</nav>
-
-<MainMenu bind:this={menu} {role} {otherLogins} {onLogout} {attention} />
+	<UpdateBar />
+</header>
+{#if me.isManager}<ManagerMenu bind:this={menu} {attention} />{/if}
 
 <style>
-	.count {
-		display: inline-grid;
-		place-items: center;
-		min-width: 1.25rem;
-		height: 1.25rem;
-		padding: 0 0.3rem;
-		border-radius: 999px;
-		background: var(--color-alert);
-		color: #fff;
-		font-size: 0.75rem;
-		font-weight: 700;
-		line-height: 1;
+	.row {
+		scrollbar-width: none;
 	}
 </style>

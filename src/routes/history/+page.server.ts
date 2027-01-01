@@ -1,5 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
+import { requireManager } from '#lib/server/auth.ts';
+import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
 import {
 	getHistoricalSeasons,
 	getAllTimeLeaderboard,
@@ -8,18 +9,15 @@ import {
 	getPersonalRecords,
 	getPredictions,
 	getViewedSeason
-} from '$lib/server/db';
+} from '#lib/server/db/index.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (locals.role !== 'tracker') {
-		return { authorized: false as const };
-	}
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	const dayOfYear = season ? seasonDayOfYear(season.year) : 1;
 
 	return {
-		authorized: true as const,
 		season,
 		dayOfYear,
 		finished: season ? localDateString() > `${season.year}-12-31` : false,

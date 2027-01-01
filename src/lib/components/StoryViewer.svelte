@@ -16,11 +16,11 @@
 </script>
 
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import type { Snippet } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { groupBy } from '$lib/groupBy';
-	import { L } from '$lib/stores/locale.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { groupBy } from '#lib/groupBy.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import X from '@lucide/svelte/icons/x';
 
 	interface Props {
@@ -102,7 +102,7 @@
 	{#if open && story}
 		{#if !album}<div class="bars" aria-hidden="true">
 			{#each same as s, i (s.src)}
-				<span><i class:done={i < place} class:now={i === place && loaded} style="animation-duration: {SECONDS}s; animation-play-state: {held || writing ? 'paused' : 'running'}" onanimationend={() => !calm && go(1)}></i></span>
+				<span><i class={{ done: i < place, now: i === place && loaded }} style="animation-duration: {SECONDS}s; animation-play-state: {held || writing ? 'paused' : 'running'}" onanimationend={() => !calm && go(1)}></i></span>
 			{/each}
 		</div>{/if}
 		<header class="flex items-center gap-3 px-3 py-2">

@@ -1,13 +1,13 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
 	import Printer from '@lucide/svelte/icons/printer';
 
@@ -50,7 +50,7 @@
 		data.monthly.find((m) => m.person_id === person?.id && m.metric_id === metricId && m.month === `${year}-${String(month + 1).padStart(2, '0')}`)?.count ?? 0;
 
 	function select(id: number | null) {
-		void goto(`${base}/export${id ? `?person=${id}` : ''}`, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(resolve(id ? `export?person=${id}` : 'export'), { replace: true, reset: false });
 	}
 
 	function downloadCsv() {
@@ -98,7 +98,7 @@
 {/snippet}
 
 {#if !data.season}
-	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. The admin can create one.')}</p>
+	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. A manager can create one.')}</p>
 {:else if data.entries.length === 0}
 	<div class="card p-5">
 		<h2 class="text-lg font-bold">{L(`In ${year} is nog niets gelogd`, `Nothing has been logged in ${year} yet`)}</h2>
@@ -146,8 +146,8 @@
 
 			<dl class="flex flex-wrap gap-x-10 gap-y-5">
 				{#each data.metrics as metric (metric.id)}
-					{@const count = countOf(person.id, metric.id)}
-					{@const goal = goalOf(person.id, metric.id)}
+					{const count = $derived(countOf(person.id, metric.id))}
+					{const goal = $derived(goalOf(person.id, metric.id))}
 					<div>
 						<dt class="text-sm text-gray-600"><ActivityIcon {metric} /> {label(metric)}</dt>
 						<dd>
@@ -186,7 +186,7 @@
 								<tr>
 									<th scope="row" class="py-1.5 text-left font-normal">{capital(monthName(month))}</th>
 									{#each data.metrics as metric (metric.id)}
-										{@const count = monthCount(month, metric.id)}
+										{const count = $derived(monthCount(month, metric.id))}
 										<td class="py-1.5 pl-3 text-right {count ? 'font-semibold' : 'text-gray-500'}">{count || '–'}</td>
 									{/each}
 								</tr>

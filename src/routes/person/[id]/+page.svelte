@@ -1,26 +1,26 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Share2 from '@lucide/svelte/icons/share-2';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
-	import { getMedal } from '$lib/ranking';
-	import YearForecast from '$lib/components/YearForecast.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import Tally from '$lib/components/Tally.svelte';
-	import PersonOverviewTab from '$lib/components/person/PersonOverviewTab.svelte';
-	import PersonInsightsTab from '$lib/components/person/PersonInsightsTab.svelte';
-	import PersonCalendarTab from '$lib/components/person/PersonCalendarTab.svelte';
-	import PersonCompareTab from '$lib/components/person/PersonCompareTab.svelte';
-	import PersonAchievementsTab from '$lib/components/person/PersonAchievementsTab.svelte';
-	import PersonHistoryEditor from '$lib/components/person/PersonHistoryEditor.svelte';
-	import { firstTag, num, unit } from '$lib/components/person/text';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, isSporting } from '#lib/metrics.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import YearForecast from '#lib/components/YearForecast.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import Tally from '#lib/components/Tally.svelte';
+	import PersonOverviewTab from '#lib/components/person/PersonOverviewTab.svelte';
+	import PersonInsightsTab from '#lib/components/person/PersonInsightsTab.svelte';
+	import PersonCalendarTab from '#lib/components/person/PersonCalendarTab.svelte';
+	import PersonCompareTab from '#lib/components/person/PersonCompareTab.svelte';
+	import PersonAchievementsTab from '#lib/components/person/PersonAchievementsTab.svelte';
+	import PersonHistoryEditor from '#lib/components/person/PersonHistoryEditor.svelte';
+	import { firstTag, num, unit } from '#lib/components/person/text.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -37,10 +37,9 @@
 	]);
 
 	function select(tab: Tab) {
-		void goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(`?tab=${tab}`, { replace: true, reset: false });
 	}
 
-	const isAdmin = $derived(page.data.role === 'admin');
 	const entries = $derived(data.entries ?? []);
 
 	const metricTotals = $derived.by(() => {
@@ -49,7 +48,7 @@
 		return totals;
 	});
 
-	const sportMetric = $derived(data.metrics?.find((m) => m.name.toLowerCase() === 'sporting'));
+	const sportMetric = $derived(data.metrics?.find((m) => isSporting(m.name)));
 	const sportEntries = $derived(entries.filter((e) => e.metric_id === sportMetric?.id));
 	const sportTotal = $derived(sportEntries.length);
 	const sportGoal = $derived(data.goals?.find((g) => g.metric_id === sportMetric?.id)?.target ?? null);
@@ -84,9 +83,9 @@
 </script>
 
 {#snippet back()}
-	<a href="{base}{isAdmin ? '/admin/people' : '/stats'}" class="on-field">
+	<a href={resolve('stats')} class="on-field">
 		<ArrowLeft size={18} aria-hidden="true" />
-		<span class="max-sm:sr-only">{isAdmin ? L('Naar mensen', 'To people') : L('Naar de stand', 'To the standings')}</span>
+		<span class="max-sm:sr-only">{L('Naar de statistieken', 'To the statistics')}</span>
 	</a>
 {/snippet}
 
@@ -96,7 +95,7 @@
 		<div class="flex flex-wrap gap-2">
 			{#each data.people as other (other.id)}
 				{#if other.id !== data.person?.id}
-					<a href="{base}/person/{other.id}{activeTab === 'overview' ? '' : `?tab=${activeTab}`}" class="chip"><Avatar name={other.name} emoji={other.emoji} /> {other.name}</a>
+					<a href={resolve(`person/${other.id}${activeTab === 'overview' ? '' : `?tab=$${activeTab}`}`)} class="chip"><Avatar name={other.name} emoji={other.emoji} /> {other.name}</a>
 				{/if}
 			{/each}
 		</div>
@@ -105,22 +104,20 @@
 
 {#if !data.season}
 	<PageHeader title={L('Geen seizoen', 'No season')} actions={back} />
-	<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+	<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 {:else if !data.person}
 	<PageHeader title={L('Niet gevonden', 'Not found')} subtitle={L('Deze persoon bestaat niet of doet niet meer mee.', 'This person does not exist or no longer takes part.')} actions={back} />
 	{@render otherPeople(L('Kies iemand anders', 'Pick someone else'))}
 {:else}
-	{@const season = data.season}
-	{@const person = data.person}
+	{const season = $derived(data.season)}
+	{const person = $derived(data.person)}
 	<PageHeader title={person.name} {person}>
 		{#snippet actions()}
 			{@render back()}
-			{#if data.role === 'tracker'}
 				<button type="button" class="on-field" aria-label={L('Delen via WhatsApp', 'Share on WhatsApp')} onclick={share}>
 					<Share2 size={18} aria-hidden="true" />
 					<span class="max-sm:sr-only">{getT().share}</span>
 				</button>
-			{/if}
 		{/snippet}
 
 		<div class="mt-4 flex items-end gap-3">
@@ -168,11 +165,9 @@
 				{metricTotals}
 				onShowInsights={() => select('insights')}
 			/>
-			{#if data.role === 'tracker'}
-				{#key `${person.id}-${season.id}`}
+			{#key `${person.id}-${season.id}`}
 					<PersonHistoryEditor {entries} metrics={data.metrics} {person} year={season.year} />
-				{/key}
-			{/if}
+			{/key}
 		{:else if activeTab === 'insights'}
 			<PersonInsightsTab
 				progress={!data.forecast}

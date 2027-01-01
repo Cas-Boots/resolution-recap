@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { AllTimeStats, LegacyBadge } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { getMedal } from '$lib/ranking';
-	import { num, unit } from '$lib/components/person/text';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { AllTimeStats, LegacyBadge } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import { num, unit } from '#lib/components/person/text.ts';
 
 	let { people }: { people: (AllTimeStats & { badges: LegacyBadge[] })[] } = $props();
 
@@ -23,7 +23,7 @@
 	</div>
 	<ol class="divide-y divide-gray-200 border-t border-gray-200">
 		{#each people as person, i (person.person_name)}
-			{@const first = i === 0 && person.championships > 0}
+			{const first = $derived(i === 0 && person.championships > 0)}
 			<li class="flex gap-3 p-4 sm:px-5 {first ? 'bg-gold-50' : ''}">
 				<span class="score w-6 shrink-0 pt-1.5 text-center text-lg text-gray-600">{i + 1}</span>
 				<div class="min-w-0 flex-1">

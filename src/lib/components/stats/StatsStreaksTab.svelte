@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { base } from '$app/paths';
-	import { L } from '$lib/stores/locale.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
 	import { days, formatDate, joinNames, metricLabel, monthName, weekdayName, type StatsData } from './stats';
 
@@ -121,10 +121,10 @@
 				{#each active as s (s.person_id)}
 					<tr class="border-t">
 						<th scope="row" class="py-1.5 text-left font-semibold">
-							<a href="{base}/person/{s.person_id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
+							<a href={resolve(`person/${s.person_id}`)} class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
 						</th>
 						{#each kinds as kind}
-							{@const best = isRecord(s[kind.best], kind.best)}
+							{const best = $derived(isRecord(s[kind.best], kind.best))}
 							<td class="p-0.5 text-center">
 								<span class="flex min-h-9 items-center justify-center rounded text-lg font-bold {best ? 'bg-gold text-gold-ink' : ''}">
 									{s[kind.best]}{#if best}<span class="sr-only"> ({L('record', 'record')})</span>{/if}

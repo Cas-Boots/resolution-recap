@@ -1,3 +1,4 @@
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	getViewedSeason,
@@ -7,9 +8,9 @@ import {
 	getActiveMetrics,
 	getGoalsForSeason,
 	getStreaks
-} from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
-import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
+} from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { goalChangeDeadline, localDateString } from '#lib/seasonRules.ts';
 
 export interface TeaserMetric {
 	name: string;
@@ -38,7 +39,7 @@ function passed(milestones: number[], count: number, margin: number): number | u
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	if (!season) return { season: null, finished: false, teasers: [] };
@@ -55,7 +56,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const teasers: Teaser[] = [];
 
 	if (!finished) {
-		const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
+		const sporting = metrics.find((m) => isSporting(m.name));
 		const deadline = goalChangeDeadline(season.year);
 		if (sporting && deadline && today <= deadline) {
 			const withGoal = new Set(getGoalsForSeason(season.id).filter((g) => g.metric_id === sporting.id).map((g) => g.person_id));

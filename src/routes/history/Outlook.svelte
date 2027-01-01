@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { PersonalRecord, Prediction, YearOverYearComparison } from '$lib/server/db';
-	import { PACE_FROM } from '$lib/forecast';
-	import { L } from '$lib/stores/locale.svelte';
-	import { daysInYear } from '$lib/seasonRules';
-	import { num } from '$lib/components/person/text';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { PersonalRecord, Prediction, YearOverYearComparison } from '#lib/server/db/index.ts';
+	import { PACE_FROM } from '#lib/forecast.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { daysInYear } from '#lib/seasonRules.ts';
+	import { num } from '#lib/components/person/text.ts';
 
 	interface Props {
 		year: number;

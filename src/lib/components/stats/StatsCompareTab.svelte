@@ -1,8 +1,8 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { isCake } from '$lib/metrics';
-	import { L } from '$lib/stores/locale.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { isCake } from '#lib/metrics.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
 	import { metricLabel, monthName, rankPeople, type StatsData } from './stats';
 

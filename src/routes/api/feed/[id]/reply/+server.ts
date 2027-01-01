@@ -1,34 +1,25 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { MAX_REPLY } from '$lib/feed';
-import { addReply, addView, countReplies, getFeedEntry, removeReply } from '$lib/server/db';
-import { checkAuth } from '$lib/server/handlers';
-import { announceReply } from '$lib/server/push';
+import * as v from 'valibot';
+import { MAX_REPLY } from '#lib/feed.ts';
+import { addReply, addView, countReplies, getFeedEntry, removeReply } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { announceReply } from '#lib/server/push.ts';
+import { Id } from '#lib/server/schemas.ts';
 
 const MAX_PER_PERSON = 30;
+const Reply = v.object({ text: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(MAX_REPLY)) });
 
-export const POST: RequestHandler = async ({ params, request, locals }) => {
-	const deny = checkAuth(locals, 'participant');
-	if (deny) return deny;
-
-	const body = await request.json();
-	const text = typeof body?.text === 'string' ? body.text.trim() : '';
-	if (!text || text.length > MAX_REPLY) return json({ error: 'Invalid reply' }, { status: 400 });
+export const POST = endpoint({ allow: ['person'], body: Reply }, ({ params, body, locals }) => {
 	const entry = getFeedEntry(Number(params.id));
-	if (!entry) return json({ error: 'Not found' }, { status: 404 });
-	if (countReplies(entry.id, locals.personId!) >= MAX_PER_PERSON) return json({ error: 'Too many replies' }, { status: 429 });
-	const id = addReply(entry.id, locals.personId!, text);
+	if (!entry) return notFound();
+	if (countReplies(entry.id, locals.personId!) >= MAX_PER_PERSON) return problem(429, 'Too many replies');
+	const id = addReply(entry.id, locals.personId!, body.text);
 	if (entry.person_id !== locals.personId) addView(entry.id, locals.personId!);
 	announceReply(entry.id, id);
-	return json({ id }, { status: 201 });
-};
+	return Response.json({ id }, { status: 201 });
+});
 
-/** People can take back their own words; the tracker can remove anything. */
-export const DELETE: RequestHandler = async ({ params, request, locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'participant');
-	if (deny) return deny;
-
-	const { replyId } = await request.json();
-	const removed = Number.isInteger(replyId) && removeReply(Number(params.id), replyId, locals.role === 'participant' ? locals.personId! : undefined);
-	return removed ? json({ success: true }) : json({ error: 'Not found' }, { status: 404 });
-};
+/** People can take back their own words; a manager can remove anything. */
+export const DELETE = endpoint({ allow: ['person', 'manager'], body: v.object({ replyId: Id }) }, ({ params, body, locals }) => {
+	const own = locals.isManager ? undefined : locals.personId;
+	return removeReply(Number(params.id), body.replyId, own) ? { success: true } : notFound();
+});

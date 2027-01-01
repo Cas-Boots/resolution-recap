@@ -1,7 +1,7 @@
 // XP and Leveling System
 // Gamification system for tracking progress
 
-export interface Level {
+interface Level {
 	level: number;
 	name: string;
 	nameNl: string;
@@ -10,7 +10,7 @@ export interface Level {
 	maxXP: number;
 }
 
-export interface XPBreakdown {
+interface XPBreakdown {
 	entries: number;
 	streaks: number;
 	achievements: number;
@@ -28,7 +28,7 @@ export interface PlayerStats {
 }
 
 // XP rewards for different actions
-export const XP_REWARDS = {
+const XP_REWARDS = {
 	// Per entry
 	entry: 10,
 	
@@ -58,7 +58,7 @@ export const XP_REWARDS = {
 };
 
 // Level definitions
-export const LEVELS: Level[] = [
+const LEVELS: Level[] = [
 	{ level: 1, name: 'Beginner', nameNl: 'Beginner', emoji: '🌱', minXP: 0, maxXP: 99 },
 	{ level: 2, name: 'Starter', nameNl: 'Starter', emoji: '🌿', minXP: 100, maxXP: 249 },
 	{ level: 3, name: 'Rookie', nameNl: 'Groentje', emoji: '🌳', minXP: 250, maxXP: 499 },
@@ -77,7 +77,7 @@ export const LEVELS: Level[] = [
 ];
 
 // Get level for a given XP amount
-export function getLevelForXP(rawXp: number): Level {
+function getLevelForXP(rawXp: number): Level {
 	const xp = Math.max(0, rawXp || 0);
 	for (let i = LEVELS.length - 1; i >= 0; i--) {
 		if (xp >= LEVELS[i].minXP) {
@@ -88,7 +88,7 @@ export function getLevelForXP(rawXp: number): Level {
 }
 
 // Get progress percentage to next level
-export function getLevelProgress(rawXp: number): number {
+function getLevelProgress(rawXp: number): number {
 	const xp = Math.max(0, rawXp || 0);
 	const currentLevel = getLevelForXP(xp);
 	if (currentLevel.maxXP === Infinity) return 100;
@@ -99,7 +99,7 @@ export function getLevelProgress(rawXp: number): number {
 }
 
 // Get XP needed for next level
-export function getXPToNextLevel(rawXp: number): number {
+function getXPToNextLevel(rawXp: number): number {
 	const xp = Math.max(0, rawXp || 0);
 	const currentLevel = getLevelForXP(xp);
 	if (currentLevel.maxXP === Infinity) return 0;
@@ -107,7 +107,7 @@ export function getXPToNextLevel(rawXp: number): number {
 }
 
 // Calculate XP breakdown from stats
-export function calculateXP(stats: {
+function calculateXP(stats: {
 	totalEntries: number;
 	longestStreak: number;
 	currentStreak: number;

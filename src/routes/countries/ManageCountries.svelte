@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { Person } from '$lib/server/db';
-	import { base } from '$app/paths';
-	import { invalidateAll } from '$app/navigation';
+	import { callApi } from '#lib/api.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { Person } from '#lib/server/db/index.ts';
+	import { refreshAll } from '$app/navigation';
 	import X from '@lucide/svelte/icons/x';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import type { Country, Visited } from './types';
 
 	interface Props {
@@ -40,14 +40,10 @@
 		error = '';
 		try {
 			const res = remove
-				? await fetch(`${base}/api/countries?personId=${person.id}&countryCode=${country.code}`, { method: 'DELETE' })
-				: await fetch(`${base}/api/countries`, {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify({ personId: person.id, countryCode: country.code, countryName: country.name })
-					});
+				? await callApi(`countries?personId=${person.id}&countryCode=${country.code}`, 'DELETE')
+				: await callApi('countries', 'POST', { personId: person.id, countryCode: country.code, countryName: country.name });
 			if (!res.ok) throw new Error();
-			await invalidateAll();
+			await refreshAll();
 		} catch {
 			error = remove
 				? L(`${country.label} weghalen is niet gelukt. Controleer je verbinding en probeer het opnieuw.`, `Could not remove ${country.label}. Check your connection and try again.`)

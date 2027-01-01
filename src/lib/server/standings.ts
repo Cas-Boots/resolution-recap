@@ -1,9 +1,7 @@
-import { isCake } from '$lib/metrics';
-import { localDateString } from '$lib/seasonRules';
-import type { Standing } from '$lib/standings';
-import { getActiveMetrics, getActivePeople, getGoalsForSeason, getSeasonByYear, getSeasonStatsInRange, type Season } from './db';
-
-export const sportingMetric = () => getActiveMetrics().find((m) => m.name.toLowerCase() === 'sporting');
+import { isCake } from '#lib/metrics.ts';
+import { localDateString } from '#lib/seasonRules.ts';
+import type { Standing } from '#lib/standings.ts';
+import { getActiveMetrics, getActivePeople, getGoalsForSeason, getSeasonByYear, getSeasonStatsInRange, getSportingMetric, type Season } from './db';
 
 /** Monday of the week of this date, but never before the season starts */
 function weekStart(year: number, now: Date): string {
@@ -13,7 +11,7 @@ function weekStart(year: number, now: Date): string {
 
 export function getStandings(season: Season, personId: number | undefined, now = new Date()): (Standing & { personId: number })[] {
 	const today = localDateString(now);
-	const sporting = sportingMetric()?.id;
+	const sporting = getSportingMetric()?.id;
 	const cake = getActiveMetrics().find((m) => isCake(m.name))?.id;
 	const goals = getGoalsForSeason(season.id).filter((g) => g.metric_id === sporting);
 	const year = getSeasonStatsInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`);
@@ -34,7 +32,7 @@ export function getStandings(season: Season, personId: number | undefined, now =
 /** How often the whole group had worked out on this day a year ago; null without that season. */
 export function groupLastYear(season: Season, now = new Date()): number | null {
 	const previous = getSeasonByYear(season.year - 1);
-	const sporting = sportingMetric()?.id;
+	const sporting = getSportingMetric()?.id;
 	if (!previous) return null;
 	const today = localDateString(now);
 	return getSeasonStatsInRange(previous.id, `${previous.year}-01-01`, `${previous.year}${today.slice(4)}`)

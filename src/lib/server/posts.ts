@@ -1,14 +1,18 @@
-import { getActiveMetrics, getActiveSeason, type Post as Row } from './db';
+import { getActiveSeason, getSportingMetric, type Post as Row } from './db';
 
 /** What a page may know about a photo in the feed or the album */
 export function toPosts(rows: Row[], locals: App.Locals) {
-	const sportingId = getActiveMetrics().find((m) => m.name.toLowerCase() === 'sporting')?.id;
+	const sportingId = getSportingMetric()?.id;
 	const activeId = getActiveSeason()?.id;
+	// The same person and metric hundreds of times: sent once when it is one object
+	const people = new Map<number, { name: string; emoji: string }>();
+	const metrics = new Map<number, { name: string; name_nl: string | null; emoji: string }>();
+	const once = <T>(known: Map<number, T>, id: number, make: () => T) => known.get(id) ?? known.set(id, make()).get(id)!;
 	return rows.map((e) => ({
 		id: e.id,
 		own: e.person_id === locals.personId,
-		person: { name: e.person_name, emoji: e.person_emoji },
-		metric: { name: e.metric_name, name_nl: e.metric_name_nl, emoji: e.metric_emoji },
+		person: once(people, e.person_id, () => ({ name: e.person_name, emoji: e.person_emoji })),
+		metric: once(metrics, e.metric_id, () => ({ name: e.metric_name, name_nl: e.metric_name_nl, emoji: e.metric_emoji })),
 		sport: e.metric_id === sportingId ? e.tags : null,
 		caption: e.caption,
 		entryDate: e.entry_date,
@@ -20,7 +24,7 @@ export function toPosts(rows: Row[], locals: App.Locals) {
 		/** Who thinks it should not count */
 		votes: e.votes,
 		votedOut: e.proof_status === 'rejected',
-		/** The tracker decided that it counts */
+		/** A manager decided that it counts */
 		overruled: e.proof_status === 'ok',
 		votable: e.season_id === activeId,
 		/** Only for who posted it */

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { HistoricalSeason } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake } from '$lib/metrics';
-	import { getMedal } from '$lib/ranking';
-	import { num } from '$lib/components/person/text';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { HistoricalSeason } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake } from '#lib/metrics.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import { num } from '#lib/components/person/text.ts';
 
 	let { seasons }: { seasons: HistoricalSeason[] } = $props();
 
@@ -53,7 +53,7 @@
 				{#each Array(rowCount) as _, row}
 					<tr>
 						{#each columns as column, col}
-							{@const result = column.results[row]}
+							{const result = $derived(column.results[row])}
 							<td class="relative h-16 px-4 sm:px-14">
 								<!-- Lines fill the gap between this cell and the next -->
 								{#each lines.filter((l) => l.x === col && l.from === row) as line}

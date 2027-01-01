@@ -1,11 +1,12 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
+	import { formatDay } from '#lib/dates.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import { onMount, tick } from 'svelte';
-	import { searchGames, similarGames, withCatalogue } from '$lib/boardGames';
-	import { indexGames, parseChat, readMessage, selectMessages, type ChatMessage } from '$lib/whatsapp';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { searchGames, similarGames, withCatalogue } from '#lib/boardGames.ts';
+	import { indexGames, parseChat, readMessage, selectMessages, type ChatMessage } from '#lib/whatsapp.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 	import ChatImport from './ChatImport.svelte';
 	import Faces from './Faces.svelte';
@@ -13,8 +14,8 @@
 	import PlayForm from './PlayForm.svelte';
 	import { send } from './send';
 	import { getWaiting, sendWaiting } from './waiting.svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { localDateString } from '$lib/seasonRules';
+	import { refreshAll } from '$app/navigation';
+	import { localDateString } from '#lib/seasonRules.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -66,7 +67,7 @@
 
 	const gameName = (id: number) => data.games.find((g) => g.id === id)?.name ?? '?';
 	const names = (ids: number[]) => data.people.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ');
-	const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+	const formatDate = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 	const playCount = (n: number) => `${n} ${n === 1 ? L('ronde', 'round') : L('rondes', 'rounds')}`;
 	const gameCount = (n: number) => `${n} ${n === 1 ? L('spel', 'game') : L('spellen', 'games')}`;
 
@@ -97,7 +98,7 @@
 			if (document.hidden) return;
 			void sendWaiting();
 			// Left open overnight: "today" is another day now
-			if (localDateString() !== data.today) void invalidateAll().catch(() => {});
+			if (localDateString() !== data.today) void refreshAll().catch(() => {});
 		};
 		void sendWaiting();
 		document.addEventListener('visibilitychange', wake);

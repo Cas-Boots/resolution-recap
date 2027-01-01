@@ -1,6 +1,6 @@
 // Reads copied or exported WhatsApp messages, to fill in which board games were played.
 // Runs in the browser: the messages themselves are never sent to the server.
-import { AMBIGUOUS_GAMES, distance, gameKey, type GameOption } from './boardGames';
+import { AMBIGUOUS_GAMES, gameKey, keyOfWords, keyWords, oneMistake, type GameOption } from './boardGames';
 
 export interface ChatMessage {
 	/** Recognises the message when the same chat is read again; null for text without a date */
@@ -164,29 +164,23 @@ const MAX_TYPO_WORDS = 4;
 export function findGames(text: string, index: GameIndex): { name: string; times: number }[] {
 	const words = text.replace(/×/g, 'x').match(/[\p{L}\p{N}\p{M}'’]+/gu) ?? [];
 	const lower = words.map(plain);
+	// Once per word instead of for every row of words: a chat of a year has thousands of messages
+	const clean = words.map(keyWords);
 	const taken = new Array<boolean>(words.length).fill(false);
 	const hits: { at: number; name: string; times: number }[] = [];
-	// Making a key is the slow part of reading a whole chat, and both rounds need the same ones
-	const keys = new Map<string, string>();
-	const keyOf = (written: string) => {
-		let key = keys.get(written);
-		if (key === undefined) keys.set(written, (key = gameKey(written)));
-		return key;
-	};
 
 	for (const typos of [false, true]) {
 		for (let size = Math.min(typos ? MAX_TYPO_WORDS : MAX_WORDS, words.length); size > 0; size--) {
 			for (let at = 0; at + size <= words.length; at++) {
 				if (taken.slice(at, at + size).some(Boolean)) continue;
-				const written = words.slice(at, at + size).join(' ');
-				const key = keyOf(written);
+				const key = keyOfWords(clean.slice(at, at + size).filter(Boolean).join(' '));
 				let game: GameOption | undefined;
 				if (!typos) {
 					game = index.exact.get(key);
 					// "set" and "exit" are mostly just words, "Set" and "Exit" are games
-					if (game && AMBIGUOUS_GAMES.has(key) && ![game.name, ...game.names].includes(written)) game = undefined;
+					if (game && AMBIGUOUS_GAMES.has(key) && ![game.name, ...game.names].includes(words.slice(at, at + size).join(' '))) game = undefined;
 				} else if (key.length >= 7) {
-					game = index.byLetter.get(key[0])?.find(([k]) => Math.abs(k.length - key.length) <= 1 && distance(k, key) === 1)?.[1];
+					game = index.byLetter.get(key[0])?.find(([k]) => oneMistake(k, key))?.[1];
 				}
 				if (!game) continue;
 				taken.fill(true, at, at + size);

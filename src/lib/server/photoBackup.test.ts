@@ -34,7 +34,7 @@ beforeAll(async () => {
 	process.env.PHOTO_BACKUP_KEY_ID = 'id';
 	process.env.PHOTO_BACKUP_SECRET = 'secret';
 	names = [photos.savePhoto(jpeg), photos.savePhoto(jpeg)];
-	db.createEntry(db.getActiveSeason()!.id, 1, 1, '2027-01-02', undefined, 'gym', names, 1);
+	db.createEntry({ seasonId: db.getActiveSeason()!.id, personId: 1, metricId: 1, entryDate: '2027-01-02', tags: 'gym', photos: names, byPersonId: 1 });
 });
 afterAll(() => storage.close());
 

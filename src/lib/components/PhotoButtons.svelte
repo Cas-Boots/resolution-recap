@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { compressPhoto, photoDate } from '$lib/photo';
-	import { L } from '$lib/stores/locale.svelte';
+	import { compressPhoto, photoDate } from '#lib/photo.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Camera from './Camera.svelte';
 	import CameraIcon from '@lucide/svelte/icons/camera';
 	import Images from '@lucide/svelte/icons/images';
@@ -54,12 +54,12 @@
 <div class={hidden ? 'hidden' : 'flex gap-2'} aria-busy={busy}>
 	<button type="button" onclick={openCamera} disabled={busy} class="pick btn {primary ? 'btn-solid' : 'btn-quiet'} flex-[3]">
 		<CameraIcon size={22} aria-hidden="true" class="shrink-0" />
-		<span class:sr-only={again}>{busy ? L('Even wachten…', 'One moment…') : again ? L('Opnieuw', 'Retake') : L('Maak foto', 'Take photo')}</span>
+		<span class={{ 'sr-only': again }}>{busy ? L('Even wachten…', 'One moment…') : again ? L('Opnieuw', 'Retake') : L('Maak foto', 'Take photo')}</span>
 	</button>
 	<input bind:this={native} type="file" accept="image/*" capture="environment" class="hidden" onchange={pick} disabled={busy} />
 	<label class="pick btn btn-quiet flex-[2]">
 		<Images size={22} aria-hidden="true" class="shrink-0" />
-		<span class:sr-only={again}>{again ? L('Andere foto', 'Other photo') : L('Kies foto', 'Choose photo')}</span>
+		<span class={{ 'sr-only': again }}>{again ? L('Andere foto', 'Other photo') : L('Kies foto', 'Choose photo')}</span>
 		<input bind:this={gallery} type="file" accept="image/*" multiple={max > 1} class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 </div>

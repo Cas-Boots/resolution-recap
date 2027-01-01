@@ -1,14 +1,16 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
 	import { tick } from 'svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isSporting } from '#lib/metrics.ts';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '#lib/sports.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	let { data }: { data: PageData } = $props();
@@ -50,7 +52,7 @@
 	}
 
 	const metricOf = (id: number) => data.metrics.find((m) => m.id === id);
-	const isSporting = (id: number) => metricOf(id)?.name.toLowerCase() === 'sporting';
+	const isSportingId = (id: number) => isSporting(metricOf(id)?.name);
 	function metricLabel(id: number): string {
 		const metric = metricOf(id);
 		return metric ? translateMetric(metric.name, getLocale(), metric.name_nl) : '';
@@ -61,7 +63,7 @@
 		return sport ? (t.sports[sport.translationKey] ?? sport.englishLabel) : (LEGACY_SPORT_DISPLAY[tag]?.englishLabel ?? tag);
 	}
 
-	const tagOf = (entry: Entry) => (isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null);
+	const tagOf = (entry: Entry) => (isSportingId(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null);
 	/** "Padel" for sport, "Taart gegeten" for the rest */
 	function activity(entry: Entry): string {
 		const tag = tagOf(entry);
@@ -69,28 +71,24 @@
 	}
 
 	const formatDate = (date: string) =>
-		new Intl.DateTimeFormat(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+		formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 	// SQLite stores these in UTC
 	const formatMoment = (moment: string) =>
-		new Intl.DateTimeFormat(getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(`${moment.replace(' ', 'T')}Z`));
+		formatDay(new Date(`${moment.replace(' ', 'T')}Z`), getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 	const countLabel = (count: number) => (count === 1 ? L('1 log', '1 entry') : L(`${count} logs`, `${count} entries`));
 
 	async function send(method: 'PUT' | 'DELETE', payload: unknown, failed: string, done: string): Promise<boolean> {
 		loading = true;
 		error = '';
 		status = '';
-		const res = await fetch(`${base}/api/entries`, {
-			method,
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
-		}).catch(() => null);
-		if (res?.ok) {
+		const res = await callApi('entries', method, payload);
+		if (res.ok) {
 			selected = [];
 			status = done;
-			await invalidateAll();
+			await refreshAll();
 		} else error = failed;
 		loading = false;
-		return !!res?.ok;
+		return res.ok;
 	}
 
 	function remove(ids: number[]) {
@@ -125,7 +123,7 @@
 			personId: entry.person_id,
 			metricId: entry.metric_id,
 			entryDate: entry.entry_date,
-			sport: isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : ''
+			sport: isSportingId(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : ''
 		};
 		await tick();
 		dialog?.showModal();
@@ -137,7 +135,7 @@
 		const { sport, ...rest } = editing;
 		const entry = data.entries.find((e) => e.id === rest.id);
 		// The server needs the sport again, otherwise it refuses the change
-		const tags = isSporting(rest.metricId) ? sport : entry?.metric_id === rest.metricId ? (entry.tags ?? undefined) : undefined;
+		const tags = isSportingId(rest.metricId) ? sport : entry?.metric_id === rest.metricId ? (entry.tags ?? undefined) : undefined;
 		const ok = await send(
 			'PUT',
 			{ ...rest, tags },
@@ -169,7 +167,7 @@
 	function auditActor(log: PageData['auditLogs'][number]): string {
 		const person = log.performed_by_person_id && data.people.find((p) => p.id === log.performed_by_person_id);
 		if (person) return L(`door ${person.name}`, `by ${person.name}`);
-		return log.performed_by === 'admin' ? L('door de beheerder', 'by the admin') : L('door de tracker', 'by the tracker');
+		return L('met de reserve-PIN', 'with the reserve PIN');
 	}
 </script>
 
@@ -300,7 +298,7 @@
 					{#each data.metrics as metric (metric.id)}<option value={metric.id}>{metricLabel(metric.id)}</option>{/each}
 				</select>
 			</label>
-			{#if isSporting(editing.metricId)}
+			{#if isSportingId(editing.metricId)}
 				<label class="block text-sm font-medium">
 					{L('Welke sport', 'Which sport')}
 					<select bind:value={editing.sport} required class="field mt-1">

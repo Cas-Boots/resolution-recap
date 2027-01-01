@@ -1,6 +1,7 @@
-import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-import { canonicalSportTag, findSport, LEGACY_SPORT_DISPLAY } from '$lib/sports';
-import { isCake } from '$lib/metrics';
+import { formatDay } from '#lib/dates.ts';
+import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+import { canonicalSportTag, findSport, LEGACY_SPORT_DISPLAY } from '#lib/sports.ts';
+import { isCake, isSporting } from '#lib/metrics.ts';
 
 // Call these from markup or $derived: they follow the chosen language.
 
@@ -10,21 +11,21 @@ export function num(value: number): string {
 
 /** Formats a YYYY-MM-DD date. Parsed as UTC, so the day never shifts with the time zone. */
 export function day(iso: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
-	return new Date(`${iso.slice(0, 10)}T00:00:00Z`).toLocaleDateString(getDateLocale(), { ...options, timeZone: 'UTC' });
+	return formatDay(new Date(`${iso.slice(0, 10)}T00:00:00Z`), getDateLocale(), { ...options, timeZone: 'UTC' });
 }
 
 export function monthName(index: number, style: 'long' | 'short' | 'narrow' = 'long'): string {
-	return new Date(Date.UTC(2024, index, 1)).toLocaleDateString(getDateLocale(), { month: style, timeZone: 'UTC' });
+	return formatDay(new Date(Date.UTC(2024, index, 1)), getDateLocale(), { month: style, timeZone: 'UTC' });
 }
 
 /** 0 is Monday */
 export function weekdayName(index: number, style: 'long' | 'short' = 'short'): string {
-	return new Date(Date.UTC(2024, 0, 1 + index)).toLocaleDateString(getDateLocale(), { weekday: style, timeZone: 'UTC' });
+	return formatDay(new Date(Date.UTC(2024, 0, 1 + index)), getDateLocale(), { weekday: style, timeZone: 'UTC' });
 }
 
 /** What a score in this metric counts, without the number: "keer gesport", "taarten" */
 export function unit(metric: string, count: number | null): string {
-	if (metric.toLowerCase() === 'sporting') return L('keer gesport', count === 1 ? 'workout' : 'workouts');
+	if (isSporting(metric)) return L('keer gesport', count === 1 ? 'workout' : 'workouts');
 	if (isCake(metric)) return count === 1 ? L('taart', 'cake') : L('taarten', 'cakes');
 	return L('keer', count === 1 ? 'time' : 'times');
 }

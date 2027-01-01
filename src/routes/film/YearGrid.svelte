@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { perDay } from '$lib/yearStory';
-	import type { Film } from '$lib/server/film';
+	import { formatDay } from '#lib/dates.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { perDay } from '#lib/yearStory.ts';
+	import type { Film } from '#lib/server/film.ts';
 
 	let { film }: { film: Film } = $props();
 
@@ -10,12 +11,12 @@
 	const busiest = $derived(counts.indexOf(most));
 	const quiet = $derived(counts.filter((n) => n === 0).length);
 	const dateOf = (day: number) => new Date(film.year, 0, day + 1);
-	const long = (day: number) => dateOf(day).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' });
+	const long = (day: number) => formatDay(dateOf(day), getDateLocale(), { day: 'numeric', month: 'long' });
 
 	// A row per month fits a phone as well as a big screen
 	const months = $derived(
 		Array.from({ length: 12 }, (_, month) => ({
-			name: new Date(film.year, month, 1).toLocaleDateString(getDateLocale(), { month: 'short' }).replace('.', ''),
+			name: formatDay(new Date(film.year, month, 1), getDateLocale(), { month: 'short' }).replace('.', ''),
 			days: counts.map((count, day) => ({ count, day })).filter(({ day }) => dateOf(day).getMonth() === month)
 		})).filter((m) => m.days.length > 0)
 	);
@@ -34,10 +35,10 @@
 		{#each months as month}
 			<span class="month">{month.name}</span>
 			{#each { length: 31 } as _, i}
-				{@const d = month.days[i]}
+				{const d = $derived(month.days[i])}
 				{#if d}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<span class="cell" class:top={d.day === busiest} class:picked={d.day === picked} style="--shade: {shade(d.count)}" onpointerenter={() => (picked = d.day)} onpointerdown={() => (picked = d.day)}></span>
+					<span class={['cell', { top: d.day === busiest, picked: d.day === picked }]} style="--shade: {shade(d.count)}" onpointerenter={() => (picked = d.day)} onpointerdown={() => (picked = d.day)}></span>
 				{:else}<span></span>{/if}
 			{/each}
 		{/each}

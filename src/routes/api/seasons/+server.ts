@@ -1,33 +1,16 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { getAllSeasons, getActiveSeason, setActiveSeason, createSeason } from '$lib/server/db';
+import { createSeason, getSeasonById, getSeasonByYear, setActiveSeason } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { SeasonCreateSchema, SeasonIdSchema } from '#lib/server/schemas.ts';
 
-export const GET: RequestHandler = async ({ locals }) => {
-	if (locals.role !== 'tracker' && locals.role !== 'admin') {
-		return json({ error: 'Unauthorized' }, { status: 401 });
-	}
+export const POST = endpoint({ allow: ['manager'], body: SeasonCreateSchema }, ({ body }) => {
+	if (getSeasonByYear(body.year)) return problem(409, 'This season already exists');
+	return Response.json(createSeason(body.year, body.name), { status: 201 });
+});
 
-	const seasons = getAllSeasons();
-	const activeSeason = getActiveSeason();
-	return json({ seasons, activeSeason });
-};
-
-export const POST: RequestHandler = async ({ request, locals }) => {
-	if (locals.role !== 'admin') {
-		return json({ error: 'Unauthorized - Admin only' }, { status: 401 });
-	}
-
-	const { year, name } = await request.json();
-	const season = createSeason(year, name);
-	return json(season, { status: 201 });
-};
-
-export const PUT: RequestHandler = async ({ request, locals }) => {
-	if (locals.role !== 'admin') {
-		return json({ error: 'Unauthorized - Admin only' }, { status: 401 });
-	}
-
-	const { id } = await request.json();
-	setActiveSeason(id);
-	return json({ success: true });
-};
+/** Makes a season the active one, for everybody. */
+export const PUT = endpoint({ allow: ['manager'], body: SeasonIdSchema }, ({ body }) => {
+	// Without this check an unknown id would leave no season active at all
+	if (!getSeasonById(body.id)) return problem(400, 'Unknown season');
+	setActiveSeason(body.id);
+	return { success: true };
+});

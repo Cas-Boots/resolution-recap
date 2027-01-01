@@ -1,5 +1,5 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { num, sport } from './text';
 
 	interface Props {
@@ -16,7 +16,7 @@
 
 <ul class="space-y-3">
 	{#each shown as { tag, count } (tag)}
-		{@const info = sport(tag)}
+		{const info = $derived(sport(tag))}
 		<li>
 			<div class="flex items-center justify-between gap-3 text-gray-900">
 				<span class="flex min-w-0 items-center gap-2"><ActivityIcon sport={tag} size="2rem" /> {info.name}</span>

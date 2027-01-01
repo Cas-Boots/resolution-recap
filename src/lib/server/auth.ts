@@ -1,10 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { AUTH_SECRET } from '$app/env/private';
 import { error, type Cookies } from '@sveltejs/kit';
-import type { Role } from '$lib/seasonRules';
 
 function getSecret(): string {
-	const secret = env.AUTH_SECRET;
+	const secret = AUTH_SECRET;
 	if (process.env.NODE_ENV === 'production') {
 		if (!secret) throw new Error('AUTH_SECRET env var must be set in production');
 		if (secret.length < 32) throw new Error('AUTH_SECRET must be at least 32 characters');
@@ -27,89 +26,64 @@ export function authCookieOptions() {
 	};
 }
 
-export interface Session {
-	role: Role;
-	personId?: number;
-	/** A session is only valid while this matches the current PIN: a new PIN logs out every device. */
-	pinFingerprint: string;
-}
+/**
+ * A login of this device. Somebody logs in as a person; who manages the group is a person with
+ * `is_manager`. The reserve PIN (`key`) manages the group without being anybody: for the first time, and
+ * for when nobody else can get in. There were two of those, from when managing was split over two roles.
+ */
+export type Session = { person: number; fingerprint: string } | { key: ReserveKey; fingerprint: string };
+export type ReserveKey = 'tracker' | 'admin';
 
 function sign(payload: string): string {
 	const mac = createHmac('sha256', getSecret()).update(payload).digest('base64url');
 	return `${payload}.${mac}`;
 }
 
-// One device can be logged in with several PINs, at most one per role: as yourself and as tracker, for
-// example. The cookie holds them all and the first one is in use. Only that one gives any rights.
+// A device has at most one person and one reserve key. The notation is older than these names.
 const SEPARATOR = '|';
 
 export function signSessions(sessions: Session[]): string {
-	return sessions
-		.map((s) => sign(s.role === 'participant' ? `participant:${s.personId}:${s.pinFingerprint}` : `${s.role}:${s.pinFingerprint}`))
-		.join(SEPARATOR);
+	return sessions.map((s) => sign('person' in s ? `participant:${s.person}:${s.fingerprint}` : `${s.key}:${s.fingerprint}`)).join(SEPARATOR);
 }
 
-/** Checks the signatures only; the caller must still compare each pinFingerprint. */
+/** Checks the signatures only; the caller must still compare each fingerprint with the current PIN. */
 export function verifySessions(cookieValue: string | undefined): Session[] {
 	return (cookieValue ?? '').split(SEPARATOR).flatMap((value) => verifySession(value) ?? []);
 }
 
-/** Puts a session in use and keeps the ones with another role. */
-export function useSession(sessions: Session[], session: Session): Session[] {
-	return [session, ...sessions.filter((s) => s.role !== session.role)];
-}
-
-const isBelow = (path: string, pages: string[]) => pages.some((p) => path === p || path.startsWith(`${p}/`));
-
-/**
- * The login a page belongs to. Everybody's pages open as yourself, managing pages as tracker or admin.
- * `?tracker` asks for the tracker's version of a page that both have. Without that login: the one in use.
- */
-export function sessionForPage(path: string, params: URLSearchParams, sessions: Session[]): Session | undefined {
-	const as = (role: Role) => sessions.find((s) => s.role === role);
-	if (isBelow(path, ['/join', '/api'])) return sessions[0];
-	if (isBelow(path, ['/log', '/boardgames'])) return as('participant') ?? sessions[0];
-	if (isBelow(path, ['/admin'])) return as('admin') ?? sessions[0];
-	if (path === '/' || isBelow(path, ['/feed', '/album', '/stand', '/film'])) {
-		return (params.has('tracker') ? undefined : as('participant')) ?? as('tracker') ?? sessions[0];
-	}
-	return as('tracker') ?? as('admin') ?? sessions[0];
-}
-
-/** Logs this device in with a session, next to the logins it already has. */
-export function logIn(cookies: Cookies, sessions: Session[], session: Session): void {
-	cookies.set(AUTH_COOKIE, signSessions(useSession(sessions, session)), authCookieOptions());
-}
-
 function verifySession(cookieValue: string): Session | undefined {
-	const dotIdx = cookieValue.lastIndexOf('.');
-	if (dotIdx < 0) return undefined;
-	const payload = cookieValue.slice(0, dotIdx);
-	const mac = cookieValue.slice(dotIdx + 1);
-	const expectedMac = createHmac('sha256', getSecret()).update(payload).digest('base64url');
-	if (mac.length !== expectedMac.length) return undefined;
-	try {
-		if (!timingSafeEqual(Buffer.from(mac), Buffer.from(expectedMac))) return undefined;
-	} catch {
-		return undefined;
-	}
-	const manager = /^(tracker|admin):([0-9a-f]+)$/.exec(payload);
-	if (manager) return { role: manager[1] as 'tracker' | 'admin', pinFingerprint: manager[2] };
-	const participant = /^participant:(\d+):([0-9a-f]+)$/.exec(payload);
-	if (!participant) return undefined;
-	return { role: 'participant', personId: Number(participant[1]), pinFingerprint: participant[2] };
+	const dot = cookieValue.lastIndexOf('.');
+	if (dot < 0) return undefined;
+	const payload = cookieValue.slice(0, dot);
+	const given = Buffer.from(cookieValue);
+	const expected = Buffer.from(sign(payload));
+	if (given.length !== expected.length || !timingSafeEqual(given, expected)) return undefined;
+	const key = /^(tracker|admin):([0-9a-f]+)$/.exec(payload);
+	if (key) return { key: key[1] as ReserveKey, fingerprint: key[2] };
+	const person = /^participant:(\d+):([0-9a-f]+)$/.exec(payload);
+	return person ? { person: Number(person[1]), fingerprint: person[2] } : undefined;
 }
 
-// Require one of the given roles; throws 401 (unauthenticated) or 403 (wrong role)
-export function requireRole(
-	locals: { role?: Role },
-	...roles: Role[]
-): void {
-	if (!roles.some(r => r === locals.role)) {
-		if (!locals.role) throw error(401, 'Authentication required');
-		throw error(403, 'Forbidden');
-	}
+/** Adds a login to those of this device; it takes the place of one of the same kind. */
+export function addSession(sessions: Session[], session: Session): Session[] {
+	return [...sessions.filter((s) => 'person' in s !== 'person' in session), session];
 }
+
+export function logIn(cookies: Cookies, sessions: Session[], session: Session): void {
+	cookies.set(AUTH_COOKIE, signSessions(addSession(sessions, session)), authCookieOptions());
+}
+
+// For pages. Endpoints say with `allow` who may call them, see endpoint.ts
+function requireThat(allowed: boolean, { personId, isManager }: App.Locals): void {
+	if (allowed) return;
+	if (personId === undefined && !isManager) error(401, 'Authentication required');
+	error(403, 'Forbidden');
+}
+
+/** Everybody in the group, and who manages it */
+export const requireLogin = (locals: App.Locals) => requireThat(locals.personId !== undefined || locals.isManager, locals);
+
+export const requireManager = (locals: App.Locals) => requireThat(locals.isManager, locals);
 
 // In-memory rate limiter for PIN auth (5 attempts per 15 min per IP)
 const authAttempts = new Map<string, { count: number; resetAt: number }>();
@@ -118,8 +92,9 @@ const WINDOW_MS = 15 * 60 * 1000;
 
 export function checkAuthRateLimit(ip: string): boolean {
 	const now = Date.now();
+	for (const [key, { resetAt }] of authAttempts) if (resetAt <= now) authAttempts.delete(key);
 	const entry = authAttempts.get(ip);
-	if (!entry || entry.resetAt <= now) {
+	if (!entry) {
 		authAttempts.set(ip, { count: 1, resetAt: now + WINDOW_MS });
 		return true;
 	}

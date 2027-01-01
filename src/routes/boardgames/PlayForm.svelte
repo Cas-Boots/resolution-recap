@@ -1,13 +1,13 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
-	import { pushState } from '$app/navigation';
+	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import { Check, Plus } from '@lucide/svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { favouriteGames, gameKey, MAX_TIMES, withCatalogue, type GameOption } from '$lib/boardGames';
-	import { localDateString } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
-	import type { ChatMessage, Proposal } from '$lib/whatsapp';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { favouriteGames, gameKey, MAX_TIMES, withCatalogue, type GameOption } from '#lib/boardGames.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import type { ChatMessage, Proposal } from '#lib/whatsapp.ts';
 	import type { PageData } from './$types';
 	import Faces from './Faces.svelte';
 	import GamePicker from './GamePicker.svelte';
@@ -113,7 +113,7 @@
 	let pushed = 0;
 	const form = newToken(); // steps from before a reload are not ours
 	function forward() {
-		pushState('', { boardGameStep: { form, step: pushed + 1 } });
+		void goto('', { shallow: true, state: { boardGameStep: { form, step: pushed + 1 } } });
 		pushed++;
 	}
 	function backTo(step: number) {
@@ -126,7 +126,7 @@
 		// After the click that opened it, so the router is ready
 		if (editing) forward();
 	});
-	// Not an $effect on page.state: refreshing the data empties that, without anybody going back
+	// Not an $effect on page.state: it also changes when going forward
 	function onpopstate() {
 		const at = page.state.boardGameStep;
 		const step = at?.form === form ? at.step : 0;
@@ -294,7 +294,7 @@
 					<button type="button" class="chip day" aria-pressed={date === data.today} onclick={() => (day = null)}>{L('Vandaag', 'Today')}</button>
 					<button type="button" class="chip day" aria-pressed={date === yesterday} onclick={() => (day = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
 					<!-- The phone's own calendar opens with one tap: the field lies invisibly on top -->
-					<div class="chip day other" class:on={otherDay}>
+					<div class={['chip day other', { on: otherDay }]}>
 						<span aria-hidden="true">{otherDay ? formatDate(date) : L('Andere dag', 'Other day')}</span>
 						<input
 							id="played-on"

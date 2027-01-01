@@ -1,7 +1,7 @@
-import type { AchievementDef } from '$lib/server/db';
-import { getLocale, L } from '$lib/stores/locale.svelte';
+import type { AchievementDef } from '#lib/server/db/index.ts';
+import { getLocale, L } from '#lib/stores/locale.svelte.ts';
 
-/** Dutch texts for ACHIEVEMENTS in $lib/server/db, by key */
+/** Dutch texts for ACHIEVEMENTS in src/lib/server/db, by key */
 const NL: Record<string, { name: string; description: string }> = {
 	first_entry: { name: 'Eerste stap', description: 'Log voor het eerst iets' },
 	entries_10: { name: 'Op gang', description: 'Log 10 keer' },

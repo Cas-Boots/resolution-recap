@@ -1,11 +1,11 @@
 <script lang="ts">
-	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
-	import type { EntryWithNames, Metric } from '$lib/server/db';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
+	import type { EntryWithNames, Metric } from '#lib/server/db/index.ts';
 	import X from '@lucide/svelte/icons/x';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake } from '$lib/metrics';
-	import { daysInYear } from '$lib/seasonRules';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake } from '#lib/metrics.ts';
+	import { daysInYear } from '#lib/seasonRules.ts';
 	import { day, firstTag, monthName, sport, weekdayName } from './text';
 
 	interface Props {

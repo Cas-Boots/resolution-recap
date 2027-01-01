@@ -66,8 +66,8 @@ Add these environment variables in Dokploy:
 
 | Variable | Value | Description |
 |----------|-------|-------------|
-| `TRACKER_PIN` | `your-pin` | PIN for tracker access |
-| `ADMIN_PIN` | `your-admin-pin` | PIN for admin access |
+| `TRACKER_PIN` | `your-pin` | Older name for a second reserve PIN, may be left out |
+| `ADMIN_PIN` | `your-admin-pin` | Reserve PIN to manage the group; only used for an empty database |
 | `BACKUP_TOKEN` | `your-backup-token` | Token for automated backups |
 
 The following are already set in the Dockerfile/docker-compose:
@@ -154,6 +154,6 @@ The database uses WAL mode for better concurrent access. If you see lock errors:
 - `Dockerfile` - Docker build configuration
 - `docker-compose.yml` - Docker Compose with volume and network config
 - `package.json` - Node.js configuration with build scripts
-- `svelte.config.js` - SvelteKit with Node adapter
+- `vite.config.ts` - SvelteKit with Node adapter
 - `scripts/backup.sh` - Database backup script
 - `scripts/restore.sh` - Database restore script
