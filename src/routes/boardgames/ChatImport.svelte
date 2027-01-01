@@ -26,12 +26,9 @@
 	}
 </script>
 
-<details class="card group">
-	<summary class="flex min-h-14 items-center gap-3 px-4 py-3 font-bold sm:px-5">
-		<span class="flex-1">{L('Uit WhatsApp overnemen', 'Take from WhatsApp')}</span>
-		<span aria-hidden="true" class="text-xl text-gray-500 group-open:rotate-45">+</span>
-	</summary>
-	<div class="space-y-3 border-t p-4 sm:p-5">
+<details>
+	<summary class="inline-flex min-h-11 items-center text-sm text-gray-600 underline underline-offset-4">{L('Inlezen uit WhatsApp', 'Read from WhatsApp')}</summary>
+	<div class="card mt-2 space-y-3 p-4 sm:p-5">
 		<label class="block font-semibold">
 			{L('Plak een of meer berichten', 'Paste one or more messages')}
 			<textarea bind:value={text} rows="4" class="field mt-2 font-normal"></textarea>

@@ -216,7 +216,7 @@
 	}
 </script>
 
-<PageHeader title={L('Bordspellen', 'Board games')} subtitle={L('Alleen jij ziet deze pagina.', 'Only you can see this page.')} seasonMenu={false}>
+<PageHeader title={L('Bordspellen', 'Board games')} subtitle={L('Houd bij wat de groep speelt. Alleen jij ziet dit.', 'Keep track of what the group plays. Only you see this.')} seasonMenu={false}>
 	{#snippet actions()}
 		{#if years.length > 1}
 			<select aria-label={L('Jaar', 'Year')} value={year} onchange={(e) => { chosenYear = e.currentTarget.value; shown = PAGE; }} class="min-h-11 rounded-lg px-3 font-semibold">
@@ -232,15 +232,14 @@
 		active={tab}
 		onselect={(id: Tab) => { tab = id; message = ''; undo = null; error = ''; }}
 		tabs={[
-			{ id: 'plays', label: L('Potjes', 'Plays') },
-			{ id: 'games', label: L('Spellen', 'Games') + (doubles.length > 0 ? ` (${doubles.length})` : '') },
-			{ id: 'people', label: L('Personen', 'People') }
+			{ id: 'plays', label: L('Invoeren', 'Add') },
+			{ id: 'games', label: L('Alle spellen', 'All games') },
+			{ id: 'people', label: L('Per persoon', 'Per person') }
 		]}
 	/>
 	<p role="alert" class="empty:hidden font-medium text-danger-700">{error}</p>
 
 	{#if tab === 'plays'}
-		{#if !current && !editing}<ChatImport onread={readChat} />{/if}
 		{#key editing?.id ?? (current && messageId(current.message))}
 			<PlayForm
 				{data}
@@ -256,14 +255,16 @@
 				}}
 				onskip={current && !editing ? skip : undefined}
 				oncancel={editing ? () => (editingId = null) : undefined}
+				ondelete={editing ? () => remove(editing) : undefined}
 			/>
 		{/key}
 		{#if current && !editing}
 			<button type="button" class="btn w-full border-2 border-gray-300" onclick={() => { setChat(''); done(L('Gestopt. Lees de chat opnieuw in om verder te gaan waar je was.', 'Stopped. Read the chat again to go on where you were.')); }}>{L('Stoppen met deze berichten', 'Stop with these messages')}</button>
 		{/if}
-		<section>
-			<h2 class="mb-2 text-lg font-bold">{playCount(sum(plays))} {L('van', 'of')} {gameCount(gamesThisYear.length)} {L('in', 'in')} {year}</h2>
-			{#if plays.length > 0}
+		{#if plays.length > 0 && !current && !editing}
+			<section>
+				<h2 class="text-lg font-bold">{L(`Ingevoerd voor ${year}`, `Added for ${year}`)}</h2>
+				<p class="mb-2 text-gray-600">{playCount(sum(plays))}, {gameCount(gamesThisYear.length)}</p>
 				<ul class="card divide-y">
 					{#each plays.slice(0, shown) as play (play.id)}
 						<li class="flex items-center gap-1 py-2 pl-4 pr-2">
@@ -271,14 +272,14 @@
 								<h3 class="break-words font-semibold">{gameName(play.gameId)}{#if play.times > 1}&nbsp;<span class="text-brand-700">{play.times}×</span>{/if}</h3>
 								<p class="text-sm text-gray-600">{formatDate(play.date)}, {names(play.people)}</p>
 							</div>
-							<button type="button" class="min-h-11 px-2 text-sm font-semibold text-brand-700" aria-label={L(`${gameName(play.gameId)} wijzigen`, `Edit ${gameName(play.gameId)}`)} onclick={() => edit(play.id)}>{L('Wijzig', 'Edit')}</button>
-							<button type="button" class="min-h-11 px-2 text-sm font-semibold text-danger-700" aria-label={L(`${gameName(play.gameId)} verwijderen`, `Delete ${gameName(play.gameId)}`)} onclick={() => remove(play)}>{L('Wis', 'Delete')}</button>
+							<button type="button" class="min-h-11 px-2 text-sm font-semibold text-brand-700" aria-label={L(`${gameName(play.gameId)} wijzigen`, `Edit ${gameName(play.gameId)}`)} onclick={() => edit(play.id)}>{L('Wijzigen', 'Edit')}</button>
 						</li>
 					{/each}
 				</ul>
 				{#if plays.length > shown}<button type="button" class="btn btn-quiet mt-3 w-full" onclick={() => (shown += 50)}>{L('Meer tonen', 'Show more')}</button>{/if}
-			{/if}
-		</section>
+			</section>
+		{/if}
+		{#if !current && !editing}<ChatImport onread={readChat} />{/if}
 	{:else if tab === 'games'}
 		{#if gamesThisYear.length === 0}
 			<p class="card p-5 text-gray-700">{L('Er staan nog geen spellen in. Ze komen hier vanzelf als je een potje toevoegt.', 'There are no games yet. They appear here when you add a play.')}</p>

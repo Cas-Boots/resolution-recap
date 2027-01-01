@@ -21,8 +21,9 @@
 		ondone: (text: string, undo?: () => Promise<boolean>, message?: ChatMessage) => void;
 		onskip?: () => void;
 		oncancel?: () => void;
+		ondelete?: () => void;
 	}
-	let { data, games, editing, message, formatDate, ondone, onskip, oncancel }: Props = $props();
+	let { data, games, editing, message, formatDate, ondone, onskip, oncancel, ondelete }: Props = $props();
 
 	const newToken = () => crypto.getRandomValues(new Uint32Array(2)).reduce((text, n) => text + n.toString(36).slice(0, 6), '');
 	const gameName = (id: number) => games.find((g) => g.id === id)?.name ?? '?';
@@ -67,18 +68,6 @@
 	});
 
 	const selectable = $derived(data.people.filter((p) => p.active || editing?.people.includes(p.id)));
-
-	// Mostly the same few people play together
-	const groups = $derived.by(() => {
-		const counts = new Map<string, number>();
-		for (const p of data.plays.slice(0, 30)) {
-			if (p.people.length < 2 || p.people.length === selectable.length || !p.people.every((id) => selectable.some((s) => s.id === id))) continue;
-			const key = p.people.toSorted((a, b) => a - b).join();
-			counts.set(key, (counts.get(key) ?? 0) + 1);
-		}
-		return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([key]) => key.split(',').map(Number));
-	});
-	const sameGroup = (ids: number[]) => ids.length === people.length && ids.every((id) => people.includes(id));
 
 	const options = $derived(withCatalogue(games));
 	const shortcuts = $derived(games.toSorted((a, b) => b.count - a.count).slice(0, 6));
@@ -137,12 +126,12 @@
 
 	const ready = $derived(!!date && date <= data.today && people.length > 0 && chosen.length > 0);
 	const missing = $derived(
-		chosen.length === 0 ? L('Kies eerst een spel', 'Choose a game first') : people.length === 0 ? L('Kies wie er speelden', 'Choose who played') : !ready ? L('Kies een datum tot en met vandaag', 'Choose a date up to today') : ''
+		chosen.length === 0 ? L('Kies eerst een spel', 'Choose a game first') : people.length === 0 ? L('Kies wie er meededen', 'Choose who played') : !ready ? L('Kies een datum tot en met vandaag', 'Choose a date up to today') : ''
 	);
 </script>
 
 <form onsubmit={save} class="card space-y-5 p-4 sm:p-5">
-	<h2 class="text-xl font-extrabold">{editing ? L('Potje wijzigen', 'Change play') : (message?.position ?? L('Potjes toevoegen', 'Add plays'))}</h2>
+	{#if editing || message}<h2 class="text-xl font-extrabold">{editing ? L('Wijzigen', 'Change') : message?.position}</h2>{/if}
 	{#if message}
 		<blockquote class="rounded-lg bg-gray-50 px-3 py-2.5">
 			{#if message.message.sender}<p class="text-sm font-semibold text-gray-600">{message.message.sender}{#if message.message.date}, {formatDate(message.message.date)}{/if}</p>{/if}
@@ -151,40 +140,38 @@
 	{/if}
 
 	<div>
-		<GamePicker games={options} label={editing ? L('Ander spel', 'Another game') : L('Welke spellen?', 'Which games?')} allowNew onpick={pick} />
-		{#if !editing && !message && shortcuts.length > 0}
-			<div class="mt-2 flex flex-wrap gap-2" role="group" aria-label={L('Vaak gespeeld', 'Played often')}>
-				{#each shortcuts.filter((g) => !chosen.some((c) => c.name === g.name)) as game (game.id)}
-					<button type="button" class="chip max-w-full" onclick={() => pick(game.name)}><span class="truncate">{game.name}</span></button>
-				{/each}
-			</div>
-		{/if}
 		{#if chosen.length > 0}
-			<ul class="mt-3 space-y-2">
+			<ul class="mb-4 space-y-2">
 				{#each chosen as game (game.name)}
-					<li class="flex items-center gap-1 rounded-lg bg-brand-50 py-1 pl-3 pr-1">
-						<span class="min-w-0 flex-1 break-words font-semibold text-brand-800">{game.name}</span>
-						<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times <= 1} aria-label={L(`${game.name} een keer minder`, `${game.name} one time less`)} onclick={() => game.times--}>−</button>
-						<span class="w-8 shrink-0 text-center font-bold" aria-live="polite">{game.times}×</span>
-						<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times >= MAX_TIMES} aria-label={L(`${game.name} een keer vaker`, `${game.name} one time more`)} onclick={() => game.times++}>+</button>
+					<li class="flex flex-wrap items-center rounded-lg bg-brand-50 py-1 pl-3 pr-1">
+						<span class="min-h-11 min-w-0 flex-1 content-center break-words font-semibold text-brand-800">{game.name}</span>
 						{#if !editing}
 							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl text-brand-800" aria-label={L(`${game.name} weghalen`, `Remove ${game.name}`)} onclick={() => (chosen = chosen.filter((c) => c.name !== game.name))}>×</button>
 						{/if}
+						<div class="-ml-3 flex basis-full items-center">
+							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times <= 1} aria-label={L(`${game.name} een keer minder`, `${game.name} one time less`)} onclick={() => game.times--}>−</button>
+							<span class="w-14 shrink-0 text-center font-bold" aria-live="polite">{game.times} {L('keer', game.times === 1 ? 'time' : 'times')}</span>
+							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times >= MAX_TIMES} aria-label={L(`${game.name} een keer vaker`, `${game.name} one time more`)} onclick={() => game.times++}>+</button>
+						</div>
 					</li>
 				{/each}
 			</ul>
 		{/if}
-	</div>
-
-	<fieldset>
-		<legend class="mb-2 font-semibold">{L('Wie speelden er?', 'Who played?')}</legend>
-		{#if groups.length > 0}
-			<div class="mb-3 flex flex-wrap gap-2" role="group" aria-label={L('Spelen vaak samen', 'Often play together')}>
-				{#each groups as group (group.join())}
-					<button type="button" class="chip" aria-pressed={sameGroup(group)} onclick={() => (people = sameGroup(group) ? [] : [...group])}>{names(group)}</button>
+		<GamePicker games={options} label={chosen.length === 0 ? L('Welk spel is er gespeeld?', 'Which game was played?') : editing ? L('Toch een ander spel?', 'A different game after all?') : L('Nog een spel met dezelfde mensen?', 'Another game with the same people?')} allowNew onpick={pick} />
+		{#if chosen.length === 0 && !message && shortcuts.length > 0}
+			<p class="mt-4 text-sm text-gray-600" id="often">{L('Of kies een spel dat vaker gespeeld is:', 'Or choose a game played before:')}</p>
+			<div class="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="often">
+				{#each shortcuts as game (game.id)}
+					<button type="button" class="chip max-w-full" onclick={() => pick(game.name)}><span class="truncate">{game.name}</span></button>
 				{/each}
 			</div>
 		{/if}
+	</div>
+
+	<!-- One question at a time: the rest follows once there is a game -->
+	{#if chosen.length > 0 || message}
+	<fieldset>
+		<legend class="mb-2 font-semibold">{L('Wie deden er mee?', 'Who played?')}</legend>
 		<div class="flex flex-wrap gap-2">
 			{#each selectable as person (person.id)}
 				<button type="button" class="chip" aria-pressed={people.includes(person.id)} onclick={() => togglePerson(person.id)}><Avatar name={person.name} emoji={person.emoji} /> {person.name}</button>
@@ -194,7 +181,7 @@
 	</fieldset>
 
 	<div>
-		<label for="played-on" class="font-semibold">{L('Wanneer?', 'When?')}</label>
+		<label for="played-on" class="font-semibold">{L('Wanneer was het?', 'When was it?')}</label>
 		<div class="mt-2 flex flex-wrap gap-2">
 			<button type="button" class="chip" aria-pressed={date === data.today} onclick={() => (date = data.today)}>{L('Vandaag', 'Today')}</button>
 			<button type="button" class="chip" aria-pressed={date === yesterday} onclick={() => (date = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
@@ -214,9 +201,11 @@
 
 	<div class="flex gap-2">
 		<button type="submit" disabled={busy || !ready} class="btn h-14 flex-1 {onskip && doubles.length > 0 ? 'btn-quiet' : 'btn-solid'} {onskip ? '' : 'text-lg'}">
-			{missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : editing ? L('Opslaan', 'Save') : L('Toevoegen', 'Add'))}
+			{missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : L('Opslaan', 'Save'))}
 		</button>
 		{#if onskip}<button type="button" class="btn h-14 {doubles.length > 0 ? 'btn-solid flex-1' : 'btn-quiet'}" disabled={busy} onclick={onskip}>{L('Overslaan', 'Skip')}</button>{/if}
 		{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={oncancel}>{L('Annuleren', 'Cancel')}</button>{/if}
 	</div>
+	{#if ondelete}<button type="button" class="btn btn-danger w-full" disabled={busy} onclick={ondelete}>{L('Verwijderen', 'Delete')}</button>{/if}
+	{/if}
 </form>

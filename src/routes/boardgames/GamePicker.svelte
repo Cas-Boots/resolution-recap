@@ -31,7 +31,9 @@
 		text = '';
 		active = 0;
 		onpick(name);
-		input?.focus();
+		// On a phone the keyboard would cover what comes next
+		if (matchMedia('(pointer: coarse)').matches) input?.blur();
+		else input?.focus();
 	}
 
 	// The combobox pattern of the W3C: focus stays in the field, the arrows move through the list
