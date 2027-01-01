@@ -27,7 +27,7 @@
 		dark?: boolean;
 		/** Below the replies */
 		status?: Snippet<[Call]>;
-		/** Below the buttons to react */
+		/** Below the buttons to react, for the photo of somebody else */
 		actions?: Snippet<[Call]>;
 	}
 	let { path, reactions, replies, own, name, personId, dark = false, status, actions }: Props = $props();
@@ -87,24 +87,22 @@
 	{@render status?.(call)}
 	{#if error}<p role="alert" class="font-semibold {dark ? 'text-gold' : 'text-danger-700'}">{error}</p>{/if}
 	{#if personId !== null}
-		{#if !own}
-			<div class="flex gap-2" role="group" aria-label={name ? L(`Reageer op ${name}`, `React to ${name}`) : L('Reageer op deze foto', 'React to this photo')}>
-				{#each QUICK_REACTIONS as emoji}
+		<div class="flex gap-2" role="group" aria-label={name && !own ? L(`Reageer op ${name}`, `React to ${name}`) : L('Reageer op deze foto', 'React to this photo')}>
+			{#each QUICK_REACTIONS as emoji}
+				<button type="button" aria-pressed={mine === emoji} onclick={() => react(emoji)} class="reaction">{emoji}</button>
+			{/each}
+			<button type="button" aria-expanded={choosing} aria-controls={id} aria-label={other ? L(`Meer emoji’s, nu ${other}`, `More emoji, now ${other}`) : L('Meer emoji’s', 'More emoji')} onclick={() => (choosing = !choosing)} class={['reaction grid place-items-center', { chosen: other }]}>
+				{#if other}{other}{:else}<SmilePlus size={22} aria-hidden="true" />{/if}
+			</button>
+		</div>
+		{#if choosing}
+			<div {id} class="more-emoji" role="group" aria-label={L('Meer emoji’s', 'More emoji')}>
+				{#each MORE_REACTIONS as emoji}
 					<button type="button" aria-pressed={mine === emoji} onclick={() => react(emoji)} class="reaction">{emoji}</button>
 				{/each}
-				<button type="button" aria-expanded={choosing} aria-controls={id} aria-label={other ? L(`Meer emoji’s, nu ${other}`, `More emoji, now ${other}`) : L('Meer emoji’s', 'More emoji')} onclick={() => (choosing = !choosing)} class={['reaction grid place-items-center', { chosen: other }]}>
-					{#if other}{other}{:else}<SmilePlus size={22} aria-hidden="true" />{/if}
-				</button>
 			</div>
-			{#if choosing}
-				<div {id} class="more-emoji" role="group" aria-label={L('Meer emoji’s', 'More emoji')}>
-					{#each MORE_REACTIONS as emoji}
-						<button type="button" aria-pressed={mine === emoji} onclick={() => react(emoji)} class="reaction">{emoji}</button>
-					{/each}
-				</div>
-			{/if}
-			{@render actions?.(call)}
 		{/if}
+		{#if !own}{@render actions?.(call)}{/if}
 		<form onsubmit={reply} class="flex gap-2">
 			<input
 				type="text"

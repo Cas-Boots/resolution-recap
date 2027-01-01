@@ -113,6 +113,7 @@ function announceReactionTo(id: string, personId: number, find: () => Photo | un
 	setTimeout(() => {
 		waiting.delete(key);
 		const photo = find();
+		if (photo?.personId === personId) return; // their own photo
 		const reaction = photo?.reactions.find((r) => r.person_id === personId);
 		if (!photo || !reaction || photo.personId === null) return;
 		void deliver(getPushSubscriptionsOf(photo.personId), `reaction-${key}`, (nl) => ({
