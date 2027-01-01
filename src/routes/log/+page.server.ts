@@ -1,12 +1,12 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getGoal, getSeasonByYear } from '$lib/server/db';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 import { favouriteSports } from '$lib/sports';
-import { goalChangeDeadline, goalsLocked, localDateString, needsNewPhoto } from '$lib/seasonRules';
+import { goalChangeDeadline, goalsLocked, localDateString, missesPhoto } from '$lib/seasonRules';
 
-// The participant's own page. Only return their own data: the group standings stay a surprise.
+// The participant's own page: only their own data
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.role === 'tracker' || locals.role === 'admin') redirect(302, `${base}/`);
 	requireRole(locals, 'participant');
@@ -21,7 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	const previous = season ? getSeasonByYear(season.year - 1) : undefined;
 	const previousSports = previous ? getEntriesForPerson(previous.id, personId, 1000).filter((e) => e.metric_id === sporting?.id) : [];
-	const previousCount = previousSports.length;
+	const previousCount = previousSports.filter((e) => e.proof_status !== 'rejected').length;
 
 	return {
 		person: { name: person.name, emoji: person.emoji },
@@ -33,22 +33,21 @@ export const load: PageServerLoad = async ({ locals }) => {
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalLocked: season ? goalsLocked(season.year, today) : false,
 		sportTiles: favouriteSports([...entries.filter((e) => e.metric_id === sporting?.id), ...previousSports].map((e) => e.tags ?? '')),
-		sportingCount: entries.filter((e) => e.metric_id === sporting?.id).length,
+		sportingCount: entries.filter((e) => e.metric_id === sporting?.id && e.proof_status !== 'rejected').length,
 		previous: previous && previousCount > 0 ? { year: previous.year, count: previousCount } : null,
-		photoRequests: entries.filter(needsNewPhoto).map((e) => ({
+		photoRequests: entries.filter(missesPhoto).map((e) => ({
 			id: e.id,
 			metric_id: e.metric_id,
 			entry_date: e.entry_date,
-			tags: e.tags,
-			rejected: e.proof_status === 'rejected',
-			reason: e.proof_note
+			tags: e.tags
 		})),
 		entries: entries.slice(0, 30).map((e) => ({
 			id: e.id,
 			metric_id: e.metric_id,
 			entry_date: e.entry_date,
 			tags: e.tags,
-			hasPhoto: !!e.photo
+			photos: getEntryPhotos(e).map((photo) => photo.slice(0, 8)),
+			votedOut: e.proof_status === 'rejected'
 		}))
 	};
 };

@@ -18,6 +18,9 @@
 	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
+	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
+	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import { MAX_PHOTOS } from '$lib/feed';
 	import ChangePin from './ChangePin.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -94,6 +97,25 @@
 		}).catch(() => null);
 		if (res?.ok) await invalidateAll();
 		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
+	}
+
+	// --- More photos for something that is already logged ---
+	let adder: PhotoButtons | undefined = $state();
+	let addTo = $state<PageData['entries'][number] | null>(null);
+	function addPhotos(entry: PageData['entries'][number]) {
+		addTo = entry;
+		adder?.openCamera();
+	}
+	async function sendPhoto(photo: string) {
+		if (!addTo) return;
+		error = '';
+		const res = await fetch(`${base}/api/entries/${addTo.id}/photo`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ photo })
+		}).catch(() => null);
+		if (res?.ok) await invalidateAll();
+		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
 	}
 
 	const left = $derived(data.goal === null ? 0 : data.goal - data.sportingCount);
@@ -175,15 +197,26 @@
 					<ul class="mt-2 divide-y divide-gray-200">
 						{#each showAll ? data.entries : data.entries.slice(0, 5) as entry (entry.id)}
 							<li class="py-2 flex items-center gap-3">
-								{#if entry.hasPhoto}
+								{#if entry.photos.length > 0}
 									<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener">
 										<img src="{base}/api/entries/{entry.id}/photo" alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
 									</a>
 								{/if}
 								<div class="flex-1 min-w-0">
 									<p class="font-medium truncate">{entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</p>
-									<p class="text-gray-600">{formatDate(entry.entry_date)}</p>
+									<p class="text-gray-600">{formatDate(entry.entry_date)}{entry.photos.length > 1 ? L(`, ${entry.photos.length} foto’s`, `, ${entry.photos.length} photos`) : ''}</p>
+									{#if entry.votedOut}<p class="font-semibold text-danger-700">{L('Telt niet mee: de groep stemde tegen', 'Does not count: the group voted against')}</p>{/if}
 								</div>
+								{#if entry.photos.length < MAX_PHOTOS}
+									<button
+										type="button"
+										onclick={() => addPhotos(entry)}
+										aria-label={L(`Foto toevoegen aan ${formatDate(entry.entry_date)}`, `Add a photo to ${formatDate(entry.entry_date)}`)}
+										class="grid place-items-center w-11 h-11 rounded-lg hover:bg-gray-100"
+									>
+										<ImagePlus size={20} aria-hidden="true" />
+									</button>
+								{/if}
 								<button
 									type="button"
 									onclick={() => remove(entry.id)}
@@ -224,3 +257,4 @@
 	</section>
 	<ChangePin />
 </div>
+<PhotoButtons bind:this={adder} onphoto={(photo) => void sendPhoto(photo)} onfail={() => (error = t.log.photoFailed)} hidden max={MAX_PHOTOS - (addTo?.photos.length ?? 0)} />

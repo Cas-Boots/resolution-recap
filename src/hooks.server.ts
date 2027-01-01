@@ -6,8 +6,8 @@ import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth'
 import { getPersonPinFingerprint } from '$lib/server/db';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
 
-// The only pages and endpoints a participant can reach; everything else shows other people's data
-const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/api/push', '/health', '/ping'];
+// The only pages and endpoints a participant can reach; everything else is for managing the group
+const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/album', '/api/album', '/api/push', '/health', '/ping'];
 
 function participantMayAccess(pathname: string): boolean {
 	return PARTICIPANT_PATHS.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));

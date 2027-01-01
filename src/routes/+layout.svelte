@@ -3,7 +3,7 @@
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
 	import { disablePush } from '$lib/push';
-	import { getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { getLocale, getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
 	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
@@ -65,7 +65,8 @@
 	});
 	const participantLinks = $derived([
 		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
-		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen }
+		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen },
+		{ href: `${base}/album`, label: 'Album', dot: false }
 	]);
 
 	async function logoutParticipant() {
@@ -130,25 +131,25 @@
 		
 		{#if role === 'participant'}
 			<header class="bg-field text-white border-b border-white/25">
-				<div class="max-w-4xl mx-auto px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
-					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-4">
+				<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
+					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-3 min-[375px]:gap-4">
 						{#each participantLinks as link}
 							<a
 								href={link.href}
 								aria-current={page.url.pathname === link.href ? 'page' : undefined}
-								class="relative flex min-h-12 items-center border-b-4 text-lg {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
+								class="relative flex min-h-12 items-center border-b-4 min-[375px]:text-lg {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
 							>
 								{link.label}
 								{#if link.dot}<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>{/if}
 							</a>
 						{/each}
 					</nav>
-					<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold">{t.log.switchLanguage}</button>
+					<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold"><span class="max-[374px]:sr-only">{t.log.switchLanguage}</span><span class="min-[375px]:hidden" aria-hidden="true">{getLocale() === 'nl' ? 'EN' : 'NL'}</span></button>
 					<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
 				</div>
 			</header>
 		{:else}
-			<Navigation {role} proofToReview={data.proofToReview} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
+			<Navigation {role} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">

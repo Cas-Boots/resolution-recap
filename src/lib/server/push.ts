@@ -104,6 +104,18 @@ export function announceReply(entryId: number, replyId: number): void {
 	}, REPLY_DELAY_MS).unref();
 }
 
+/** Tells somebody that the group voted their entry out, unless votes were taken back in the meantime. */
+export function announceVotedOut(entryId: number): void {
+	setTimeout(() => {
+		const entry = getFeedEntry(entryId);
+		if (entry?.proof_status !== 'rejected') return;
+		void deliver(getPushSubscriptionsOf(entry.person_id), `vote-${entryId}`, (nl) => ({
+			title: nl ? 'De groep keurt een log van je af' : 'The group voted out one of your entries',
+			body: nl ? 'Hij telt niet meer mee. Bekijk hem in het album.' : 'It no longer counts. See it in the album.'
+		})).catch((e) => console.error('Push failed:', (e as Error).message));
+	}, DELAY_MS).unref();
+}
+
 async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }): Promise<void> {
 	const origin = process.env.ORIGIN ?? '';
 	const { publicKey, privateKey } = vapidKeys();

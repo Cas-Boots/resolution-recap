@@ -131,6 +131,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const parsed = v.safeParse(EntryCreateSchema, await request.json());
 	if (!parsed.success) return json({ error: 'Invalid input', issues: v.flatten(parsed.issues) }, { status: 400 });
 	const { personId, metricId, entryDate, notes, tags, photo, caption } = parsed.output;
+	const photos = parsed.output.photos ?? (photo ? [photo] : []);
 
 	// The date decides the season, so a late 2026 entry (or one queued offline) doesn't end up in 2027
 	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
@@ -154,26 +155,27 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: normalized.error }, { status: 400 });
 	}
 
-	const photoBytes = photo ? decodePhoto(photo) : null;
-	if (photo && !photoBytes) return json({ error: 'Photo must be a JPEG of at most 350 KB' }, { status: 400 });
-	if (!photoBytes && photoRequired(season.year)) {
-		return json({ error: 'A photo is required as proof' }, { status: 400 });
+	const photoBytes = photos.map(decodePhoto).filter((bytes) => bytes !== null);
+	if (photoBytes.length < photos.length) return json({ error: 'Photo must be a JPEG of at most 350 KB' }, { status: 400 });
+	if (photoBytes.length === 0 && photoRequired(season.year)) {
+		return json({ error: 'A photo is required' }, { status: 400 });
 	}
 
 	// Last check, because this may add a new sport
 	const sportTag = isSporting(metricId) && normalized.tags ? resolveSportTag(normalized.tags) : normalized.tags;
 	if (isSporting(metricId) && !sportTag) return json({ error: 'This cannot be the name of a sport' }, { status: 400 });
 
-	const photoName = photoBytes ? savePhoto(photoBytes) : undefined;
+	const photoNames: string[] = [];
 	let entry;
 	try {
-		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoName, locals.personId, caption);
+		for (const bytes of photoBytes) photoNames.push(savePhoto(bytes));
+		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoNames, locals.personId, caption);
 	} catch (e) {
-		if (photoName) removePhoto(photoName);
+		photoNames.forEach(removePhoto);
 		throw e;
 	}
 	
-	if (photoName) announceEntry(entry.id);
+	if (photoNames.length > 0) announceEntry(entry.id);
 
 	// Check for new achievements
 	const newAchievements = checkAndUnlockAchievements(season.id, personId);

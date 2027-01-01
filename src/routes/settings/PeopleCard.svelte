@@ -132,7 +132,7 @@
 	<h2 class="text-lg font-bold">{L('Mensen', 'People')}</h2>
 
 	<div class="mt-2 space-y-1 text-sm text-gray-700">
-		<p>{L('Met een eigen PIN kiest iemand zelf een sportdoel en logt zelf. De tussenstand blijft geheim.', 'With their own PIN people choose their sporting goal and log their own entries. The standings stay secret.')}</p>
+		<p>{L('Met een eigen PIN kiest iemand zelf een sportdoel en logt zelf. Iedereen ziet elkaars foto’s in de feed en het album.', 'With their own PIN people choose their sporting goal and log their own entries. Everybody sees each other’s photos in the feed and the album.')}</p>
 		{#if data.season && sporting && deadline}
 			<p>
 				{data.goalsLocked

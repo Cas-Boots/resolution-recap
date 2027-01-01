@@ -8,6 +8,8 @@ interface QueuedEntry {
 	entryDate: string;
 	notes?: string;
 	tags?: string;
+	photos?: string[];
+	/** Queued by an older version of the app */
 	photo?: string;
 	caption?: string;
 	timestamp: number;
@@ -154,7 +156,7 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 						entryDate: entry.entryDate,
 						notes: entry.notes,
 						tags: entry.tags,
-						photo: entry.photo,
+						photos: entry.photos ?? (entry.photo ? [entry.photo] : undefined),
 						caption: entry.caption
 					})
 				});
@@ -242,7 +244,7 @@ export async function createEntryWithOfflineFallback(
 	entryDate: string,
 	notes?: string,
 	tags?: string,
-	photo?: string,
+	photos?: string[],
 	caption?: string
 ): Promise<{ success: boolean; offline: boolean; data?: unknown; queueId?: string }> {
 	if (!browser) return { success: false, offline: false };
@@ -252,7 +254,7 @@ export async function createEntryWithOfflineFallback(
 			const res = await fetch(`${base}/api/entries`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photo, caption })
+				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photos, caption })
 			});
 			if (res.ok) {
 				const data = await res.json();
@@ -266,6 +268,6 @@ export async function createEntryWithOfflineFallback(
 		}
 	}
 
-	const queueId = await queueEntry({ personId, metricId, entryDate, notes, tags, photo, caption });
+	const queueId = await queueEntry({ personId, metricId, entryDate, notes, tags, photos, caption });
 	return { success: true, offline: true, queueId };
 }
