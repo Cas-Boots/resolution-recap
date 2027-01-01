@@ -3,6 +3,8 @@
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { getLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import SwitchLogin from './SwitchLogin.svelte';
+	import type { Login } from '$lib/logins';
 	import { disablePush } from '$lib/push';
 	import House from '@lucide/svelte/icons/house';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -33,11 +35,13 @@
 		onLogout: () => void;
 		/** New sports the admin still has to sort out */
 		sportsToReview?: number;
+		/** Other logins of this device */
+		otherLogins?: Login[];
 	}
 
 	type Link = { href: string; label: string; icon: typeof House; badge?: number };
 
-	let { role, onLogout, sportsToReview = 0 }: Props = $props();
+	let { role, onLogout, sportsToReview = 0, otherLogins = [] }: Props = $props();
 
 	const t = $derived(getT());
 	let darkMode = $state(false);
@@ -149,6 +153,13 @@
 			{@render preferences('pref min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-white/15')}
 		</div>
 	</div>
+	{#if otherLogins.length > 0}
+		<div class="border-t border-white/20">
+			<div class="max-w-6xl mx-auto px-6 flex justify-end gap-2">
+				<SwitchLogin logins={otherLogins} class="flex items-center gap-2 min-h-11 px-3 rounded-lg font-semibold hover:bg-white/15" />
+			</div>
+		</div>
+	{/if}
 </nav>
 
 <!-- Phones and tablets: bar within reach of the thumb -->
@@ -192,6 +203,7 @@
 	class="sheet lg:hidden bg-surface text-gray-800 safe-area-bottom"
 >
 	<div class="p-3">
+		<SwitchLogin logins={otherLogins} class="flex w-full items-center gap-4 min-h-13 px-3 rounded-lg text-lg font-bold text-brand-700" />
 		{#each moreLinks as link}
 			{@const Icon = link.icon}
 			<a

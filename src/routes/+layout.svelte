@@ -145,7 +145,7 @@
 				<UpdateBar />
 			</header>
 		{:else}
-			<Navigation {role} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
+			<Navigation {role} sportsToReview={data.sportsToReview} otherLogins={data.otherLogins} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">

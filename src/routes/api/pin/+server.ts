@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import { getPersonPinFingerprint, setPersonPin } from '$lib/server/db';
-import { AUTH_COOKIE, authCookieOptions, checkAuthRateLimit, signParticipant } from '$lib/server/auth';
+import { checkAuthRateLimit, logIn } from '$lib/server/auth';
 import { checkAuth } from '$lib/server/handlers';
 import { isEasyPin } from '$lib/seasonRules';
 
@@ -24,6 +24,6 @@ export const POST: RequestHandler = async ({ request, locals, cookies }) => {
 	}
 
 	// The old PIN's sessions end; keep this device logged in
-	cookies.set(AUTH_COOKIE, signParticipant(personId, getPersonPinFingerprint(personId)!), authCookieOptions());
+	logIn(cookies, locals.sessions, { role: 'participant', personId, pinFingerprint: getPersonPinFingerprint(personId)! });
 	return json({ success: true });
 };

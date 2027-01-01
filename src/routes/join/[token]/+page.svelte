@@ -72,9 +72,9 @@
 			<p class="mt-3 text-lg text-white/85">{L('Hierna kan niemand anders deze naam nog kiezen.', 'After this nobody else can choose this name.')}</p>
 			{#if data.role}
 				<p class="mt-3 rounded-lg bg-surface text-gray-900 px-3 py-2">
-					{data.role === 'admin'
-						? L('Je bent nu ingelogd als beheerder. Op dit toestel word je daarmee deelnemer. Terug kan door uit te loggen en je beheer-PIN in te vullen.', 'You are logged in as admin. This makes you a participant on this device. To go back, log out and enter your admin PIN.')
-						: L('Je bent nu ingelogd als tracker. Op dit toestel word je daarmee deelnemer. Terug kan door uit te loggen en je tracker-PIN in te vullen.', 'You are logged in as tracker. This makes you a participant on this device. To go back, log out and enter your tracker PIN.')}
+					{data.role === 'participant'
+						? L('Op dit toestel is al iemand anders ingelogd. Die wordt hier uitgelogd.', 'Someone else is already logged in on this device. They will be logged out here.')
+						: L('Je blijft op dit toestel ook ingelogd om te beheren. Wisselen kan boven aan je eigen pagina.', 'You also stay logged in on this device to manage the group. Switch at the top of your own page.')}
 				</p>
 			{/if}
 			<button type="button" disabled={busy} onclick={() => claim(person)} class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">
