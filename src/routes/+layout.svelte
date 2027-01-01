@@ -96,7 +96,9 @@
 	});
 </script>
 
-{#if !role}
+{#if page.route.id === '/join/[token]'}
+	{@render children()}
+{:else if !role}
 	<PinOverlay onSuccess={handleAuthSuccess} />
 {:else}
 	<div class="min-h-dvh flex flex-col overflow-x-clip">

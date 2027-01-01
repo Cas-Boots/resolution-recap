@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
+import { getInviteToken, getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
 import { requireRole } from '$lib/server/auth';
@@ -17,6 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		people,
 		personIdsWithPin: getPersonIdsWithPin(),
+		inviteToken: getInviteToken(),
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalsLocked: season ? goalsLocked(season.year, localDateString()) : false,
 		metrics,

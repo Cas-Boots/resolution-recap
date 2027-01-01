@@ -4,6 +4,7 @@
 	import { L } from '$lib/stores/locale.svelte';
 	import CountriesCard from './CountriesCard.svelte';
 	import MetricsCard from './MetricsCard.svelte';
+	import InviteCard from './InviteCard.svelte';
 	import PeopleCard from './PeopleCard.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -15,6 +16,7 @@
 />
 
 <div class="space-y-6">
+	<InviteCard {data} />
 	<PeopleCard {data} />
 	{#if data.season}<CountriesCard {data} />{/if}
 	<MetricsCard {data} />
