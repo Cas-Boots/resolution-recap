@@ -99,7 +99,7 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts` makes one key for all spellings of a name, `board_game_names` holds every name of a game by that key (also names of merged games), and the catalogue there knows common games with their Dutch and English names. Always look a game up with `resolveBoardGame()`. Changing `gameKey()` means recalculating the stored keys. Lookalikes are shown for judgement (`similarGames()`, answers in `board_game_distinct`), never merged automatically.
 
-`PlayForm.svelte` has two screens, like `/log`: which game (tiles from `favouriteGames()`, or type), then who and when. Nothing else is in view then (`filling`), and the bar at the bottom holds the next step. A usual round takes one tap for the game, one per person and one to save; keep it that short. Say "ronde", not "potje".
+`PlayForm.svelte` has two screens, like `/log`: which game (tiles from `favouriteGames()`, or type), then who and when. Nothing else is in view then (`filling`), and the bar at the bottom holds the next step. A usual round takes one tap for the game, one per person and one to save; keep it that short. Say "ronde", not "potje". The phone's back button goes back one screen (`boardGameStep` in `page.state`). Rounds saved offline wait in `waiting.svelte.ts`.
 
 `src/lib/whatsapp.ts` reads pasted messages or an exported chat in the browser and fills in the form, message by message; nothing is saved without a check. Only a hash of a message goes to the server (`board_game_messages`), so the same chat can be read again later; the same table makes adding safe to retry. Deleting is soft (`deleted_at`) because it can be undone.
 

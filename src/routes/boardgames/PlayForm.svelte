@@ -1,5 +1,7 @@
 <script lang="ts">
 	import { onMount, tick } from 'svelte';
+	import { pushState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { Check, Plus } from '@lucide/svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { favouriteGames, gameKey, MAX_TIMES, withCatalogue, type GameOption } from '$lib/boardGames';
@@ -7,8 +9,10 @@
 	import { L } from '$lib/stores/locale.svelte';
 	import type { ChatMessage, Proposal } from '$lib/whatsapp';
 	import type { PageData } from './$types';
+	import Faces from './Faces.svelte';
 	import GamePicker from './GamePicker.svelte';
 	import { send } from './send';
+	import { forget, keepForLater, type NewRounds } from './waiting.svelte';
 
 	interface Props {
 		data: PageData;
@@ -20,20 +24,24 @@
 		formatDate: (date: string) => string;
 		/** `undo` is missing when there is nothing to bring back */
 		ondone: (text: string, undo?: () => Promise<boolean>, message?: ChatMessage) => void;
+		/** The day of a round that was just saved */
+		onsaved?: (date: string) => void;
 		onskip?: () => void;
 		oncancel?: () => void;
 		ondelete?: () => void;
 		/** True while something is being filled in: the page then leaves out everything else */
 		filling?: boolean;
 	}
-	let { data, games, editing, message, formatDate, ondone, onskip, oncancel, ondelete, filling = $bindable(false) }: Props = $props();
+	let { data, games, editing, message, formatDate, ondone, onsaved, onskip, oncancel, ondelete, filling = $bindable(false) }: Props = $props();
 
 	const newToken = () => crypto.getRandomValues(new Uint32Array(2)).reduce((text, n) => text + n.toString(36).slice(0, 6), '');
 	const gameName = (id: number) => games.find((g) => g.id === id)?.name ?? '?';
 
 	// The parent makes a new form for another play
+	// Null is today, whatever day that is by the time it is saved
 	// svelte-ignore state_referenced_locally
-	let date = $state(editing?.date ?? message?.proposal.date ?? data.today);
+	let day = $state<string | null>(editing?.date ?? message?.proposal.date ?? null);
+	const date = $derived(day ?? data.today);
 	// svelte-ignore state_referenced_locally
 	let people = $state<number[]>([...(editing?.people ?? message?.proposal.people ?? [])]);
 	// svelte-ignore state_referenced_locally
@@ -59,7 +67,8 @@
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null');
 			if (draft && Date.now() - draft.at < 12 * 3_600_000) {
-				({ date, chosen } = draft);
+				chosen = draft.chosen;
+				day = draft.day ?? null;
 				people = draft.people.filter((id: number) => data.people.some((p) => p.id === id));
 			}
 		} catch {
@@ -68,7 +77,7 @@
 		restored = true;
 	});
 	$effect(() => {
-		const draft = JSON.stringify({ date, people, chosen, at: Date.now() });
+		const draft = JSON.stringify({ day, people, chosen, at: Date.now() });
 		if (!restored) return;
 		try {
 			if (people.length > 0 || chosen.length > 0) sessionStorage.setItem(DRAFT, draft);
@@ -100,6 +109,37 @@
 	const otherDay = $derived(date !== data.today && date !== yesterday);
 	const names = (ids: number[]) => data.people.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ');
 
+	// The back button of the phone goes back one screen, not off the page
+	let pushed = 0;
+	const form = newToken(); // steps from before a reload are not ours
+	function forward() {
+		pushState('', { boardGameStep: { form, step: pushed + 1 } });
+		pushed++;
+	}
+	function backTo(step: number) {
+		const steps = pushed - step;
+		if (steps <= 0) return;
+		pushed = step;
+		history.go(-steps);
+	}
+	onMount(() => {
+		// After the click that opened it, so the router is ready
+		if (editing) forward();
+	});
+	// Not an $effect on page.state: refreshing the data empties that, without anybody going back
+	function onpopstate() {
+		const at = page.state.boardGameStep;
+		const step = at?.form === form ? at.step : 0;
+		if (step >= pushed) return;
+		pushed = step;
+		if (adding) void show(false);
+		else if (editing) oncancel?.();
+		else {
+			chosen = [];
+			void show(false);
+		}
+	}
+
 	async function show(add: boolean) {
 		adding = add;
 		await tick();
@@ -107,14 +147,26 @@
 		card?.focus({ preventScroll: true });
 		card?.scrollIntoView();
 	}
+	function addAnother() {
+		forward();
+		void show(true);
+	}
+	function stopAdding() {
+		if (pushed > 0) backTo(pushed - 1);
+		void show(false);
+	}
 	function pick(name: string) {
+		if (adding) stopAdding();
+		else if (!message) forward();
 		if (editing) chosen = [{ name, times: chosen[0]?.times ?? 1 }];
 		else if (!chosen.some((c) => gameKey(c.name) === gameKey(name))) chosen = [...chosen, { name, times: 1 }];
 		void show(false);
 	}
 	function drop(name: string) {
 		chosen = chosen.filter((c) => c.name !== name);
-		if (chosen.length === 0) void show(false);
+		if (chosen.length > 0) return;
+		backTo(0);
+		void show(false);
 	}
 	function togglePerson(id: number) {
 		people = people.includes(id) ? people.filter((p) => p !== id) : [...people, id];
@@ -130,10 +182,14 @@
 		const saved = message?.message;
 		const key = saved?.key ?? token;
 		const finish = ondone;
+		const savedOn = onsaved;
 		const wasEditing = !!editing;
-		const { status, ids } = await send(editing ? { action: 'update', id: editing.id, date, people, game: chosen[0] } : { action: 'add', date, people, games: chosen, message: key });
+		const round: NewRounds = { action: 'add', date, people: [...people], games: chosen.map((c) => ({ ...c })), message: key };
+		const on = date;
+		const { status, ids } = await send(editing ? { action: 'update', id: editing.id, date, people, game: chosen[0] } : round);
 		busy = false;
-		if (status !== 200) {
+		const waits = status === 0 && !wasEditing && keepForLater(round);
+		if (status !== 200 && !waits) {
 			error = status === 0 ? L('Geen verbinding. Wat je invulde blijft staan.', 'No connection. What you filled in stays here.') : L('Opslaan is niet gelukt. Controleer de datum en probeer het opnieuw.', 'Saving didn’t work. Check the date and try again.');
 			return;
 		}
@@ -142,7 +198,10 @@
 		chosen = [];
 		people = [];
 		token = newToken();
-		if (wasEditing) finish(L('Gewijzigd.', 'Changed.'));
+		backTo(0);
+		savedOn?.(on);
+		if (waits) finish(L(`${what} bewaard. Wordt verstuurd zodra je internet hebt.`, `${what} kept. Will be sent once you are online.`), async () => forget(key), saved);
+		else if (wasEditing) finish(L('Gewijzigd.', 'Changed.'));
 		else finish(L(`${what} opgeslagen.`, `${what} saved.`), ids.length === 0 ? undefined : async () => {
 			if (saved?.key) await send({ action: 'message', key, done: false });
 			return (await send({ action: 'delete', ids })).status === 200;
@@ -156,6 +215,9 @@
 	);
 </script>
 
+
+<!-- SvelteKit puts page.state right just after this event -->
+<svelte:window onpopstate={() => setTimeout(onpopstate)} />
 
 <form bind:this={card} onsubmit={save} tabindex="-1" style="outline: none !important" class="card screen scroll-mt-4">
 	<div class="space-y-5 p-4 pb-5 sm:p-6">
@@ -177,7 +239,7 @@
 								{#if chosen.length > 1}
 									<button type="button" class="link" aria-label={L(`${game.name} weghalen`, `Remove ${game.name}`)} onclick={() => drop(game.name)}>{L('Weghalen', 'Remove')}</button>
 								{:else}
-									<button type="button" class="link" onclick={() => (editing ? show(true) : drop(game.name))}>{L('Ander spel', 'Other game')}</button>
+									<button type="button" class="link" onclick={() => (editing ? addAnother() : drop(game.name))}>{L('Ander spel', 'Other game')}</button>
 								{/if}
 							</div>
 							<div class="mt-1 flex items-center gap-2" role="group" aria-label={L(`Rondes ${game.name}`, `Rounds of ${game.name}`)}>
@@ -214,22 +276,23 @@
 				<div role="group" aria-labelledby="who" class="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-6">
 					{#each selectable as person (person.id)}
 						<button type="button" class="tile person" aria-pressed={people.includes(person.id)} onclick={() => togglePerson(person.id)}>
-							<span class="face"><Avatar name={person.name} emoji={person.emoji} size="2.5rem" /></span>
-							<span class="max-w-full break-words">{person.name}</span>
+							<span class="face"><Avatar name={person.name} emoji={person.emoji} size="3.25rem" /></span>
+							<span class="name">{person.name}</span>
 							{#if people.includes(person.id)}<span class="tick"><Check size={16} strokeWidth={3} aria-hidden="true" /></span>{/if}
 						</button>
 					{/each}
 				</div>
-				{#if people.length === 0 && last.length > 1 && last.length < selectable.length}
-					<button type="button" class="link mt-1" onclick={() => (people = [...last])}>{L('Zelfde als vorige keer', 'Same as last time')}: {names(last)}</button>
+				<!-- Stays when people are chosen, so nothing moves under the thumb -->
+				{#if !editing && last.length > 1 && last.length < selectable.length}
+					<button type="button" class="link mt-1 flex items-center gap-2" aria-label="{L('Zelfde als vorige keer', 'Same as last time')}: {names(last)}" onclick={() => (people = [...last])}>{L('Zelfde als vorige keer', 'Same as last time')} <Faces people={data.people.filter((p) => last.includes(p.id))} /></button>
 				{/if}
 			</div>
 
 			<div>
 				<h3 id="when" class="text-lg font-bold">{L('Wanneer?', 'When?')}</h3>
 				<div role="group" aria-labelledby="when" class="mt-2 flex flex-wrap gap-1.5">
-					<button type="button" class="chip day" aria-pressed={date === data.today} onclick={() => (date = data.today)}>{L('Vandaag', 'Today')}</button>
-					<button type="button" class="chip day" aria-pressed={date === yesterday} onclick={() => (date = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
+					<button type="button" class="chip day" aria-pressed={date === data.today} onclick={() => (day = null)}>{L('Vandaag', 'Today')}</button>
+					<button type="button" class="chip day" aria-pressed={date === yesterday} onclick={() => (day = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
 					<!-- The phone's own calendar opens with one tap: the field lies invisibly on top -->
 					<div class="chip day other" class:on={otherDay}>
 						<span aria-hidden="true">{otherDay ? formatDate(date) : L('Andere dag', 'Other day')}</span>
@@ -239,7 +302,7 @@
 							aria-label={L('Andere dag', 'Other day')}
 							value={date}
 							max={data.today}
-							onchange={(e) => { if (e.currentTarget.value) date = e.currentTarget.value; else e.currentTarget.value = date; }}
+							onchange={(e) => { if (e.currentTarget.value) day = e.currentTarget.value === data.today ? null : e.currentTarget.value; else e.currentTarget.value = date; }}
 							onclick={(e) => {
 								try {
 									e.currentTarget.showPicker();
@@ -253,7 +316,7 @@
 			</div>
 
 			{#if !editing}
-				<button type="button" class="link !-mb-2 flex items-center gap-1" onclick={() => show(true)}><Plus size={18} aria-hidden="true" /> {L('Nog een spel met deze groep', 'Another game with this group')}</button>
+				<button type="button" class="link !-mb-2 flex items-center gap-1" onclick={addAnother}><Plus size={18} aria-hidden="true" /> {L('Nog een spel met deze groep', 'Another game with this group')}</button>
 			{/if}
 
 			{#if doubles.length > 0}
@@ -275,14 +338,14 @@
 			<div class="flex gap-2">
 				{#if !choosing}
 					<button type="submit" disabled={busy || !ready} class="btn h-14 min-w-0 flex-1 {onskip && doubles.length > 0 ? 'btn-quiet' : 'btn-solid'} {onskip || oncancel ? '' : 'text-lg'}">
-						{busy ? L('Opslaan…', 'Saving…') : missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : editing ? L('Opslaan', 'Save') : rounds === 1 ? L('Ronde opslaan', 'Save round') : L(`${rounds} rondes opslaan`, `Save ${rounds} rounds`))}
+						{busy ? L('Opslaan…', 'Saving…') : missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : editing ? L('Opslaan', 'Save') : rounds === 1 ? L('Ronde opslaan', 'Save round') : L(`${rounds} rondes opslaan`, `Save ${rounds} rounds`)) + (date === data.today ? '' : `, ${date === yesterday ? L('gisteren', 'yesterday') : formatDate(date)}`)}
 					</button>
 				{/if}
 				{#if adding}
-					<button type="button" class="btn btn-quiet h-14 flex-1" onclick={() => show(false)}>{L('Terug', 'Back')}</button>
+					<button type="button" class="btn btn-quiet h-14 flex-1" onclick={stopAdding}>{L('Terug', 'Back')}</button>
 				{:else}
 					{#if onskip}<button type="button" class="btn h-14 {doubles.length > 0 ? 'btn-solid' : 'btn-quiet'} {doubles.length > 0 || choosing ? 'flex-1' : ''}" disabled={busy} onclick={onskip}>{L('Overslaan', 'Skip')}</button>{/if}
-					{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={oncancel}>{L('Annuleren', 'Cancel')}</button>{/if}
+					{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={() => { backTo(0); oncancel(); }}>{L('Annuleren', 'Cancel')}</button>{/if}
 				{/if}
 			</div>
 		</div>
@@ -321,13 +384,25 @@
 		flex-direction: column;
 		gap: 0.3rem;
 		min-height: 5.5rem;
+		padding-block: 0.4rem;
 		font-size: 0.9375rem;
+	}
+	.name {
+		max-width: 100%;
+		overflow-wrap: break-word;
+		hyphens: auto;
+	}
+	@media (max-width: 374px) {
+		.person {
+			padding-inline: 0.2rem;
+			font-size: 0.8125rem;
+		}
 	}
 	.face {
 		display: grid;
 		place-items: center;
-		height: 2.5rem;
-		font-size: 1.85rem;
+		height: 3.25rem;
+		font-size: 2.1rem;
 		line-height: 1;
 	}
 	.tile[aria-pressed='true'],

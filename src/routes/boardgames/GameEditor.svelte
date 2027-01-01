@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MAX_GAME_NAME, parseGameName, type GameOption } from '$lib/boardGames';
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 	import GamePicker from './GamePicker.svelte';
 	import { send } from './send';
@@ -9,7 +10,7 @@
 		game: Game;
 		games: Game[];
 		/** Who played it how often, and when */
-		facts: string[];
+		facts: { players: { id: number; name: string; emoji: string; count: number }[]; when: string };
 		ondone: (message: string) => void;
 	}
 	let { game, games, facts, ondone }: Props = $props();
@@ -44,7 +45,12 @@
 </script>
 
 <div class="space-y-5 border-t bg-gray-50 p-4">
-	<div>{#each facts as fact}<p>{fact}</p>{/each}</div>
+	<div>
+		<ul class="flex flex-wrap gap-x-4 gap-y-2">
+			{#each facts.players as player (player.id)}<li class="flex items-center gap-2"><Avatar name={player.name} emoji={player.emoji} size="2rem" /> {player.name} <strong>{player.count}×</strong></li>{/each}
+		</ul>
+		<p class="mt-2 text-gray-600">{facts.when}</p>
+	</div>
 	<form onsubmit={rename}>
 		<label class="block font-semibold">
 			{L('Naam', 'Name')}

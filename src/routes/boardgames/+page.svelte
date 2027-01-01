@@ -8,9 +8,13 @@
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
 	import ChatImport from './ChatImport.svelte';
+	import Faces from './Faces.svelte';
 	import GameEditor from './GameEditor.svelte';
 	import PlayForm from './PlayForm.svelte';
 	import { send } from './send';
+	import { getWaiting, sendWaiting } from './waiting.svelte';
+	import { invalidateAll } from '$app/navigation';
+	import { localDateString } from '$lib/seasonRules';
 
 	let { data }: { data: PageData } = $props();
 
@@ -29,7 +33,7 @@
 
 	const years = $derived([...new Set([data.today.slice(0, 4), ...data.plays.map((p) => p.date.slice(0, 4))])].sort().reverse());
 	let chosenYear = $state<string | null>(null);
-	const year = $derived(chosenYear && years.includes(chosenYear) ? chosenYear : (data.plays[0]?.date.slice(0, 4) ?? years[0]));
+	const year = $derived(chosenYear && years.includes(chosenYear) ? chosenYear : data.today.slice(0, 4));
 	const plays = $derived(data.plays.filter((p) => p.date.startsWith(year)));
 	const days = $derived([...Map.groupBy(plays.slice(0, shown), (p) => p.date)]);
 	const editing = $derived(data.plays.find((p) => p.id === editingId));
@@ -88,6 +92,21 @@
 		}
 	);
 
+	onMount(() => {
+		const wake = () => {
+			if (document.hidden) return;
+			void sendWaiting();
+			// Left open overnight: "today" is another day now
+			if (localDateString() !== data.today) void invalidateAll().catch(() => {});
+		};
+		void sendWaiting();
+		document.addEventListener('visibilitychange', wake);
+		addEventListener('online', wake);
+		return () => {
+			document.removeEventListener('visibilitychange', wake);
+			removeEventListener('online', wake);
+		};
+	});
 	onMount(() => {
 		try {
 			const text = sessionStorage.getItem(CHAT);
@@ -156,17 +175,17 @@
 		void judge({ action: 'merge', id: drop.id, into: keep.id }, L(`${drop.name} telt nu als ${keep.name}.`, `${drop.name} now counts as ${keep.name}.`));
 	}
 
-	function facts(gameId: number): string[] {
+	function facts(gameId: number) {
 		const own = plays.filter((p) => p.gameId === gameId);
 		const players = data.people
-			.map((p) => ({ name: p.name, count: sum(own.filter((play) => play.people.includes(p.id))) }))
+			.map((p) => ({ ...p, count: sum(own.filter((play) => play.people.includes(p.id))) }))
 			.filter((p) => p.count > 0)
 			.sort((a, b) => b.count - a.count);
 		const first = own.at(-1)!.date;
-		return [
-			players.map((p) => `${p.name} ${p.count}×`).join(', '),
-			first === own[0].date ? formatDate(first) : L(`Eerste keer ${formatDate(first)}, laatste keer ${formatDate(own[0].date)}`, `First on ${formatDate(first)}, last on ${formatDate(own[0].date)}`)
-		];
+		return {
+			players,
+			when: first === own[0].date ? formatDate(first) : L(`Eerste keer ${formatDate(first)}, laatste keer ${formatDate(own[0].date)}`, `First on ${formatDate(first)}, last on ${formatDate(own[0].date)}`)
+		};
 	}
 
 	// For making the quiz in a spreadsheet. Semicolons and the BOM are what a Dutch Excel expects.
@@ -269,6 +288,7 @@
 					messageDone(id);
 					done(text, undoing && (() => { handled = handled.filter((h) => h !== id); return undoing(); }));
 				}}
+				onsaved={(date) => (chosenYear = date.slice(0, 4))}
 				onskip={current && !editing ? skip : undefined}
 				oncancel={editing ? () => (editingId = null) : undefined}
 				ondelete={editing ? () => remove(editing) : undefined}
@@ -276,6 +296,9 @@
 		{/key}
 		{#if current && !editing}
 			<button type="button" class="btn w-full border-2 border-gray-300" onclick={() => { setChat(''); done(L('Gestopt. Lees de chat opnieuw in om verder te gaan waar je was.', 'Stopped. Read the chat again to go on where you were.')); }}>{L('Stoppen met deze berichten', 'Stop with these messages')}</button>
+		{/if}
+		{#if getWaiting().length > 0 && !filling}
+			<p class="rounded-lg bg-gold-50 px-3 py-2.5 font-medium text-gold-800">{getWaiting().length === 1 ? L('Eén invoer wacht op internet.', 'One entry is waiting for a connection.') : L(`${getWaiting().length} keer invoer wacht op internet.`, `${getWaiting().length} entries are waiting for a connection.`)}</p>
 		{/if}
 		{#if plays.length > 0 && !filling}
 			<section>
@@ -288,7 +311,7 @@
 							<li class="flex items-center gap-2 py-2 pl-4 pr-2">
 								<div class="min-w-0 flex-1">
 									<h4 class="break-words font-semibold">{gameName(play.gameId)}{#if play.times > 1}<span class="font-normal text-gray-600">, {playCount(play.times)}</span>{/if}</h4>
-									<p class="text-sm text-gray-600">{names(play.people)}</p>
+									<p class="mt-1 flex items-center gap-2 text-sm text-gray-600"><Faces people={data.people.filter((p) => play.people.includes(p.id))} /> <span class="min-w-0">{play.people.length === activePeople.length && activePeople.length > 2 ? L('Iedereen', 'Everybody') : names(play.people)}</span></p>
 								</div>
 								<button type="button" class="min-h-11 px-2 text-sm font-semibold text-brand-700" aria-label={L(`${gameName(play.gameId)} wijzigen`, `Edit ${gameName(play.gameId)}`)} onclick={() => edit(play.id)}>{L('Wijzigen', 'Edit')}</button>
 							</li>
@@ -337,7 +360,7 @@
 		<ul class="card divide-y">
 			{#each people as person (person.id)}
 				<li class="flex items-center gap-3 px-4 py-3">
-					<Avatar name={person.name} emoji={person.emoji} size="2rem" />
+					<span class="grid w-12 shrink-0 place-items-center text-3xl"><Avatar name={person.name} emoji={person.emoji} size="3rem" /></span>
 					<span class="min-w-0 flex-1 break-words"><span class="font-semibold">{person.name}</span>{#if person.favourite}<span class="block text-sm text-gray-600">{L('meest', 'most')} {person.favourite.name}, {person.favourite.count}×</span>{/if}</span>
 					<span class="text-right"><span class="block font-bold">{playCount(person.count)}</span><span class="block text-sm text-gray-600">{gameCount(person.different)}</span></span>
 				</li>
