@@ -1,7 +1,8 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
+	import { onMount, tick } from 'svelte';
+	import { Check, Plus } from '@lucide/svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
-	import { gameKey, MAX_TIMES, withCatalogue, type GameOption } from '$lib/boardGames';
+	import { favouriteGames, gameKey, MAX_TIMES, withCatalogue, type GameOption } from '$lib/boardGames';
 	import { localDateString } from '$lib/seasonRules';
 	import { L } from '$lib/stores/locale.svelte';
 	import type { ChatMessage, Proposal } from '$lib/whatsapp';
@@ -22,8 +23,10 @@
 		onskip?: () => void;
 		oncancel?: () => void;
 		ondelete?: () => void;
+		/** True while something is being filled in: the page then leaves out everything else */
+		filling?: boolean;
 	}
-	let { data, games, editing, message, formatDate, ondone, onskip, oncancel, ondelete }: Props = $props();
+	let { data, games, editing, message, formatDate, ondone, onskip, oncancel, ondelete, filling = $bindable(false) }: Props = $props();
 
 	const newToken = () => crypto.getRandomValues(new Uint32Array(2)).reduce((text, n) => text + n.toString(36).slice(0, 6), '');
 	const gameName = (id: number) => games.find((g) => g.id === id)?.name ?? '?';
@@ -39,6 +42,14 @@
 	let token = newToken();
 	let busy = $state(false);
 	let error = $state('');
+	let adding = $state(false);
+	let card: HTMLElement | undefined = $state();
+
+	// Two screens: which game, and then who and when
+	const choosing = $derived(chosen.length === 0 || adding);
+	$effect(() => {
+		filling = !choosing || adding || !!editing || !!message;
+	});
 
 	// Looking something up in WhatsApp must not cost what was filled in already
 	const DRAFT = 'boardgames-draft';
@@ -70,7 +81,8 @@
 	const selectable = $derived(data.people.filter((p) => p.active || editing?.people.includes(p.id)));
 
 	const options = $derived(withCatalogue(games));
-	const shortcuts = $derived(games.toSorted((a, b) => b.count - a.count).slice(0, 6));
+	const tiles = $derived(favouriteGames(games, data.plays.slice(0, 50).map((p) => gameName(p.gameId))).filter((g) => !chosen.some((c) => c.name === g.name)));
+	const last = $derived(data.plays.toSorted((a, b) => b.id - a.id)[0]?.people.filter((id) => selectable.some((p) => p.id === id)) ?? []);
 	const yesterday = $derived.by(() => {
 		const [y, m, d] = data.today.split('-').map(Number);
 		return localDateString(new Date(y, m - 1, d - 1));
@@ -85,11 +97,24 @@
 				chosen.some((c) => c.name === gameName(p.gameId))
 		)
 	);
+	const otherDay = $derived(date !== data.today && date !== yesterday);
 	const names = (ids: number[]) => data.people.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ');
 
+	async function show(add: boolean) {
+		adding = add;
+		await tick();
+		// Starts the new screen at the top, also for a screen reader, without opening the keyboard
+		card?.focus({ preventScroll: true });
+		card?.scrollIntoView();
+	}
 	function pick(name: string) {
-		if (chosen.some((c) => gameKey(c.name) === gameKey(name))) return;
-		chosen = editing ? [{ name, times: chosen[0]?.times ?? 1 }] : [...chosen, { name, times: 1 }];
+		if (editing) chosen = [{ name, times: chosen[0]?.times ?? 1 }];
+		else if (!chosen.some((c) => gameKey(c.name) === gameKey(name))) chosen = [...chosen, { name, times: 1 }];
+		void show(false);
+	}
+	function drop(name: string) {
+		chosen = chosen.filter((c) => c.name !== name);
+		if (chosen.length === 0) void show(false);
 	}
 	function togglePerson(id: number) {
 		people = people.includes(id) ? people.filter((p) => p !== id) : [...people, id];
@@ -118,94 +143,257 @@
 		people = [];
 		token = newToken();
 		if (wasEditing) finish(L('Gewijzigd.', 'Changed.'));
-		else finish(L(`Toegevoegd: ${what}.`, `Added: ${what}.`), ids.length === 0 ? undefined : async () => {
+		else finish(L(`${what} opgeslagen.`, `${what} saved.`), ids.length === 0 ? undefined : async () => {
 			if (saved?.key) await send({ action: 'message', key, done: false });
 			return (await send({ action: 'delete', ids })).status === 200;
 		}, saved);
 	}
 
 	const ready = $derived(!!date && date <= data.today && people.length > 0 && chosen.length > 0);
+	const rounds = $derived(chosen.reduce((total, c) => total + c.times, 0));
 	const missing = $derived(
-		chosen.length === 0 ? L('Kies eerst een spel', 'Choose a game first') : people.length === 0 ? L('Kies wie er meededen', 'Choose who played') : !ready ? L('Kies een datum tot en met vandaag', 'Choose a date up to today') : ''
+		people.length === 0 ? L('Tik aan wie er meededen', 'Tap who played') : !ready ? L('Kies een datum tot en met vandaag', 'Choose a date up to today') : ''
 	);
 </script>
 
-<form onsubmit={save} class="card space-y-5 p-4 sm:p-5">
-	{#if editing || message}<h2 class="text-xl font-extrabold">{editing ? L('Wijzigen', 'Change') : message?.position}</h2>{/if}
-	{#if message}
-		<blockquote class="rounded-lg bg-gray-50 px-3 py-2.5">
-			{#if message.message.sender}<p class="text-sm font-semibold text-gray-600">{message.message.sender}{#if message.message.date}, {formatDate(message.message.date)}{/if}</p>{/if}
-			<p class="max-h-40 overflow-y-auto whitespace-pre-line break-words">{message.message.text}</p>
-		</blockquote>
-	{/if}
 
-	<div>
-		{#if chosen.length > 0}
-			<ul class="mb-4 space-y-2">
-				{#each chosen as game (game.name)}
-					<li class="flex flex-wrap items-center rounded-lg bg-brand-50 py-1 pl-3 pr-1">
-						<span class="min-h-11 min-w-0 flex-1 content-center break-words font-semibold text-brand-800">{game.name}</span>
-						{#if !editing}
-							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl text-brand-800" aria-label={L(`${game.name} weghalen`, `Remove ${game.name}`)} onclick={() => (chosen = chosen.filter((c) => c.name !== game.name))}>×</button>
-						{/if}
-						<div class="-ml-3 flex basis-full items-center">
-							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times <= 1} aria-label={L(`${game.name} een keer minder`, `${game.name} one time less`)} onclick={() => game.times--}>−</button>
-							<span class="w-14 shrink-0 text-center font-bold" aria-live="polite">{game.times} {L('keer', game.times === 1 ? 'time' : 'times')}</span>
-							<button type="button" class="h-11 w-11 shrink-0 rounded-lg text-xl font-bold text-brand-800 disabled:opacity-40" disabled={game.times >= MAX_TIMES} aria-label={L(`${game.name} een keer vaker`, `${game.name} one time more`)} onclick={() => game.times++}>+</button>
-						</div>
-					</li>
-				{/each}
-			</ul>
+<form bind:this={card} onsubmit={save} tabindex="-1" style="outline: none !important" class="card screen scroll-mt-4">
+	<div class="space-y-5 p-4 pb-5 sm:p-6">
+		{#if editing || message || !choosing}
+		<div class="space-y-3">
+			{#if editing || message}<h2 class="font-bold text-gray-600">{editing ? L('Ronde wijzigen', 'Change round') : message?.position}</h2>{/if}
+			{#if message}
+				<blockquote class="rounded-lg bg-gray-50 px-3 py-2.5">
+					{#if message.message.sender}<p class="text-sm font-semibold text-gray-600">{message.message.sender}{#if message.message.date}, {formatDate(message.message.date)}{/if}</p>{/if}
+					<p class="max-h-40 overflow-y-auto whitespace-pre-line break-words">{message.message.text}</p>
+				</blockquote>
+			{/if}
+			{#if !choosing}
+				<ul class="divide-y">
+					{#each chosen as game (game.name)}
+						<li class="py-2 first:pt-0">
+							<div class="flex items-center gap-2">
+								<h2 class="min-w-0 flex-1 break-words text-2xl font-extrabold">{game.name}</h2>
+								{#if chosen.length > 1}
+									<button type="button" class="link" aria-label={L(`${game.name} weghalen`, `Remove ${game.name}`)} onclick={() => drop(game.name)}>{L('Weghalen', 'Remove')}</button>
+								{:else}
+									<button type="button" class="link" onclick={() => (editing ? show(true) : drop(game.name))}>{L('Ander spel', 'Other game')}</button>
+								{/if}
+							</div>
+							<div class="mt-1 flex items-center gap-2" role="group" aria-label={L(`Rondes ${game.name}`, `Rounds of ${game.name}`)}>
+								<button type="button" class="step" disabled={game.times <= 1} aria-label={L('Een ronde minder', 'One round less')} onclick={() => game.times--}>−</button>
+								<span class="w-24 text-center text-lg font-bold" aria-live="polite">{game.times} {game.times === 1 ? L('ronde', 'round') : L('rondes', 'rounds')}</span>
+								<button type="button" class="step" disabled={game.times >= MAX_TIMES} aria-label={L('Een ronde meer', 'One round more')} onclick={() => game.times++}>+</button>
+							</div>
+						</li>
+					{/each}
+				</ul>
+			{/if}
+		</div>
 		{/if}
-		<GamePicker games={options} label={chosen.length === 0 ? L('Welk spel is er gespeeld?', 'Which game was played?') : editing ? L('Toch een ander spel?', 'A different game after all?') : L('Nog een spel met dezelfde mensen?', 'Another game with the same people?')} allowNew onpick={pick} />
-		{#if chosen.length === 0 && !message && shortcuts.length > 0}
-			<p class="mt-4 text-sm text-gray-600" id="often">{L('Of kies een spel dat vaker gespeeld is:', 'Or choose a game played before:')}</p>
-			<div class="mt-2 flex flex-wrap gap-2" role="group" aria-labelledby="often">
-				{#each shortcuts as game (game.id)}
-					<button type="button" class="chip max-w-full" onclick={() => pick(game.name)}><span class="truncate">{game.name}</span></button>
-				{/each}
+
+		{#if choosing}
+			<div>
+				<GamePicker games={options} label={adding && !editing ? L('Welk spel nog meer?', 'Which other game?') : L('Welk spel is er gespeeld?', 'Which game was played?')} allowNew onpick={pick}>
+					<div class="mt-3 grid grid-cols-2 gap-2 sm:grid-cols-4">
+						{#each tiles as game (game.name)}
+							<button type="button" class="tile" onclick={() => pick(game.name)}>
+								<span class="line-clamp-2 break-words">{game.name}</span>
+							</button>
+						{/each}
+					</div>
+					<p class="mt-3 text-gray-600">{L('Staat het er niet bij? Typ de naam hierboven.', 'Not here? Type the name above.')}</p>
+				</GamePicker>
 			</div>
+		{:else}
+			<div>
+				<div class="flex items-center justify-between gap-2">
+					<h3 id="who" class="text-lg font-bold">{L('Wie deden er mee?', 'Who played?')}</h3>
+					<button type="button" class="link" aria-pressed={everybody} onclick={() => (people = everybody ? [] : selectable.map((p) => p.id))}>{everybody ? L('Niemand', 'Nobody') : L('Iedereen', 'Everybody')}</button>
+				</div>
+				<div role="group" aria-labelledby="who" class="mt-1 grid grid-cols-3 gap-2 sm:grid-cols-6">
+					{#each selectable as person (person.id)}
+						<button type="button" class="tile person" aria-pressed={people.includes(person.id)} onclick={() => togglePerson(person.id)}>
+							<span class="face"><Avatar name={person.name} emoji={person.emoji} size="2.5rem" /></span>
+							<span class="max-w-full break-words">{person.name}</span>
+							{#if people.includes(person.id)}<span class="tick"><Check size={16} strokeWidth={3} aria-hidden="true" /></span>{/if}
+						</button>
+					{/each}
+				</div>
+				{#if people.length === 0 && last.length > 1 && last.length < selectable.length}
+					<button type="button" class="link mt-1" onclick={() => (people = [...last])}>{L('Zelfde als vorige keer', 'Same as last time')}: {names(last)}</button>
+				{/if}
+			</div>
+
+			<div>
+				<h3 id="when" class="text-lg font-bold">{L('Wanneer?', 'When?')}</h3>
+				<div role="group" aria-labelledby="when" class="mt-2 flex flex-wrap gap-1.5">
+					<button type="button" class="chip day" aria-pressed={date === data.today} onclick={() => (date = data.today)}>{L('Vandaag', 'Today')}</button>
+					<button type="button" class="chip day" aria-pressed={date === yesterday} onclick={() => (date = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
+					<!-- The phone's own calendar opens with one tap: the field lies invisibly on top -->
+					<div class="chip day other" class:on={otherDay}>
+						<span aria-hidden="true">{otherDay ? formatDate(date) : L('Andere dag', 'Other day')}</span>
+						<input
+							id="played-on"
+							type="date"
+							aria-label={L('Andere dag', 'Other day')}
+							value={date}
+							max={data.today}
+							onchange={(e) => { if (e.currentTarget.value) date = e.currentTarget.value; else e.currentTarget.value = date; }}
+							onclick={(e) => {
+								try {
+									e.currentTarget.showPicker();
+								} catch {
+									// Older browsers open it by themselves
+								}
+							}}
+						/>
+					</div>
+				</div>
+			</div>
+
+			{#if !editing}
+				<button type="button" class="link !-mb-2 flex items-center gap-1" onclick={() => show(true)}><Plus size={18} aria-hidden="true" /> {L('Nog een spel met deze groep', 'Another game with this group')}</button>
+			{/if}
+
+			{#if doubles.length > 0}
+				<div role="status" class="rounded-lg bg-gold-50 px-3 py-2.5 text-gold-800">
+					<p class="font-bold">{L('Staat dit er al in?', 'Is this already in the list?')}</p>
+					{#each doubles as play (play.id)}
+						<p>{gameName(play.gameId)}, {formatDate(play.date)}, {L('met', 'with')} {names(play.people)}</p>
+					{/each}
+				</div>
+			{/if}
+			{#if ondelete}<button type="button" class="btn btn-danger w-full" disabled={busy} onclick={ondelete}>{L('Ronde verwijderen', 'Delete round')}</button>{/if}
 		{/if}
 	</div>
 
-	<!-- One question at a time: the rest follows once there is a game -->
-	{#if chosen.length > 0 || message}
-	<fieldset>
-		<legend class="mb-2 font-semibold">{L('Wie deden er mee?', 'Who played?')}</legend>
-		<div class="flex flex-wrap gap-2">
-			{#each selectable as person (person.id)}
-				<button type="button" class="chip" aria-pressed={people.includes(person.id)} onclick={() => togglePerson(person.id)}><Avatar name={person.name} emoji={person.emoji} /> {person.name}</button>
-			{/each}
-			<button type="button" class="chip" aria-pressed={everybody} onclick={() => (people = everybody ? [] : selectable.map((p) => p.id))}>{L('Iedereen', 'Everybody')}</button>
+	<!-- Always the next step, always under the thumb -->
+	{#if !choosing || onskip || oncancel || adding}
+		<div class="bar">
+			{#if error}<p role="alert" class="mb-2 font-medium text-danger-700">{error}</p>{/if}
+			<div class="flex gap-2">
+				{#if !choosing}
+					<button type="submit" disabled={busy || !ready} class="btn h-14 min-w-0 flex-1 {onskip && doubles.length > 0 ? 'btn-quiet' : 'btn-solid'} {onskip || oncancel ? '' : 'text-lg'}">
+						{busy ? L('Opslaan…', 'Saving…') : missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : editing ? L('Opslaan', 'Save') : rounds === 1 ? L('Ronde opslaan', 'Save round') : L(`${rounds} rondes opslaan`, `Save ${rounds} rounds`))}
+					</button>
+				{/if}
+				{#if adding}
+					<button type="button" class="btn btn-quiet h-14 flex-1" onclick={() => show(false)}>{L('Terug', 'Back')}</button>
+				{:else}
+					{#if onskip}<button type="button" class="btn h-14 {doubles.length > 0 ? 'btn-solid' : 'btn-quiet'} {doubles.length > 0 || choosing ? 'flex-1' : ''}" disabled={busy} onclick={onskip}>{L('Overslaan', 'Skip')}</button>{/if}
+					{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={oncancel}>{L('Annuleren', 'Cancel')}</button>{/if}
+				{/if}
+			</div>
 		</div>
-	</fieldset>
-
-	<div>
-		<label for="played-on" class="font-semibold">{L('Wanneer was het?', 'When was it?')}</label>
-		<div class="mt-2 flex flex-wrap gap-2">
-			<button type="button" class="chip" aria-pressed={date === data.today} onclick={() => (date = data.today)}>{L('Vandaag', 'Today')}</button>
-			<button type="button" class="chip" aria-pressed={date === yesterday} onclick={() => (date = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
-			<input id="played-on" type="date" bind:value={date} max={data.today} required class="field min-w-36 flex-1" />
-		</div>
-	</div>
-
-	{#if doubles.length > 0}
-		<div role="status" class="rounded-lg bg-gold-50 px-3 py-2.5 text-gold-800">
-			<p class="font-bold">{L('Staat dit er al in?', 'Is this already in the list?')}</p>
-			{#each doubles as play (play.id)}
-				<p>{gameName(play.gameId)}, {formatDate(play.date)}, {L('met', 'with')} {names(play.people)}</p>
-			{/each}
-		</div>
-	{/if}
-	{#if error}<p role="alert" class="font-medium text-danger-700">{error}</p>{/if}
-
-	<div class="flex gap-2">
-		<button type="submit" disabled={busy || !ready} class="btn h-14 flex-1 {onskip && doubles.length > 0 ? 'btn-quiet' : 'btn-solid'} {onskip ? '' : 'text-lg'}">
-			{missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : L('Opslaan', 'Save'))}
-		</button>
-		{#if onskip}<button type="button" class="btn h-14 {doubles.length > 0 ? 'btn-solid flex-1' : 'btn-quiet'}" disabled={busy} onclick={onskip}>{L('Overslaan', 'Skip')}</button>{/if}
-		{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={oncancel}>{L('Annuleren', 'Cancel')}</button>{/if}
-	</div>
-	{#if ondelete}<button type="button" class="btn btn-danger w-full" disabled={busy} onclick={ondelete}>{L('Verwijderen', 'Delete')}</button>{/if}
 	{/if}
 </form>
+
+<style>
+	/* Gets the focus when the screen changes, but is no control */
+	.screen:focus {
+		box-shadow: none; /* the outline is switched off inline: app.css sets it with !important */
+	}
+	.tile {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-width: 0;
+		min-height: 4.25rem;
+		padding: 0.5rem;
+		border: 2px solid var(--color-gray-200);
+		border-radius: 0.75rem;
+		font-weight: 650;
+		line-height: 1.2;
+		text-align: center;
+		touch-action: manipulation;
+	}
+	.tile:active {
+		background: var(--color-gray-100);
+	}
+	@media (hover: hover) {
+		.tile:hover {
+			border-color: var(--color-brand-400);
+		}
+	}
+	.person {
+		flex-direction: column;
+		gap: 0.3rem;
+		min-height: 5.5rem;
+		font-size: 0.9375rem;
+	}
+	.face {
+		display: grid;
+		place-items: center;
+		height: 2.5rem;
+		font-size: 1.85rem;
+		line-height: 1;
+	}
+	.tile[aria-pressed='true'],
+	.chip.on {
+		background: var(--color-solid);
+		border-color: var(--color-solid);
+		color: #fff;
+	}
+	.tick {
+		position: absolute;
+		top: 0.3rem;
+		right: 0.3rem;
+		display: grid;
+		place-items: center;
+		width: 1.4rem;
+		height: 1.4rem;
+		border-radius: 50%;
+		background: #fff;
+		color: #0b6b4a;
+	}
+	.step {
+		width: 3rem;
+		height: 3rem;
+		border-radius: 0.5rem;
+		background: var(--color-gray-100);
+		font-size: 1.5rem;
+		font-weight: 700;
+		line-height: 1;
+		touch-action: manipulation; /* two quick taps are two rounds, not a zoom */
+	}
+	.step:disabled {
+		opacity: 0.4;
+	}
+	.link {
+		min-height: 2.75rem;
+		flex: none;
+		max-width: 100%;
+		color: var(--color-brand-700);
+		font-weight: 600;
+		text-align: left;
+	}
+	.chip.day {
+		position: relative;
+		padding-inline: 0.7rem;
+		white-space: nowrap;
+	}
+	.day input {
+		position: absolute;
+		inset: 0;
+		width: 100%;
+		height: 100%;
+		opacity: 0;
+		font-size: 1rem;
+		cursor: pointer;
+	}
+	.other:focus-within {
+		outline: 3px solid var(--color-gold);
+		outline-offset: 2px;
+	}
+	.bar {
+		position: sticky;
+		bottom: 0;
+		z-index: 10;
+		padding: 0.75rem 1rem max(0.75rem, env(safe-area-inset-bottom));
+		border-top: 1px solid var(--color-gray-200);
+		border-radius: 0 0 0.75rem 0.75rem;
+		background: var(--color-surface);
+	}
+</style>

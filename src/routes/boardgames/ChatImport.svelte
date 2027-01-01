@@ -43,8 +43,8 @@
 		{#if error}<p role="alert" class="font-medium text-danger-700">{error}</p>{/if}
 		<p class="text-sm text-gray-600">
 			{L(
-				'Het bestand maak je in WhatsApp met Chat exporteren, zonder media. Je controleert elk potje voordat het wordt opgeslagen. De berichten blijven op je telefoon.',
-				'Make the file in WhatsApp with Export chat, without media. You check every play before it is saved. The messages stay on your phone.'
+				'Het bestand maak je in WhatsApp met Chat exporteren, zonder media. Je controleert elke ronde voordat die wordt opgeslagen. De berichten blijven op je telefoon.',
+				'Make the file in WhatsApp with Export chat, without media. You check every round before it is saved. The messages stay on your phone.'
 			)}
 		</p>
 	</div>

@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { MAX_GAME_NAME, parseGameName, searchGames, type GameOption } from '$lib/boardGames';
+	import type { Snippet } from 'svelte';
 	import { L } from '$lib/stores/locale.svelte';
 
 	interface Props {
@@ -8,8 +9,10 @@
 		onpick: (name: string) => void;
 		/** Offer to add a game that is not in the list */
 		allowNew?: boolean;
+		/** Shown until something is typed */
+		children?: Snippet;
 	}
-	let { games, label, onpick, allowNew = false }: Props = $props();
+	let { games, label, onpick, allowNew = false, children }: Props = $props();
 
 	const id = $props.id();
 	let text = $state('');
@@ -55,7 +58,7 @@
 	}
 </script>
 
-<label for="{id}-input" class="block font-semibold">{label}</label>
+<label for="{id}-input" class={children ? 'block text-xl font-extrabold' : 'block font-semibold'}>{label}</label>
 <input
 	id="{id}-input"
 	bind:this={input}
@@ -105,3 +108,4 @@
 <p role="status" class={text.trim() && options.length === 0 ? 'mt-2 text-gray-600' : 'sr-only'}>
 	{#if text.trim()}{options.length === 0 ? L('Geen spel gevonden.', 'No game found.') : L(`${matches.length} gevonden`, `${matches.length} found`)}{/if}
 </p>
+{#if !text.trim()}{@render children?.()}{/if}

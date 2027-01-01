@@ -186,6 +186,18 @@ const catalogue: GameOption[] = CATALOGUE.trim().split('\n').map((line) => {
 });
 const catalogueByKey = new Map(catalogue.flatMap((g) => g.names.map((n) => [gameKey(n), g] as const)));
 
+const STARTERS = ['Catan', 'Ticket to Ride', 'Azul', 'Carcassonne', 'Codenames', 'Regenwormen', 'Skyjo', '30 Seconds'];
+
+/** The games to log with one tap: what was played lately, then most often, then well-known ones. `recent` is newest first. */
+export function favouriteGames(games: GameOption[], recent: string[], amount = 8): GameOption[] {
+	const byName = new Map(games.map((g) => [g.name, g]));
+	const lately = [...new Set(recent)].slice(0, amount / 2);
+	const often = games.toSorted((a, b) => b.count - a.count).map((g) => g.name);
+	const known = new Set(games.flatMap((g) => g.names.map(gameKey)));
+	const starters = STARTERS.filter((name) => !known.has(gameKey(name)));
+	return [...new Set([...lately, ...often, ...starters])].slice(0, amount).map((name) => byName.get(name) ?? { name, names: [name], count: 0 });
+}
+
 export function findCatalogueGame(key: string): GameOption | undefined {
 	return catalogueByKey.get(key);
 }

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { gameKey, parseGameName, searchGames, similarGames, withCatalogue } from '../src/lib/boardGames.ts';
+import { favouriteGames, gameKey, parseGameName, searchGames, similarGames, withCatalogue } from '../src/lib/boardGames.ts';
 import { findGames, indexGames, parseChat, readChatFile, readMessage, selectMessages } from '../src/lib/whatsapp.ts';
 
 const people = ['Bastiaan', 'Cas', 'Eva', 'Joris', 'Liz', 'Rik'].map((name, i) => ({ id: i + 1, name }));
@@ -119,4 +119,11 @@ test('reads a long chat quickly', () => {
 
 test('reads a plain text file', async () => {
 	assert.equal(await readChatFile(new Blob(['14-03-2027 21:03 - Eva: Azul'])), '14-03-2027 21:03 - Eva: Azul');
+});
+
+test('tiles show recent games first and are never empty', () => {
+	assert.equal(favouriteGames([], []).length, 8);
+	const tiles = favouriteGames([game('Krakel', 9), game('Uno', 1), game('Catan', 2, ['Catan', 'Kolonisten van Catan'])], ['Uno', 'Uno']).map((g) => g.name);
+	assert.deepEqual(tiles.slice(0, 3), ['Uno', 'Krakel', 'Catan']);
+	assert.equal(new Set(tiles).size, 8);
 });

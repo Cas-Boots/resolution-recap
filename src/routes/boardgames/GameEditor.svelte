@@ -38,7 +38,7 @@
 	function merge(into: string) {
 		const target = games.find((g) => g.name === into);
 		if (!target || busy) return;
-		if (!confirm(L(`Alle potjes van ${game.name} omzetten naar ${target.name}? Dit kun je niet terugdraaien.`, `Change all plays of ${game.name} to ${target.name}? You can’t undo this.`))) return;
+		if (!confirm(L(`Alle rondes van ${game.name} omzetten naar ${target.name}? Dit kun je niet terugdraaien.`, `Change all rounds of ${game.name} to ${target.name}? You can’t undo this.`))) return;
 		void submit({ action: 'merge', into: target.id }, L(`${game.name} telt nu als ${target.name}.`, `${game.name} now counts as ${target.name}.`));
 	}
 </script>
