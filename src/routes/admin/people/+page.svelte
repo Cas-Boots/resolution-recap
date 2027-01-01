@@ -1,111 +1,58 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { translateMetric } from '$lib/i18n';
+	import { metricEmoji } from '$lib/metrics';
+	import { getDateLocale, getLocale, L } from '$lib/stores/locale.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	interface Props { data: PageData; }
-	let { data }: Props = $props();
+	let { data }: { data: PageData } = $props();
 
-	function borderColor(status: string) {
-		if (status === 'healthy') return 'border-green-400';
-		if (status === 'warning') return 'border-amber-400';
-		return 'border-red-400';
-	}
+	type Participant = PageData['participants'][number];
 
-	function statusDotColor(status: string) {
-		if (status === 'healthy') return 'bg-green-400';
-		if (status === 'warning') return 'bg-amber-400';
-		return 'bg-red-400';
-	}
+	// Two quiet weeks is a good moment to ask how someone is doing
+	const isQuiet = (p: Participant) => p.daysSinceLastEntry !== null && p.daysSinceLastEntry >= 14;
 
-	function lastEntryLabel(daysSince: number | null) {
-		if (daysSince === null) return 'No entries yet';
-		if (daysSince === 0) return 'Last entry: today';
-		if (daysSince === 1) return 'Last entry: yesterday';
-		return `Last entry: ${daysSince} days ago`;
+	function lastLog({ lastEntry, daysSinceLastEntry }: Participant): string {
+		if (!lastEntry) return L('Nog niets gelogd', 'Nothing logged yet');
+		if (daysSinceLastEntry === 0) return L('Vandaag nog gelogd', 'Logged today');
+		if (daysSinceLastEntry === 1) return L('Gisteren nog gelogd', 'Logged yesterday');
+		if (daysSinceLastEntry !== null) return L(`Al ${daysSinceLastEntry} dagen niets gelogd`, `Nothing logged for ${daysSinceLastEntry} days`);
+		const date = new Intl.DateTimeFormat(getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${lastEntry}T12:00:00`));
+		return L(`Laatste log: ${date}`, `Last entry: ${date}`);
 	}
 </script>
 
-<div class="space-y-6">
-	{#if !data.authorized}
-		<div class="bg-red-50 border border-red-200 rounded-xl p-6 text-red-800">
-			<h1 class="text-xl font-bold">Access Denied</h1>
-			<p class="mt-1 text-sm">You do not have permission to view this page.</p>
-		</div>
-	{:else if !data.season}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-6 text-yellow-800">
-			<h1 class="text-xl font-bold">No Active Season</h1>
-			<p class="mt-1 text-sm">Please activate a season from the admin panel first.</p>
-		</div>
-	{:else}
-		<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-			<h1 class="text-2xl font-bold text-gray-800 dark:text-white">👥 Participants — {data.season.name}</h1>
-			<p class="text-gray-500 dark:text-gray-400 mt-1">Performance overview for all active participants</p>
-		</div>
+<PageHeader title={L('Mensen', 'People')} subtitle={L('Wie logt er en wie is er stilgevallen?', 'Who is logging and who has gone quiet?')} />
 
-		<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-			{#each data.participants as p}
-				<a href="{base}/person/{p.id}" class="block">
-					<div class="bg-white dark:bg-gray-800 rounded-xl shadow p-5 hover:shadow-md transition-shadow border-l-4 {borderColor(p.status)}">
-
-						<!-- Header row: emoji + name + status dot -->
-						<div class="flex items-center gap-3 mb-3">
-							<span class="text-3xl">{p.emoji}</span>
-							<div class="flex-1">
-								<div class="font-bold text-gray-800 dark:text-white">{p.name}</div>
-								<div class="text-xs text-gray-500 dark:text-gray-400">
-									{lastEntryLabel(p.daysSinceLastEntry)}
-								</div>
-							</div>
-							<!-- Status indicator -->
-							<div class="w-3 h-3 rounded-full {statusDotColor(p.status)}"></div>
+{#if !data.season}
+	<p class="card p-5">{L('Er is nog geen seizoen. Maak er een aan bij Seizoenen.', 'There is no season yet. Create one under Seasons.')}</p>
+{:else}
+	<ul class="card divide-y overflow-hidden">
+		{#each data.participants as p (p.id)}
+			<li>
+				<a href="{base}/person/{p.id}" class="flex items-center gap-3 p-4 hover:bg-gray-50">
+					<span class="text-3xl" aria-hidden="true">{p.emoji}</span>
+					<div class="flex-1 min-w-0 sm:flex sm:items-center sm:gap-6">
+						<div class="min-w-0 sm:flex-1">
+							<h2 class="font-bold truncate">{p.name}</h2>
+							<p class="text-sm {isQuiet(p) ? 'text-danger-600 font-medium' : 'text-gray-600'}">{lastLog(p)}</p>
+							{#if p.streak > 1}<p class="text-sm text-gray-600">{L(`${p.streak} dagen op rij`, `${p.streak} days in a row`)}</p>{/if}
 						</div>
-
-						<!-- Stats grid: 2x2 -->
-						<div class="grid grid-cols-2 gap-2 text-sm">
-							<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2 text-center">
-								<div class="font-bold text-indigo-600 dark:text-indigo-400 text-lg">{p.totalEntries}</div>
-								<div class="text-xs text-gray-500 dark:text-gray-400">entries</div>
-							</div>
-							<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2 text-center">
-								<div class="font-bold text-orange-500 text-lg">{p.currentStreak}</div>
-								<div class="text-xs text-gray-500 dark:text-gray-400">day streak</div>
-							</div>
-							{#if p.consistencyPercentage !== null}
-								<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2 text-center">
-									<div class="font-bold text-gray-800 dark:text-white text-lg">{p.consistencyPercentage}%</div>
-									<div class="text-xs text-gray-500 dark:text-gray-400">consistency</div>
+						<dl class="flex gap-5 mt-2 sm:mt-0">
+							{#each data.metrics as metric, i (metric.id)}
+								{@const { count, goal } = p.counts[i]}
+								<div class="min-w-20">
+									<dt class="text-xs text-gray-600">{metricEmoji(metric.name, metric.emoji)} {translateMetric(metric.name, getLocale(), metric.nameNl)}</dt>
+									<dd><span class="score text-xl">{count}</span>{#if goal}<span class="text-sm text-gray-600">{' '}{L(`van ${goal}`, `of ${goal}`)}</span>{/if}</dd>
 								</div>
-							{/if}
-							{#if p.goalCompletion !== null}
-								<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-2 text-center">
-									<div class="font-bold {p.goalCompletion >= 100 ? 'text-green-600' : 'text-gray-800 dark:text-white'} text-lg">{p.goalCompletion}%</div>
-									<div class="text-xs text-gray-500 dark:text-gray-400">goal</div>
-								</div>
-							{/if}
-						</div>
-
-						<!-- Streak warning badge -->
-						{#if p.hasStreakWarning}
-							<div class="mt-2 text-xs bg-amber-50 dark:bg-amber-900/30 text-amber-700 dark:text-amber-300 rounded px-2 py-1">
-								⚠️ Streak at risk today!
-							</div>
-						{/if}
-
-						<!-- Prediction -->
-						{#if p.prediction}
-							<div class="mt-2 text-xs text-gray-500 dark:text-gray-400">
-								Projected: {p.prediction.projected_final} total ({p.prediction.confidence} confidence)
-							</div>
-						{/if}
-
-						<!-- View link indicator -->
-						<div class="mt-3 text-xs text-indigo-500 dark:text-indigo-400 text-right">
-							View insights →
-						</div>
-
+							{/each}
+						</dl>
 					</div>
+					<ChevronRight size={20} class="text-gray-500 shrink-0" aria-hidden="true" />
 				</a>
-			{/each}
-		</div>
-	{/if}
-</div>
+			</li>
+		{/each}
+	</ul>
+{/if}

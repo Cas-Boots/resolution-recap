@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { checkDuplicateEntry, getActiveSeason } from '$lib/server/db';
+import { checkDuplicateEntry, getSeasonByYear } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	if (locals.role !== 'tracker' && locals.role !== 'admin') {
@@ -15,9 +15,9 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 		return json({ error: 'Missing required parameters' }, { status: 400 });
 	}
 
-	const season = getActiveSeason();
+	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
 	if (!season) {
-		return json({ error: 'No active season' }, { status: 400 });
+		return json({ error: 'There is no season for this date' }, { status: 400 });
 	}
 
 	const existing = checkDuplicateEntry(

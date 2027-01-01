@@ -2,6 +2,9 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
+	import { getT, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { browser } from '$app/environment';
+	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -9,15 +12,17 @@
 	import { navigating } from '$app/stores';
 
 	interface Props {
-		data: { role?: 'tracker' | 'admin' };
+		data: import('./$types').LayoutData;
 		children: import('svelte').Snippet;
 	}
 
 	let { data, children }: Props = $props();
 
+	if (!browser) setServerLocale(data.locale);
+
 	// We intentionally capture initial role and update it locally on auth changes
 	const initialRole = data.role;
-	let role = $state<'tracker' | 'admin' | undefined>(initialRole);
+	let role = $state<Role | undefined>(initialRole);
 	let isNavigating = $state(false);
 	let roleRedirectInFlight = $state(false);
 
@@ -33,18 +38,30 @@
 		return unsubscribe;
 	});
 
-	async function handleAuthSuccess(newRole: 'tracker' | 'admin') {
+	async function handleAuthSuccess(newRole: Role) {
+		if (newRole === 'participant') {
+			location.href = `${base}/log`;
+			return;
+		}
 		await invalidateAll();
 		role = newRole;
 		void ensureRolePath(newRole, page.url.pathname);
+	}
+
+	const t = $derived(getT());
+
+	async function logoutParticipant() {
+		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
+		if (res.ok) handleLogout();
 	}
 
 	function handleLogout() {
 		role = undefined;
 	}
 
-	async function ensureRolePath(currentRole: 'tracker' | 'admin', currentPath: string): Promise<void> {
-		if (roleRedirectInFlight) return;
+	async function ensureRolePath(currentRole: Role, currentPath: string): Promise<void> {
+		// The server keeps participants on their own page
+		if (currentRole === 'participant' || roleRedirectInFlight) return;
 
 		const adminPath = `${base}/admin`;
 		const trackerPath = `${base}/`;
@@ -79,24 +96,30 @@
 	});
 </script>
 
-<svelte:head>
-	<meta name="theme-color" content="#6366f1" />
-</svelte:head>
-
 {#if !role}
 	<PinOverlay onSuccess={handleAuthSuccess} />
 {:else}
-	<div class="min-h-screen flex flex-col">
+	<div class="min-h-dvh flex flex-col overflow-x-clip">
 		<!-- Navigation loading bar -->
 		{#if isNavigating}
-			<div class="fixed top-0 left-0 right-0 z-50 h-1 bg-indigo-100 dark:bg-indigo-900 overflow-hidden">
-				<div class="h-full bg-indigo-500 animate-loading-bar"></div>
+			<div class="fixed top-0 left-0 right-0 z-50 h-1 bg-field overflow-hidden">
+				<div class="h-full bg-gold animate-loading-bar"></div>
 			</div>
 		{/if}
 		
-		<Navigation {role} onLogout={handleLogout} />
+		{#if role === 'participant'}
+			<header class="bg-field text-white border-b border-white/25">
+				<div class="max-w-4xl mx-auto px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
+					<span class="font-extrabold text-lg flex-1">Recap</span>
+					<button onclick={toggleLocale} class="min-h-11 px-3 text-sm font-semibold">{t.log.switchLanguage}</button>
+					<button onclick={logoutParticipant} class="min-h-11 px-3 text-sm font-semibold">{t.log.logout}</button>
+				</div>
+			</header>
+		{:else}
+			<Navigation {role} onLogout={handleLogout} />
+		{/if}
 		<CelebrationToaster />
-		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-20 md:pb-4">
+		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">
 			{@render children()}
 		</main>
 	</div>

@@ -3,7 +3,8 @@ import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
-import { scryptSync, randomBytes, timingSafeEqual } from 'node:crypto';
+import { createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
+import { daysInYear, localDateString, seasonDayOfYear } from '$lib/seasonRules';
 
 // Check if we're in build phase - don't initialize DB during build
 // Only check npm_lifecycle_event which is set during npm run build
@@ -45,6 +46,7 @@ function getDb(): DatabaseType {
 		
 		// Seed data if needed
 		seedDatabase(_db, dbPath);
+		startSeason2027(_db);
 		
 		console.log('✅ Database initialized successfully');
 
@@ -147,6 +149,10 @@ function initializeSchema(database: DatabaseType) {
 		database.exec(`ALTER TABLE entries ADD COLUMN tags TEXT DEFAULT NULL`);
 	}
 	database.exec(`CREATE INDEX IF NOT EXISTS idx_entries_deleted ON entries(deleted_at)`);
+	if (!hasColumn(database, 'entries', 'photo')) {
+		// File name of the photo proof, see photos.ts
+		database.exec(`ALTER TABLE entries ADD COLUMN photo TEXT DEFAULT NULL`);
+	}
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS entry_audit (
@@ -161,6 +167,10 @@ function initializeSchema(database: DatabaseType) {
 		);
 		CREATE INDEX IF NOT EXISTS idx_entry_audit_entry ON entry_audit(entry_id);
 	`);
+	if (!hasColumn(database, 'entry_audit', 'performed_by_person_id')) {
+		// Set when a participant did it themselves (performed_by is then 'tracker', its CHECK allows no other value)
+		database.exec(`ALTER TABLE entry_audit ADD COLUMN performed_by_person_id INTEGER DEFAULT NULL`);
+	}
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS settings (
@@ -385,9 +395,8 @@ function seedDatabase(database: DatabaseType, dbPath: string) {
 	
 	if (seasonCount.count === 0) {
 		console.log('📦 Seeding database with initial data...');
-		// Insert 2026 season as active
 		database.prepare(`
-			INSERT INTO seasons (year, name, is_active) VALUES (2026, 'Season 2026', 1)
+			INSERT INTO seasons (year, name, is_active) VALUES (2027, 'Season 2027', 1)
 		`).run();
 	}
 
@@ -439,6 +448,22 @@ function seedDatabase(database: DatabaseType, dbPath: string) {
 	}
 }
 
+// One-time switch to season 2027. Runs once, so an admin can still activate another season afterwards.
+function startSeason2027(database: DatabaseType) {
+	const flag = 'season_2027_started';
+	if (database.prepare('SELECT 1 FROM settings WHERE key = ?').get(flag)) return;
+
+	database.transaction(() => {
+		database.prepare(`INSERT OR IGNORE INTO seasons (year, name) VALUES (2027, 'Season 2027')`).run();
+		const active = database.prepare('SELECT year FROM seasons WHERE is_active = 1').get() as { year: number } | undefined;
+		if (!active || active.year < 2027) {
+			database.prepare('UPDATE seasons SET is_active = (year = 2027)').run();
+			console.log('🎉 Season 2027 is now active');
+		}
+		database.prepare(`INSERT INTO settings (key, value) VALUES (?, '1')`).run(flag);
+	})();
+}
+
 // Type definitions
 export interface Season {
 	id: number;
@@ -473,6 +498,7 @@ export interface Entry {
 	entry_date: string;
 	notes: string | null;
 	tags: string | null;
+	photo: string | null;
 	deleted_at: string | null;
 	created_at: string;
 }
@@ -490,6 +516,7 @@ export interface EntryAudit {
 	old_values: string | null;
 	new_values: string | null;
 	performed_by: 'tracker' | 'admin';
+	performed_by_person_id: number | null;
 	performed_at: string;
 }
 
@@ -527,6 +554,19 @@ export interface CountryVisitWithPerson extends CountryVisit {
 // Query helpers
 export function getActiveSeason(): Season | undefined {
 	return db.prepare('SELECT * FROM seasons WHERE is_active = 1').get() as Season | undefined;
+}
+
+export function getSeasonById(id: number): Season | undefined {
+	return db.prepare('SELECT * FROM seasons WHERE id = ?').get(id) as Season | undefined;
+}
+
+export function getSeasonByYear(year: number): Season | undefined {
+	return db.prepare('SELECT * FROM seasons WHERE year = ?').get(year) as Season | undefined;
+}
+
+/** The season a tracker/admin chose to look at, or the active one. */
+export function getViewedSeason(locals: { viewSeasonId?: number }): Season | undefined {
+	return (locals.viewSeasonId !== undefined ? getSeasonById(locals.viewSeasonId) : undefined) ?? getActiveSeason();
 }
 
 export function getAllSeasons(): Season[] {
@@ -680,28 +720,9 @@ export function getEntriesForSeasonInRange(seasonId: number, startDate: string, 
 	`).all(seasonId, startDate, endDate) as EntryWithNames[];
 }
 
-// Get daily counts for sparkline charts (last N days per person per metric)
-export function getDailyCountsForSparkline(seasonId: number, days = 7): { person_id: number; metric_id: number; entry_date: string; count: number }[] {
-	const startDate = new Date();
-	startDate.setDate(startDate.getDate() - days + 1);
-	const startDateStr = startDate.toISOString().split('T')[0];
-	
-	return db.prepare(`
-		SELECT 
-			e.person_id,
-			e.metric_id,
-			e.entry_date,
-			COUNT(*) as count
-		FROM entries e
-		WHERE e.season_id = ? AND e.entry_date >= ? AND e.deleted_at IS NULL
-		GROUP BY e.person_id, e.metric_id, e.entry_date
-		ORDER BY e.entry_date ASC
-	`).all(seasonId, startDateStr) as { person_id: number; metric_id: number; entry_date: string; count: number }[];
-}
-
 // Get today's entries for the activity summary
 export function getTodayEntries(seasonId: number): EntryWithNames[] {
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 	return db.prepare(`
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
 		FROM entries e
@@ -741,10 +762,10 @@ export function getWeeklyComparison(seasonId: number): { person_id: number; metr
 	const lastSunday = new Date(thisMonday);
 	lastSunday.setDate(thisMonday.getDate() - 1);
 	
-	const thisMondayStr = thisMonday.toISOString().split('T')[0];
-	const lastMondayStr = lastMonday.toISOString().split('T')[0];
-	const lastSundayStr = lastSunday.toISOString().split('T')[0];
-	const todayStr = now.toISOString().split('T')[0];
+	const thisMondayStr = localDateString(thisMonday);
+	const lastMondayStr = localDateString(lastMonday);
+	const lastSundayStr = localDateString(lastSunday);
+	const todayStr = localDateString(now);
 	
 	return db.prepare(`
 		SELECT 
@@ -786,13 +807,13 @@ export function getStreaksSimple(seasonId: number): { person_id: number; metric_
 			let checkDate = new Date(today);
 			
 			// Check if today has an entry, if not check yesterday
-			const todayStr = checkDate.toISOString().split('T')[0];
+			const todayStr = localDateString(checkDate);
 			if (!entryDates.has(todayStr)) {
 				checkDate.setDate(checkDate.getDate() - 1);
 			}
 			
 			while (true) {
-				const dateStr = checkDate.toISOString().split('T')[0];
+				const dateStr = localDateString(checkDate);
 				if (entryDates.has(dateStr)) {
 					currentStreak++;
 					checkDate.setDate(checkDate.getDate() - 1);
@@ -865,14 +886,14 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 	
 	switch (period) {
 		case 'today':
-			startDate = now.toISOString().split('T')[0];
+			startDate = localDateString(now);
 			break;
 		case 'week':
 			const dayOfWeek = now.getDay();
 			const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 			const monday = new Date(now);
 			monday.setDate(now.getDate() + mondayOffset);
-			startDate = monday.toISOString().split('T')[0];
+			startDate = localDateString(monday);
 			break;
 		case 'month':
 			startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -883,7 +904,7 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 			break;
 	}
 	
-	const endDate = now.toISOString().split('T')[0];
+	const endDate = localDateString(now);
 	
 	return db.prepare(`
 		SELECT 
@@ -914,36 +935,42 @@ export function checkDuplicateEntry(seasonId: number, personId: number, metricId
 }
 
 // Audit log helper
-function logAudit(entryId: number, action: 'create' | 'update' | 'delete' | 'undelete', performedBy: 'tracker' | 'admin', oldValues?: object, newValues?: object): void {
+function logAudit(entryId: number, action: 'create' | 'update' | 'delete' | 'undelete', performedBy: 'tracker' | 'admin', oldValues?: object, newValues?: object, personId?: number): void {
 	db.prepare(`
-		INSERT INTO entry_audit (entry_id, action, old_values, new_values, performed_by)
-		VALUES (?, ?, ?, ?, ?)
+		INSERT INTO entry_audit (entry_id, action, old_values, new_values, performed_by, performed_by_person_id)
+		VALUES (?, ?, ?, ?, ?, ?)
 	`).run(
 		entryId,
 		action,
 		oldValues ? JSON.stringify(oldValues) : null,
 		newValues ? JSON.stringify(newValues) : null,
-		performedBy
+		performedBy,
+		personId ?? null
 	);
 }
 
-export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, performedBy: 'tracker' | 'admin' = 'tracker'): Entry {
+export function getEntry(id: number): Entry | undefined {
+	return db.prepare('SELECT * FROM entries WHERE id = ?').get(id) as Entry | undefined;
+}
+
+export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photo?: string, byPersonId?: number): Entry {
 	const result = db.prepare(`
-		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags)
-		VALUES (?, ?, ?, ?, ?, ?)
-	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null);
+		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo)
+		VALUES (?, ?, ?, ?, ?, ?, ?)
+	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null);
 	
 	const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(result.lastInsertRowid) as Entry;
 	
 	// Log the creation
-	logAudit(entry.id, 'create', performedBy, undefined, {
+	logAudit(entry.id, 'create', 'tracker', undefined, {
 		season_id: seasonId,
 		person_id: personId,
 		metric_id: metricId,
 		entry_date: entryDate,
 		notes: notes || null,
-		tags: tags || null
-	});
+		tags: tags || null,
+		photo: photo || null
+	}, byPersonId);
 	
 	return entry;
 }
@@ -972,7 +999,7 @@ export function updateEntry(id: number, personId: number, metricId: number, entr
 	})();
 }
 
-export function softDeleteEntry(id: number, performedBy: 'tracker' | 'admin' = 'admin'): void {
+export function softDeleteEntry(id: number, performedBy: 'tracker' | 'admin' = 'admin', byPersonId?: number): void {
 	db.transaction(() => {
 		const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(id) as Entry;
 		db.prepare(`UPDATE entries SET deleted_at = datetime('now') WHERE id = ?`).run(id);
@@ -981,7 +1008,7 @@ export function softDeleteEntry(id: number, performedBy: 'tracker' | 'admin' = '
 			metric_id: entry.metric_id,
 			entry_date: entry.entry_date,
 			notes: entry.notes
-		});
+		}, undefined, byPersonId);
 	})();
 }
 
@@ -1098,8 +1125,8 @@ export interface ImportData {
 	seasons?: Array<{ id: number; year: number; name: string; is_active: number; created_at: string }>;
 	people?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
 	metrics?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
-	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; created_at: string }>;
-	entry_audit?: Array<{ id: number; entry_id: number; action: string; old_values: string | null; new_values: string | null; performed_at: string; performed_by: string }>;
+	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; created_at: string }>;
+	entry_audit?: Array<{ id: number; entry_id: number; action: string; old_values: string | null; new_values: string | null; performed_at: string; performed_by: string; performed_by_person_id?: number | null }>;
 	goals?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; target: number; created_at: string; updated_at: string }>;
 	achievements?: Array<{ id: number; season_id: number; person_id: number; achievement_key: string; unlocked_at: string }>;
 	countries_visited?: Array<{ id: number; season_id: number; person_id: number; country_code: string; country_name: string; visited_at: string }>;
@@ -1113,6 +1140,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 
 	try {
 		db.transaction(() => {
+		const peopleBefore = getAllPeople();
 		if (mode === 'replace') {
 			// Clear existing data (in reverse order of dependencies)
 			db.exec('DELETE FROM entry_audit');
@@ -1176,12 +1204,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// Import entries
 		if (data.entries && data.entries.length > 0) {
 			const insertEntry = db.prepare(`
-				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, photo, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			`);
 			for (const entry of data.entries) {
 				try {
-					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.created_at);
+					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.photo ?? null, entry.created_at);
 					imported.entries = (imported.entries || 0) + 1;
 				} catch (e) {
 					errors.push(`Entry ${entry.id}: ${(e as Error).message}`);
@@ -1192,12 +1220,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// Import entry_audit
 		if (data.entry_audit && data.entry_audit.length > 0) {
 			const insertAudit = db.prepare(`
-				INSERT OR REPLACE INTO entry_audit (id, entry_id, action, old_values, new_values, performed_at, performed_by)
-				VALUES (?, ?, ?, ?, ?, ?, ?)
+				INSERT OR REPLACE INTO entry_audit (id, entry_id, action, old_values, new_values, performed_at, performed_by, performed_by_person_id)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?)
 			`);
 			for (const audit of data.entry_audit) {
 				try {
-					insertAudit.run(audit.id, audit.entry_id, audit.action, audit.old_values, audit.new_values, audit.performed_at, audit.performed_by);
+					insertAudit.run(audit.id, audit.entry_id, audit.action, audit.old_values, audit.new_values, audit.performed_at, audit.performed_by, audit.performed_by_person_id ?? null);
 					imported.entry_audit = (imported.entry_audit || 0) + 1;
 				} catch (e) {
 					errors.push(`Audit ${audit.id}: ${(e as Error).message}`);
@@ -1253,6 +1281,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			}
 		}
 
+		// A PIN belongs to a person id; drop it if that id now is somebody else
+		const namesAfter = new Map(getAllPeople().map((p) => [p.id, p.name]));
+		for (const person of peopleBefore) {
+			if (namesAfter.get(person.id) !== person.name) removePersonPin(person.id);
+		}
+
 		})();
 		return { success: true, imported, errors };
 	} catch (e) {
@@ -1301,6 +1335,42 @@ export function validatePin(pin: string): 'tracker' | 'admin' | null {
 	return null;
 }
 
+// Participant PINs: one per person, stored hashed in settings so they never end up in people exports
+const personPinKey = (personId: number) => `person_pin:${personId}`;
+
+export function findPersonByPin(pin: string): Person | undefined {
+	return getAllPeople().find((person) => {
+		const stored = getSetting(personPinKey(person.id));
+		return stored !== null && checkPin(pin, stored);
+	});
+}
+
+export function getPersonIdsWithPin(): number[] {
+	const rows = db.prepare(`SELECT key FROM settings WHERE key LIKE 'person_pin:%'`).all() as { key: string }[];
+	return rows.map((row) => Number(row.key.split(':')[1]));
+}
+
+/** Creates a new PIN (replacing the old one) and returns it; only the hash is kept. */
+export function generatePersonPin(personId: number): string {
+	let pin: string;
+	do {
+		pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
+	} while (validatePin(pin) || findPersonByPin(pin));
+	setSetting(personPinKey(personId), hashPin(pin));
+	return pin;
+}
+
+export function removePersonPin(personId: number): void {
+	db.prepare('DELETE FROM settings WHERE key = ?').run(personPinKey(personId));
+}
+
+/** Changes whenever the PIN does, so sessions signed with it end when the PIN is replaced or the person deactivated. */
+export function getPersonPinFingerprint(personId: number): string | null {
+	const active = db.prepare('SELECT 1 FROM people WHERE id = ? AND is_active = 1').get(personId);
+	const stored = active ? getSetting(personPinKey(personId)) : null;
+	return stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null;
+}
+
 export function changeTrackerPin(newPin: string): { success: boolean; error?: string } {
 	if (!newPin || newPin.length < 4) {
 		return { success: false, error: 'PIN must be at least 4 characters' };
@@ -1309,6 +1379,9 @@ export function changeTrackerPin(newPin: string): { success: boolean; error?: st
 	const adminPin = getSetting('admin_pin');
 	if (adminPin && checkPin(newPin, adminPin)) {
 		return { success: false, error: 'Tracker PIN cannot be the same as Admin PIN' };
+	}
+	if (findPersonByPin(newPin)) {
+		return { success: false, error: 'This PIN is already in use' };
 	}
 
 	setSetting('tracker_pin', hashPin(newPin));
@@ -1323,6 +1396,9 @@ export function changeAdminPin(newPin: string): { success: boolean; error?: stri
 	const trackerPin = getSetting('tracker_pin');
 	if (trackerPin && checkPin(newPin, trackerPin)) {
 		return { success: false, error: 'Admin PIN cannot be the same as Tracker PIN' };
+	}
+	if (findPersonByPin(newPin)) {
+		return { success: false, error: 'This PIN is already in use' };
 	}
 
 	setSetting('admin_pin', hashPin(newPin));
@@ -1526,7 +1602,7 @@ export function getStreaks(seasonId: number, metricId: number): StreakData[] {
 		byPerson.get(entry.person_id)!.dates.push(entry.entry_date);
 	}
 	
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 	const results: StreakData[] = [];
 	
 	for (const [personId, data] of byPerson) {
@@ -1646,10 +1722,13 @@ function calculateDailyStreaks(uniqueDates: string[], today: string) {
 	};
 }
 
+// ISO week: starts on Monday and belongs to the year its Thursday is in
 function getWeekKey(date: Date): string {
-	const year = date.getFullYear();
-	const week = Math.ceil((((date.getTime() - new Date(year, 0, 1).getTime()) / 86400000) + new Date(year, 0, 1).getDay() + 1) / 7);
-	return `${year}-W${week.toString().padStart(2, '0')}`;
+	const thursday = new Date(Date.UTC(date.getFullYear(), date.getMonth(), date.getDate()));
+	thursday.setUTCDate(thursday.getUTCDate() + 3 - ((thursday.getUTCDay() + 6) % 7));
+	const year = thursday.getUTCFullYear();
+	const week = Math.floor((thursday.getTime() - Date.UTC(year, 0, 1)) / (7 * 86400000)) + 1;
+	return `${year}-W${String(week).padStart(2, '0')}`;
 }
 
 function calculateWeeklyStreaks(uniqueDates: string[]) {
@@ -1898,12 +1977,7 @@ export function checkAndUnlockAchievements(seasonId: number, personId: number): 
 	}
 	
 	// Weekly streaks
-	const weeks = [...new Set(uniqueDates.map(d => {
-		const date = new Date(d);
-		const year = date.getFullYear();
-		const week = Math.ceil((((date.getTime() - new Date(year, 0, 1).getTime()) / 86400000) + new Date(year, 0, 1).getDay() + 1) / 7);
-		return `${year}-W${week.toString().padStart(2, '0')}`;
-	}))].sort();
+	const weeks = [...new Set(uniqueDates.map(d => getWeekKey(new Date(d))))].sort();
 	
 	let maxWeeklyStreak = 1;
 	let weeklyStreak = 1;
@@ -1947,8 +2021,7 @@ export function checkAndUnlockAchievements(seasonId: number, personId: number): 
 	
 	// Consistency king (entries every month)
 	const months = new Set(entries.map(e => e.entry_date.substring(0, 7)));
-	const currentMonth = new Date().getMonth() + 1;
-	if (months.size >= currentMonth && currentMonth > 1 && !existing.has('consistency_king')) {
+	if (months.size === 12 && !existing.has('consistency_king')) {
 		unlockAchievement(seasonId, personId, 'consistency_king');
 		newlyUnlocked.push('consistency_king');
 	}
@@ -2132,12 +2205,12 @@ export function getPersonalBests(seasonId: number): Record<number, PersonalBest[
 
 export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 	const people = getActivePeople();
-	const season = getActiveSeason();
+	const season = getSeasonById(seasonId);
 	if (!season) return [];
 	
-	const now = new Date();
-	const yearStart = new Date(season.year, 0, 1);
-	const totalWeeks = Math.max(1, Math.ceil((now.getTime() - yearStart.getTime()) / (7 * 24 * 60 * 60 * 1000)));
+	// Calendar weeks up to today, Monday first, like the %W below
+	const daysBefore = (new Date(season.year, 0, 1).getDay() + 6) % 7;
+	const totalWeeks = Math.ceil((seasonDayOfYear(season.year) + daysBefore) / 7);
 	
 	const results: ConsistencyData[] = [];
 	
@@ -2184,57 +2257,6 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 	}
 	
 	return results.sort((a, b) => b.consistency_percentage - a.consistency_percentage);
-}
-
-export function getCumulativeStats(seasonId: number): { date: string; person_id: number; person_name: string; person_emoji: string; cumulative: number; expected: number }[] {
-	const entries = db.prepare(`
-		SELECT e.entry_date, e.person_id, p.name as person_name, p.emoji as person_emoji, COUNT(*) as count
-		FROM entries e
-		JOIN people p ON e.person_id = p.id
-		WHERE e.season_id = ? AND e.deleted_at IS NULL
-		GROUP BY e.entry_date, e.person_id
-		ORDER BY e.entry_date, e.person_id
-	`).all(seasonId) as { entry_date: string; person_id: number; person_name: string; person_emoji: string; count: number }[];
-	
-	const season = getActiveSeason();
-	if (!season) return [];
-	
-	const goals = getGoalsForSeason(seasonId);
-	const goalsByPerson = new Map<number, number>();
-	for (const goal of goals) {
-		const current = goalsByPerson.get(goal.person_id) || 0;
-		goalsByPerson.set(goal.person_id, current + goal.target);
-	}
-	
-	// Build cumulative data
-	const cumulativeByPerson = new Map<number, { name: string; emoji: string; cumulative: number }>();
-	const results: { date: string; person_id: number; person_name: string; person_emoji: string; cumulative: number; expected: number }[] = [];
-	
-	for (const entry of entries) {
-		if (!cumulativeByPerson.has(entry.person_id)) {
-			cumulativeByPerson.set(entry.person_id, { name: entry.person_name, emoji: entry.person_emoji, cumulative: 0 });
-		}
-		const data = cumulativeByPerson.get(entry.person_id)!;
-		data.cumulative += entry.count;
-		
-		// Calculate expected based on day of year
-		const entryDate = new Date(entry.entry_date);
-		const yearStart = new Date(season.year, 0, 1);
-		const dayOfYear = Math.floor((entryDate.getTime() - yearStart.getTime()) / (1000 * 60 * 60 * 24)) + 1;
-		const yearlyGoal = goalsByPerson.get(entry.person_id) || 100;
-		const expected = Math.round((dayOfYear / 365) * yearlyGoal);
-		
-		results.push({
-			date: entry.entry_date,
-			person_id: entry.person_id,
-			person_name: entry.person_name,
-			person_emoji: entry.person_emoji,
-			cumulative: data.cumulative,
-			expected
-		});
-	}
-	
-	return results;
 }
 
 export function getStreakWarnings(seasonId: number): { person_id: number; person_name: string; person_emoji: string; metric_name: string; metric_emoji: string; current_streak: number; last_entry: string; days_since: number }[] {
@@ -2460,43 +2482,6 @@ export function getSportProgressionByPerson(seasonId: number): SportProgressionB
 	return results;
 }
 
-// Get sport stats summary per person
-export interface SportStatsByPerson {
-	person_id: number;
-	person_name: string;
-	person_emoji: string;
-	total: number;
-	first_entry: string;
-	last_entry: string;
-	days_active: number;
-}
-
-export function getSportStatsByPerson(seasonId: number): SportStatsByPerson[] {
-	// Find the "Sporting" metric
-	const sportingMetric = getActiveMetrics().find(m => m.name.toLowerCase() === 'sporting');
-	if (!sportingMetric) return [];
-	
-	const rows = db.prepare(`
-		SELECT 
-			p.id as person_id,
-			p.name as person_name,
-			p.emoji as person_emoji,
-			COUNT(*) as total,
-			MIN(e.entry_date) as first_entry,
-			MAX(e.entry_date) as last_entry,
-			COUNT(DISTINCT e.entry_date) as days_active
-		FROM entries e
-		JOIN people p ON e.person_id = p.id
-		WHERE e.season_id = ? 
-			AND e.metric_id = ?
-			AND e.deleted_at IS NULL
-		GROUP BY p.id
-		ORDER BY total DESC
-	`).all(seasonId, sportingMetric.id) as SportStatsByPerson[];
-	
-	return rows;
-}
-
 // Historical seasons data - archived final results from previous years
 // These are static snapshots since we didn't have full tracking back then
 export interface HistoricalSeasonResult {
@@ -2549,12 +2534,44 @@ export const HISTORICAL_SEASONS: HistoricalSeason[] = [
 	}
 ];
 
+// Finished seasons, newest first: the static ones plus every tracked season before the active one
 export function getHistoricalSeasons(): HistoricalSeason[] {
-	return HISTORICAL_SEASONS;
+	const active = getActiveSeason();
+	if (!active) return HISTORICAL_SEASONS;
+
+	const tracked = getAllSeasons()
+		.filter((s) => s.year < active.year && !HISTORICAL_SEASONS.some((h) => h.year === s.year))
+		.map((s): HistoricalSeason => {
+			const scores = db.prepare(`
+				SELECT p.name as person_name, p.emoji as person_emoji, SUM(LOWER(m.name) = 'sporting') as score
+				FROM entries e
+				JOIN people p ON p.id = e.person_id
+				JOIN metrics m ON m.id = e.metric_id
+				WHERE e.season_id = ? AND e.deleted_at IS NULL
+				GROUP BY p.id
+				ORDER BY score DESC, p.name
+			`).all(s.id) as { person_name: string; person_emoji: string; score: number }[];
+			return {
+				year: s.year,
+				name: s.name,
+				metric: 'Sporting',
+				metric_emoji: '🏃',
+				description: 'Tracked all year in this app.',
+				results: scores.map((r) => ({ ...r, rank: scores.filter((o) => o.score > r.score).length + 1 }))
+			};
+		})
+		.filter((s) => s.results.length > 0);
+
+	return [...tracked, ...HISTORICAL_SEASONS].sort((a, b) => b.year - a.year);
+}
+
+/** The most recent finished sporting season before `year`, used as the comparison baseline. */
+export function getPreviousSportingSeason(year: number): HistoricalSeason | undefined {
+	return getHistoricalSeasons().find((s) => s.metric === 'Sporting' && s.year < year);
 }
 
 export function getHistoricalSeasonByYear(year: number): HistoricalSeason | undefined {
-	return HISTORICAL_SEASONS.find(s => s.year === year);
+	return getHistoricalSeasons().find(s => s.year === year);
 }
 
 // ==========================================
@@ -2570,25 +2587,25 @@ function normalizeName(name: string): string {
 	return normalizations[name] || name;
 }
 
-// Get 2025 sporting baselines for projections
+// Previous season's sporting totals, used as baseline for projections
 export interface SportingBaseline {
 	person_name: string;
 	person_emoji: string;
-	final_2025: number;
+	final_score: number;
 }
 
-export function get2025SportingBaselines(): Map<string, SportingBaseline> {
+export function getSportingBaselines(year: number): Map<string, SportingBaseline> {
 	const baselines = new Map<string, SportingBaseline>();
-	const sporting2025 = HISTORICAL_SEASONS.find(s => s.year === 2025);
+	const previous = getPreviousSportingSeason(year);
 	
-	if (sporting2025) {
-		for (const result of sporting2025.results) {
+	if (previous) {
+		for (const result of previous.results) {
 			if (result.score !== null) {
 				const normalized = normalizeName(result.person_name);
 				baselines.set(normalized, {
 					person_name: normalized,
 					person_emoji: result.person_emoji,
-					final_2025: result.score
+					final_score: result.score
 				});
 			}
 		}
@@ -2612,7 +2629,7 @@ export function getLegacyBadgesForPerson(personName: string): LegacyBadge[] {
 	const normalizedName = normalizeName(personName);
 	const badges: LegacyBadge[] = [];
 	
-	for (const season of HISTORICAL_SEASONS) {
+	for (const season of getHistoricalSeasons()) {
 		const result = season.results.find(r => normalizeName(r.person_name) === normalizedName);
 		if (result && result.rank <= 3) {
 			const badgeEmoji = result.rank === 1 ? '🏆' : result.rank === 2 ? '🥈' : '🥉';
@@ -2648,7 +2665,7 @@ export function getAllTimeLeaderboard(): AllTimeStats[] {
 	const statsMap = new Map<string, AllTimeStats>();
 	
 	// Process historical seasons
-	for (const season of HISTORICAL_SEASONS) {
+	for (const season of getHistoricalSeasons()) {
 		for (const result of season.results) {
 			const name = normalizeName(result.person_name);
 			
@@ -2693,7 +2710,7 @@ export function getDynasties(): Dynasty[] {
 	// Group by metric and person
 	const metricWins = new Map<string, { person: string; emoji: string; years: number[] }[]>();
 	
-	for (const season of HISTORICAL_SEASONS) {
+	for (const season of getHistoricalSeasons()) {
 		const winner = season.results.find(r => r.rank === 1);
 		if (winner) {
 			if (!metricWins.has(season.metric)) {
@@ -2734,7 +2751,7 @@ export function getYearOverYearComparison(seasonId: number, currentDayOfYear: nu
 	const season = db.prepare('SELECT * FROM seasons WHERE id = ?').get(seasonId) as { id: number; year: number } | undefined;
 	if (!season) return [];
 	
-	// Get current sporting stats (since 2025 was sporting)
+	// Get current sporting stats
 	const sportingMetric = db.prepare('SELECT id FROM metrics WHERE LOWER(name) = ?').get('sporting') as { id: number } | undefined;
 	if (!sportingMetric) return [];
 	
@@ -2746,16 +2763,14 @@ export function getYearOverYearComparison(seasonId: number, currentDayOfYear: nu
 		GROUP BY p.id
 	`).all(seasonId, sportingMetric.id) as { person_name: string; person_emoji: string; count: number }[];
 	
-	// Compare with 2025 (sporting)
-	const sporting2025 = HISTORICAL_SEASONS.find(s => s.year === 2025);
-	if (!sporting2025) return [];
+	const previousSeason = getPreviousSportingSeason(season.year);
+	if (!previousSeason) return [];
 	
 	const comparisons: YearOverYearComparison[] = [];
-	const daysInYear = 365;
-	const progressRatio = currentDayOfYear / daysInYear;
+	const progressRatio = currentDayOfYear / daysInYear(season.year);
 	
 	for (const current of currentStats) {
-		const historical = sporting2025.results.find(r => normalizeName(r.person_name) === normalizeName(current.person_name));
+		const historical = previousSeason.results.find(r => normalizeName(r.person_name) === normalizeName(current.person_name));
 		const previousScore = historical?.score ?? null;
 		const expectedAtThisPoint = previousScore !== null ? Math.round(previousScore * progressRatio) : null;
 		const projectedFinal = Math.round(current.count / progressRatio);
@@ -2765,7 +2780,7 @@ export function getYearOverYearComparison(seasonId: number, currentDayOfYear: nu
 			person_emoji: current.person_emoji,
 			current_score: current.count,
 			previous_score: previousScore,
-			previous_year: 2025,
+			previous_year: previousSeason.year,
 			metric: 'Sporting',
 			difference: expectedAtThisPoint !== null ? current.count - expectedAtThisPoint : null,
 			percentage_change: expectedAtThisPoint !== null && expectedAtThisPoint > 0 
@@ -2809,10 +2824,10 @@ export function getPersonalRecords(seasonId: number, currentDayOfYear: number): 
 	`).all(seasonId, sportingMetric.id) as { person_name: string; person_emoji: string; count: number }[];
 	
 	const records: PersonalRecord[] = [];
-	const daysInYear = 365;
-	const progressRatio = currentDayOfYear / daysInYear;
+	const progressRatio = currentDayOfYear / daysInYear(season.year);
 	
 	// Find personal best for each person from historical data
+	const pastSportingSeasons = getHistoricalSeasons().filter(s => s.metric === 'Sporting' && s.year < season.year);
 	for (const current of currentStats) {
 		const normalizedName = normalizeName(current.person_name);
 		let bestScore = 0;
@@ -2820,14 +2835,14 @@ export function getPersonalRecords(seasonId: number, currentDayOfYear: number): 
 		let bestMetric = '';
 		let bestMetricEmoji = '';
 		
-		// Check 2025 sporting
-		const sporting2025 = HISTORICAL_SEASONS.find(s => s.year === 2025);
-		const sportResult = sporting2025?.results.find(r => normalizeName(r.person_name) === normalizedName);
-		if (sportResult && sportResult.score !== null && sportResult.score > bestScore) {
-			bestScore = sportResult.score;
-			bestYear = 2025;
-			bestMetric = 'Sporting';
-			bestMetricEmoji = '🏃';
+		for (const past of pastSportingSeasons) {
+			const sportResult = past.results.find(r => normalizeName(r.person_name) === normalizedName);
+			if (sportResult && sportResult.score !== null && sportResult.score > bestScore) {
+				bestScore = sportResult.score;
+				bestYear = past.year;
+				bestMetric = past.metric;
+				bestMetricEmoji = past.metric_emoji;
+			}
 		}
 		
 		if (bestScore > 0) {
@@ -2878,7 +2893,7 @@ export function getHeadToHeadHistory(person1Name: string, person2Name: string): 
 		total_wins: { person1: 0, person2: 0, ties: 0 }
 	};
 	
-	for (const season of HISTORICAL_SEASONS) {
+	for (const season of getHistoricalSeasons()) {
 		const p1 = season.results.find(r => normalizeName(r.person_name) === norm1);
 		const p2 = season.results.find(r => normalizeName(r.person_name) === norm2);
 		
@@ -2931,8 +2946,6 @@ export interface ImprovementStats {
 }
 
 export function getImprovementStats(): ImprovementStats[] {
-	// Can only track improvement for sporting (2025) 
-	// Future: When we have 2026 data, we can compare
 	return [];
 }
 
@@ -2947,10 +2960,10 @@ export interface TimelineData {
 }
 
 export function getTimelineData(): TimelineData {
-	const years = HISTORICAL_SEASONS.map(s => s.year).sort((a, b) => a - b);
+	const years = getHistoricalSeasons().map(s => s.year).sort((a, b) => a - b);
 	const peopleMap = new Map<string, { emoji: string; data: { year: number; score: number | null; rank: number; metric: string }[] }>();
 	
-	for (const season of HISTORICAL_SEASONS) {
+	for (const season of getHistoricalSeasons()) {
 		for (const result of season.results) {
 			const name = normalizeName(result.person_name);
 			if (!peopleMap.has(name)) {
@@ -2985,7 +2998,8 @@ export interface Prediction {
 	projected_final: number;
 	projected_rank: number;
 	confidence: 'low' | 'medium' | 'high';
-	comparison_to_2025: {
+	comparison_to_previous: {
+		year: number;
 		would_beat: boolean;
 		difference: number;
 	} | null;
@@ -3003,13 +3017,15 @@ export function getPredictions(seasonId: number, currentDayOfYear: number): Pred
 		GROUP BY p.id
 	`).all(seasonId, sportingMetric.id) as { person_name: string; person_emoji: string; count: number }[];
 	
-	const sporting2025 = HISTORICAL_SEASONS.find(s => s.year === 2025);
-	const daysInYear = 365;
+	const season = getSeasonById(seasonId);
+	if (!season) return [];
+	const previousSeason = getPreviousSportingSeason(season.year);
 	
 	const predictions: Prediction[] = currentStats.map(stat => {
 		const dailyAvg = stat.count / currentDayOfYear;
-		const projectedFinal = Math.round(dailyAvg * daysInYear);
-		const historical = sporting2025?.results.find(r => normalizeName(r.person_name) === normalizeName(stat.person_name));
+		const projectedFinal = Math.round(dailyAvg * daysInYear(season.year));
+		const historical = previousSeason?.results.find(r => normalizeName(r.person_name) === normalizeName(stat.person_name));
+		const previousScore = historical?.score ?? null;
 		
 		// Confidence based on days elapsed
 		let confidence: 'low' | 'medium' | 'high' = 'low';
@@ -3025,9 +3041,10 @@ export function getPredictions(seasonId: number, currentDayOfYear: number): Pred
 			projected_final: projectedFinal,
 			projected_rank: 0, // Will be set after sorting
 			confidence,
-			comparison_to_2025: historical?.score !== null ? {
-				would_beat: projectedFinal > (historical?.score || 0),
-				difference: projectedFinal - (historical?.score || 0)
+			comparison_to_previous: previousSeason && previousScore !== null ? {
+				year: previousSeason.year,
+				would_beat: projectedFinal > previousScore,
+				difference: projectedFinal - previousScore
 			} : null
 		};
 	});
@@ -3072,8 +3089,8 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	if (dates.length > 0) {
 		longestStreak = 1;
 		currentStreak = 1;
-		const today = new Date().toISOString().split('T')[0];
-		const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+		const today = localDateString();
+		const yesterday = localDateString(new Date(Date.now() - 86400000));
 		
 		for (let i = 1; i < dates.length; i++) {
 			const prev = new Date(dates[i - 1].entry_date);

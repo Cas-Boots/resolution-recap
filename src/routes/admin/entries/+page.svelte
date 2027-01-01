@@ -2,564 +2,335 @@
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
+	import { tick } from 'svelte';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import Tabs from '$lib/components/Tabs.svelte';
+	import { translateMetric } from '$lib/i18n';
+	import { metricEmoji } from '$lib/metrics';
+	import { canonicalSportTag, findSport, groupedSports, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
+	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
-	interface Props {
-		data: PageData;
-	}
+	let { data }: { data: PageData } = $props();
 
-	let { data }: Props = $props();
+	type Entry = PageData['entries'][number];
+	type Tab = 'active' | 'deleted' | 'audit';
 
-	let selectedIds = $state<Set<number>>(new Set());
-	let selectedDeletedIds = $state<Set<number>>(new Set());
+	const PAGE_SIZE = 50;
+	const t = $derived(getT());
+
+	let tab = $state<Tab>('active');
+	let personFilter = $state(0);
+	let metricFilter = $state(0);
+	let limit = $state(PAGE_SIZE);
+	let selected = $state<number[]>([]);
 	let loading = $state(false);
-	let editingEntry = $state<{ id: number; personId: number; metricId: number; entryDate: string } | null>(null);
-	let activeTab = $state<'active' | 'deleted' | 'audit'>('active');
-	let actionError = $state('');
+	let error = $state('');
+	let status = $state('');
 
-	function toggleSelection(id: number) {
-		const newSet = new Set(selectedIds);
-		if (newSet.has(id)) {
-			newSet.delete(id);
-		} else {
-			newSet.add(id);
-		}
-		selectedIds = newSet;
+	const tabs = $derived([
+		{ id: 'active' as const, label: L(`Logs (${data.entries.length})`, `Entries (${data.entries.length})`) },
+		{ id: 'deleted' as const, label: L(`Verwijderd (${data.deletedEntries.length})`, `Deleted (${data.deletedEntries.length})`) },
+		{ id: 'audit' as const, label: L('Logboek', 'Change log') }
+	]);
+
+	const filtered = $derived(
+		(tab === 'deleted' ? data.deletedEntries : data.entries).filter(
+			(e) => (!personFilter || e.person_id === personFilter) && (!metricFilter || e.metric_id === metricFilter)
+		)
+	);
+	const visible = $derived(filtered.slice(0, limit));
+	const allSelected = $derived(visible.length > 0 && visible.every((e) => selected.includes(e.id)));
+
+	function reset() {
+		selected = [];
+		limit = PAGE_SIZE;
+		error = '';
+		status = '';
 	}
 
-	function toggleDeletedSelection(id: number) {
-		const newSet = new Set(selectedDeletedIds);
-		if (newSet.has(id)) {
-			newSet.delete(id);
-		} else {
-			newSet.add(id);
-		}
-		selectedDeletedIds = newSet;
+	const metricOf = (id: number) => data.metrics.find((m) => m.id === id);
+	const isSporting = (id: number) => metricOf(id)?.name.toLowerCase() === 'sporting';
+	function metricLabel(id: number): string {
+		const metric = metricOf(id);
+		return metric ? translateMetric(metric.name, getLocale(), metric.name_nl) : '';
 	}
 
-	function toggleAll() {
-		if (selectedIds.size === (data.entries?.length || 0)) {
-			selectedIds = new Set();
-		} else {
-			selectedIds = new Set(data.entries?.map((e: { id: number }) => e.id) || []);
-		}
+	function sportLabel(tag: string): string {
+		const sport = findSport(tag);
+		return sport ? t.sports[sport.translationKey] : (LEGACY_SPORT_DISPLAY[tag]?.englishLabel ?? tag);
 	}
 
-	function toggleAllDeleted() {
-		if (selectedDeletedIds.size === (data.deletedEntries?.length || 0)) {
-			selectedDeletedIds = new Set();
-		} else {
-			selectedDeletedIds = new Set(data.deletedEntries?.map((e: { id: number }) => e.id) || []);
-		}
+	/** "🎾 Padel" for sport, "🍰 Taart gegeten" for the rest */
+	function activity(entry: Entry): string {
+		const tag = isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null;
+		if (tag) return `${findSport(tag)?.emoji ?? LEGACY_SPORT_DISPLAY[tag]?.emoji ?? '🏅'} ${sportLabel(tag)}`;
+		const metric = metricOf(entry.metric_id);
+		return `${metric ? metricEmoji(metric.name, metric.emoji) : ''} ${metricLabel(entry.metric_id)}`;
 	}
 
-	async function deleteSelected() {
-		if (selectedIds.size === 0) return;
-		if (!confirm(`Delete ${selectedIds.size} entries? They can be restored later.`)) return;
+	const formatDate = (date: string) =>
+		new Intl.DateTimeFormat(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+	// SQLite stores these in UTC
+	const formatMoment = (moment: string) =>
+		new Intl.DateTimeFormat(getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(`${moment.replace(' ', 'T')}Z`));
+	const countLabel = (count: number) => (count === 1 ? L('1 log', '1 entry') : L(`${count} logs`, `${count} entries`));
 
+	async function send(method: 'PUT' | 'DELETE', payload: unknown, failed: string, done: string): Promise<boolean> {
 		loading = true;
-		actionError = '';
-
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ids: Array.from(selectedIds) })
-			});
-
-			if (res.ok) {
-				selectedIds = new Set();
-				await invalidateAll();
-			} else {
-				actionError = 'Failed to delete the selected entries. Please try again.';
-			}
-		} catch {
-			actionError = 'Failed to delete the selected entries. Please try again.';
-		} finally {
-			loading = false;
-		}
+		error = '';
+		status = '';
+		const res = await fetch(`${base}/api/entries`, {
+			method,
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		}).catch(() => null);
+		if (res?.ok) {
+			selected = [];
+			status = done;
+			await invalidateAll();
+		} else error = failed;
+		loading = false;
+		return !!res?.ok;
 	}
 
-	async function undeleteSelected() {
-		if (selectedDeletedIds.size === 0) return;
-
-		loading = true;
-		actionError = '';
-
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ ids: Array.from(selectedDeletedIds), action: 'undelete' })
-			});
-
-			if (res.ok) {
-				selectedDeletedIds = new Set();
-				await invalidateAll();
-			} else {
-				actionError = 'Failed to restore the selected entries. Please try again.';
-			}
-		} catch {
-			actionError = 'Failed to restore the selected entries. Please try again.';
-		} finally {
-			loading = false;
-		}
+	function remove(ids: number[]) {
+		const label = countLabel(ids.length);
+		if (!confirm(L(`${label} verwijderen? Je kunt dit terugdraaien bij Verwijderd.`, `Delete ${label}? You can undo this under Deleted.`))) return Promise.resolve(false);
+		return send(
+			'DELETE',
+			{ ids },
+			L('Verwijderen is niet gelukt. Controleer je internet en probeer het opnieuw.', 'Deleting failed. Check your internet and try again.'),
+			L(`${label} verwijderd.`, `${label} deleted.`)
+		);
 	}
 
-	async function deleteOne(id: number) {
-		if (!confirm('Delete this entry? It can be restored later.')) return;
-
-		loading = true;
-		actionError = '';
-
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id })
-			});
-
-			if (res.ok) {
-				await invalidateAll();
-			} else {
-				actionError = 'Failed to delete this entry. Please try again.';
-			}
-		} catch {
-			actionError = 'Failed to delete this entry. Please try again.';
-		} finally {
-			loading = false;
-		}
+	function restore(ids: number[]) {
+		const label = countLabel(ids.length);
+		return send(
+			'DELETE',
+			{ ids, action: 'undelete' },
+			L('Terugzetten is niet gelukt. Controleer je internet en probeer het opnieuw.', 'Restoring failed. Check your internet and try again.'),
+			L(`${label} teruggezet.`, `${label} restored.`)
+		);
 	}
 
-	async function undeleteOne(id: number) {
-		loading = true;
-		actionError = '';
+	let dialog: HTMLDialogElement | undefined = $state();
+	let editing = $state<{ id: number; personId: number; metricId: number; entryDate: string; sport: string } | null>(null);
 
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id, action: 'undelete' })
-			});
-
-			if (res.ok) {
-				await invalidateAll();
-			} else {
-				actionError = 'Failed to restore this entry. Please try again.';
-			}
-		} catch {
-			actionError = 'Failed to restore this entry. Please try again.';
-		} finally {
-			loading = false;
-		}
-	}
-
-	function startEdit(entry: { id: number; person_id: number; metric_id: number; entry_date: string }) {
-		editingEntry = {
+	async function edit(entry: Entry) {
+		error = '';
+		status = '';
+		editing = {
 			id: entry.id,
 			personId: entry.person_id,
 			metricId: entry.metric_id,
-			entryDate: entry.entry_date
+			entryDate: entry.entry_date,
+			sport: isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : ''
 		};
+		await tick();
+		dialog?.showModal();
 	}
 
-	async function saveEdit() {
-		if (!editingEntry) return;
+	async function save(event: SubmitEvent) {
+		event.preventDefault();
+		if (!editing) return;
+		const { sport, ...rest } = editing;
+		const entry = data.entries.find((e) => e.id === rest.id);
+		// The server needs the sport again, otherwise it refuses the change
+		const tags = isSporting(rest.metricId) ? sport : entry?.metric_id === rest.metricId ? (entry.tags ?? undefined) : undefined;
+		const ok = await send(
+			'PUT',
+			{ ...rest, tags },
+			L('Opslaan is niet gelukt. Controleer je internet en probeer het opnieuw.', 'Saving failed. Check your internet and try again.'),
+			L('De wijziging is opgeslagen.', 'The change has been saved.')
+		);
+		if (ok) dialog?.close();
+	}
 
-		loading = true;
+	async function removeEditing() {
+		if (editing && (await remove([editing.id]))) dialog?.close();
+	}
 
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify(editingEntry)
-			});
-
-			if (res.ok) {
-				editingEntry = null;
-				await invalidateAll();
-			}
-		} finally {
-			loading = false;
+	function auditText(log: PageData['auditLogs'][number]): string {
+		const metric = data.metrics.find((m) => m.name === log.metric_name);
+		const what = `${log.person_name}, ${(metric ? metricLabel(metric.id) : log.metric_name).toLowerCase()}`;
+		switch (log.action) {
+			case 'create':
+				return L(`Gelogd: ${what}`, `Logged: ${what}`);
+			case 'update':
+				return L(`Gewijzigd: ${what}`, `Changed: ${what}`);
+			case 'delete':
+				return L(`Verwijderd: ${what}`, `Deleted: ${what}`);
+			default:
+				return L(`Teruggezet: ${what}`, `Restored: ${what}`);
 		}
 	}
 
-	async function deleteEditingEntry() {
-		if (!editingEntry) return;
-		const id = editingEntry.id;
-		editingEntry = null;
-		await deleteOne(id);
-	}
-
-	function formatDate(dateStr: string): string {
-		return new Date(dateStr).toLocaleDateString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
-	function formatDateTime(dateStr: string): string {
-		return new Date(dateStr).toLocaleString('en-GB', {
-			day: 'numeric',
-			month: 'short',
-			year: 'numeric',
-			hour: '2-digit',
-			minute: '2-digit'
-		});
-	}
-
-	function getActionIcon(action: string): string {
-		switch (action) {
-			case 'create': return '➕';
-			case 'update': return '✏️';
-			case 'delete': return '🗑️';
-			case 'undelete': return '♻️';
-			default: return '📝';
-		}
-	}
-
-	function getActionColor(action: string): string {
-		switch (action) {
-			case 'create': return 'text-green-600 bg-green-50';
-			case 'update': return 'text-blue-600 bg-blue-50';
-			case 'delete': return 'text-red-600 bg-red-50';
-			case 'undelete': return 'text-purple-600 bg-purple-50';
-			default: return 'text-gray-600 bg-gray-50';
-		}
+	function auditActor(log: PageData['auditLogs'][number]): string {
+		const person = log.performed_by_person_id && data.people.find((p) => p.id === log.performed_by_person_id);
+		if (person) return L(`door ${person.name}`, `by ${person.name}`);
+		return log.performed_by === 'admin' ? L('door de beheerder', 'by the admin') : L('door de tracker', 'by the tracker');
 	}
 </script>
 
-<div class="space-y-6">
-	<div class="bg-white rounded-2xl shadow-lg p-6">
-		<h1 class="text-2xl font-bold text-gray-800">📝 Entry Management</h1>
-		<p class="text-gray-500 mt-1">Admin-only: Change participant activities, switch an activity to another one, or delete entries (notes hidden)</p>
-	</div>
+<PageHeader
+	title={L('Logs', 'Entries')}
+	subtitle={L('Logs verbeteren, verwijderen en terugzetten.', 'Correct, delete and restore entries.')}
+/>
 
-	<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900">
-		<p class="font-semibold mb-2">How to manage activities (admin)</p>
-		<ul class="list-disc pl-5 space-y-1">
-			<li>Open <strong>Active</strong>, then click <strong>Switch Activity</strong> on a row to change the activity, person, or date.</li>
-			<li>Click <strong>Delete</strong> on a row to remove an activity.</li>
-			<li>Use <strong>Deleted</strong> to restore removed activities anytime.</li>
-		</ul>
-	</div>
+{#if !data.season}
+	<p class="card p-5">{L('Er is nog geen seizoen. Maak er een aan bij Seizoenen.', 'There is no season yet. Create one under Seasons.')}</p>
+{:else}
+	<Tabs {tabs} active={tab} onselect={(id) => { tab = id; reset(); }} label={L('Soort logs', 'Kind of entries')} />
 
-	{#if !data.season}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
-			No active season. Go to Seasons to set one up.
-		</div>
-	{:else}
-		{#if actionError}
-			<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-red-800 text-sm">
-				⚠️ {actionError}
-			</div>
-		{/if}
+	<div class="mt-5 space-y-4">
+		{#if error && !dialog?.open}<p role="alert" class="rounded-lg bg-danger-50 text-danger-800 px-4 py-3">{error}</p>{/if}
+		<p role="status" class="text-sm text-brand-700 {status ? '' : 'sr-only'}">{status}</p>
 
-		<!-- Tabs -->
-		<div class="flex gap-2 bg-white rounded-xl shadow p-2">
-			<button
-				onclick={() => activeTab = 'active'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'active' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-100'}"
-			>
-				Active ({data.entries?.length || 0})
-			</button>
-			<button
-				onclick={() => activeTab = 'deleted'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'deleted' ? 'bg-red-100 text-red-700' : 'text-gray-600 hover:bg-gray-100'}"
-			>
-				🗑️ Deleted ({data.deletedEntries?.length || 0})
-			</button>
-			<button
-				onclick={() => activeTab = 'audit'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'audit' ? 'bg-purple-100 text-purple-700' : 'text-gray-600 hover:bg-gray-100'}"
-			>
-				📜 Audit Log
-			</button>
-		</div>
-
-		<!-- Bulk actions for active -->
-		{#if activeTab === 'active' && selectedIds.size > 0}
-			<div class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
-				<span class="text-red-800">
-					{selectedIds.size} entries selected
-				</span>
-				<button
-					onclick={deleteSelected}
-					disabled={loading}
-					class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
-				>
-					🗑️ Delete Selected
-				</button>
-			</div>
-		{/if}
-
-		<!-- Bulk actions for deleted -->
-		{#if activeTab === 'deleted' && selectedDeletedIds.size > 0}
-			<div class="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between">
-				<span class="text-green-800">
-					{selectedDeletedIds.size} deleted entries selected
-				</span>
-				<button
-					onclick={undeleteSelected}
-					disabled={loading}
-					class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
-				>
-					♻️ Restore Selected
-				</button>
-			</div>
-		{/if}
-
-		<!-- Edit modal -->
-		{#if editingEntry}
-			<div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-				<div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
-					<h2 class="text-lg font-bold text-gray-800 mb-1">Switch Activity</h2>
-					<p class="text-sm text-gray-500 mb-4">Change activity, person, or date for this entry.</p>
-					
-					<div class="space-y-4">
-						<div>
-							<label for="editMetric" class="block text-sm font-medium text-gray-700 mb-1">Activity</label>
-							<select
-								id="editMetric"
-								bind:value={editingEntry.metricId}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-							>
-								{#each data.metrics || [] as metric}
-									<option value={metric.id}>{metric.name}</option>
-								{/each}
-							</select>
-						</div>
-
-						<div>
-							<label for="editPerson" class="block text-sm font-medium text-gray-700 mb-1">Person</label>
-							<select
-								id="editPerson"
-								bind:value={editingEntry.personId}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-							>
-								{#each data.people || [] as person}
-									<option value={person.id}>{person.name}</option>
-								{/each}
-							</select>
-						</div>
-
-						<div>
-							<label for="editDate" class="block text-sm font-medium text-gray-700 mb-1">Date</label>
-							<input
-								type="date"
-								id="editDate"
-								bind:value={editingEntry.entryDate}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-							/>
-						</div>
-					</div>
-
-					<div class="flex gap-3 mt-6">
-						<button
-							onclick={deleteEditingEntry}
-							disabled={loading}
-							class="py-2 px-3 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 disabled:opacity-50 transition-colors"
-						>
-							Delete
-						</button>
-						<button
-							onclick={() => editingEntry = null}
-							class="flex-1 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
-						>
-							Cancel
-						</button>
-						<button
-							onclick={saveEdit}
-							disabled={loading}
-							class="flex-1 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-						>
-							Save Changes
-						</button>
-					</div>
-				</div>
-			</div>
-		{/if}
-
-		<!-- Active entries table -->
-		{#if activeTab === 'active'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-gray-50 px-4 py-3 border-b flex items-center justify-between">
-					<h2 class="font-semibold text-gray-700">
-						{data.season.name} - {data.entries?.length || 0} active entries
-					</h2>
-				</div>
-				
-				{#if !data.entries?.length}
-					<div class="px-4 py-8 text-center text-gray-500">
-						No active entries.
-					</div>
+		{#if tab === 'audit'}
+			<section class="card p-4 sm:p-5">
+				<h2 class="text-lg font-bold">{L('Laatste 50 wijzigingen', 'Last 50 changes')}</h2>
+				{#if data.auditLogs.length === 0}
+					<p class="mt-2 text-gray-600">{L('Er is nog niets gewijzigd.', 'Nothing has changed yet.')}</p>
 				{:else}
-					<div class="overflow-x-auto">
-						<table class="w-full text-sm">
-							<thead class="bg-gray-50">
-								<tr>
-									<th class="px-3 py-2 text-left">
-										<input
-											type="checkbox"
-											checked={selectedIds.size === data.entries.length}
-											onchange={toggleAll}
-											class="rounded"
-										/>
-									</th>
-									<th class="px-3 py-2 text-left text-gray-700">ID</th>
-									<th class="px-3 py-2 text-left text-gray-700">Date</th>
-									<th class="px-3 py-2 text-left text-gray-700">Person</th>
-									<th class="px-3 py-2 text-left text-gray-700">Activity</th>
-									<th class="px-3 py-2 text-right text-gray-700">Actions</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y">
-								{#each data.entries as entry}
-									<tr class="hover:bg-gray-50 {selectedIds.has(entry.id) ? 'bg-indigo-50' : ''}">
-										<td class="px-3 py-2">
-											<input
-												type="checkbox"
-												checked={selectedIds.has(entry.id)}
-												onchange={() => toggleSelection(entry.id)}
-												class="rounded"
-											/>
-										</td>
-										<td class="px-3 py-2 text-gray-500">#{entry.id}</td>
-										<td class="px-3 py-2 text-gray-800">{formatDate(entry.entry_date)}</td>
-										<td class="px-3 py-2 text-gray-800">{entry.person_name}</td>
-										<td class="px-3 py-2 text-gray-800">{entry.metric_name}</td>
-										<td class="px-3 py-2 text-right">
-											<button
-												onclick={() => startEdit(entry)}
-												class="px-2 py-1 text-indigo-600 hover:bg-indigo-100 rounded text-xs"
-											>
-												Switch Activity
-											</button>
-											<button
-												onclick={() => deleteOne(entry.id)}
-												class="px-2 py-1 text-red-600 hover:bg-red-100 rounded text-xs ml-1"
-											>
-												Delete
-											</button>
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-			</div>
-		{/if}
-
-		<!-- Deleted entries table -->
-		{#if activeTab === 'deleted'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-red-50 px-4 py-3 border-b flex items-center justify-between">
-					<h2 class="font-semibold text-red-700">
-						🗑️ Deleted Entries - {data.deletedEntries?.length || 0} items
-					</h2>
-				</div>
-				
-				{#if !data.deletedEntries?.length}
-					<div class="px-4 py-8 text-center text-gray-500">
-						No deleted entries. Nothing in the trash.
-					</div>
-				{:else}
-					<div class="overflow-x-auto">
-						<table class="w-full text-sm">
-							<thead class="bg-gray-50">
-								<tr>
-									<th class="px-3 py-2 text-left">
-										<input
-											type="checkbox"
-											checked={selectedDeletedIds.size === data.deletedEntries.length}
-											onchange={toggleAllDeleted}
-											class="rounded"
-										/>
-									</th>
-									<th class="px-3 py-2 text-left text-gray-700">ID</th>
-									<th class="px-3 py-2 text-left text-gray-700">Date</th>
-									<th class="px-3 py-2 text-left text-gray-700">Person</th>
-									<th class="px-3 py-2 text-left text-gray-700">Metric</th>
-									<th class="px-3 py-2 text-left text-gray-700">Deleted At</th>
-									<th class="px-3 py-2 text-right text-gray-700">Actions</th>
-								</tr>
-							</thead>
-							<tbody class="divide-y">
-								{#each data.deletedEntries as entry}
-									<tr class="hover:bg-gray-50 bg-red-50/30 {selectedDeletedIds.has(entry.id) ? 'bg-green-50' : ''}">
-										<td class="px-3 py-2">
-											<input
-												type="checkbox"
-												checked={selectedDeletedIds.has(entry.id)}
-												onchange={() => toggleDeletedSelection(entry.id)}
-												class="rounded"
-											/>
-										</td>
-										<td class="px-3 py-2 text-gray-500">#{entry.id}</td>
-										<td class="px-3 py-2 text-gray-600">{formatDate(entry.entry_date)}</td>
-										<td class="px-3 py-2 text-gray-600">{entry.person_name}</td>
-										<td class="px-3 py-2 text-gray-600">{entry.metric_name}</td>
-										<td class="px-3 py-2 text-gray-400 text-xs">{entry.deleted_at ? formatDateTime(entry.deleted_at) : '-'}</td>
-										<td class="px-3 py-2 text-right">
-											<button
-												onclick={() => undeleteOne(entry.id)}
-												class="px-2 py-1 text-green-600 hover:bg-green-100 rounded text-xs"
-											>
-												♻️ Restore
-											</button>
-										</td>
-									</tr>
-								{/each}
-							</tbody>
-						</table>
-					</div>
-				{/if}
-			</div>
-
-			<div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-800 text-sm">
-				<strong>ℹ️ Note:</strong> Deleted entries are never permanently removed. They are soft-deleted and can always be restored. The audit log tracks all actions.
-			</div>
-		{/if}
-
-		<!-- Audit log -->
-		{#if activeTab === 'audit'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-purple-50 px-4 py-3 border-b">
-					<h2 class="font-semibold text-purple-700">📜 Audit Log (Last 50 actions)</h2>
-				</div>
-				
-				{#if !data.auditLogs?.length}
-					<div class="px-4 py-8 text-center text-gray-500">
-						No audit log entries yet.
-					</div>
-				{:else}
-					<div class="divide-y">
-						{#each data.auditLogs as log}
-							<div class="px-4 py-3 flex items-start gap-3">
-								<span class="text-lg">{getActionIcon(log.action)}</span>
-								<div class="flex-1 min-w-0">
-									<div class="flex items-center gap-2 flex-wrap">
-										<span class="px-2 py-0.5 rounded text-xs font-medium {getActionColor(log.action)}">
-											{log.action.toUpperCase()}
-										</span>
-										<span class="text-sm text-gray-800">
-											Entry #{log.entry_id}: {log.person_name} - {log.metric_name}
-										</span>
-									</div>
-									<div class="text-xs text-gray-500 mt-1">
-										{formatDateTime(log.performed_at)} by {log.performed_by}
-									</div>
-								</div>
-							</div>
+					<ul class="mt-1 divide-y">
+						{#each data.auditLogs as log (log.id)}
+							<li class="py-2.5">
+								<p>{auditText(log)}</p>
+								<p class="text-sm text-gray-600">{formatMoment(log.performed_at)}, {auditActor(log)}</p>
+							</li>
 						{/each}
-					</div>
+					</ul>
 				{/if}
+			</section>
+		{:else}
+			<div class="grid grid-cols-2 gap-3">
+				<label class="text-sm font-medium">
+					{L('Wie', 'Who')}
+					<select bind:value={personFilter} onchange={reset} class="field mt-1">
+						<option value={0}>{L('Iedereen', 'Everyone')}</option>
+						{#each data.people as person (person.id)}<option value={person.id}>{person.name}</option>{/each}
+					</select>
+				</label>
+				<label class="text-sm font-medium">
+					{L('Wat', 'What')}
+					<select bind:value={metricFilter} onchange={reset} class="field mt-1">
+						<option value={0}>{L('Alles', 'Everything')}</option>
+						{#each data.metrics as metric (metric.id)}<option value={metric.id}>{metricLabel(metric.id)}</option>{/each}
+					</select>
+				</label>
 			</div>
 
-			<div class="bg-purple-50 border border-purple-200 rounded-xl p-4 text-purple-800 text-sm">
-				<strong>📝 Append-only:</strong> This audit log only accepts inserts - no records are ever deleted or modified. Every action (create, update, delete, undelete) is permanently recorded.
-			</div>
+			{#if filtered.length === 0}
+				<p class="card p-5 text-gray-700">
+					{#if personFilter || metricFilter}{L('Geen logs met deze keuze. Kies iemand anders of Alles.', 'No entries for this choice. Pick someone else or Everything.')}
+					{:else if tab === 'deleted'}{L('Er zijn geen verwijderde logs.', 'There are no deleted entries.')}
+					{:else}{L(`In ${data.season.year} is nog niets gelogd.`, `Nothing has been logged in ${data.season.year} yet.`)}{/if}
+				</p>
+			{:else}
+				<div class="card">
+					<div class="flex items-center gap-2 px-3 min-h-14 border-b sticky top-0 lg:top-14 z-10 bg-surface rounded-t-xl">
+						<label class="flex items-center gap-3 min-h-11 pl-1 flex-1 text-sm text-gray-700">
+							<input type="checkbox" checked={allSelected} onchange={() => (selected = allSelected ? [] : visible.map((e) => e.id))} class="size-5 accent-solid" />
+							{selected.length > 0 ? L(`${selected.length} gekozen`, `${selected.length} selected`) : countLabel(filtered.length)}
+						</label>
+						{#if selected.length > 0}
+							{#if tab === 'deleted'}
+								<button type="button" disabled={loading} onclick={() => restore(selected)} class="btn btn-solid">{L('Terugzetten', 'Restore')}</button>
+							{:else}
+								<button type="button" disabled={loading} onclick={() => remove(selected)} class="btn btn-danger">{L('Verwijderen', 'Delete')}</button>
+							{/if}
+						{/if}
+					</div>
+					<ul class="divide-y">
+						{#each visible as entry (entry.id)}
+							<li class="flex items-center {selected.includes(entry.id) ? 'bg-brand-50' : ''}">
+								<label class="shrink-0 size-12 flex items-center justify-center">
+									<input type="checkbox" value={entry.id} bind:group={selected} aria-label={L(`Kies ${entry.person_name}, ${formatDate(entry.entry_date)}`, `Select ${entry.person_name}, ${formatDate(entry.entry_date)}`)} class="size-5 accent-solid" />
+								</label>
+								{#if tab === 'active'}
+									<button type="button" onclick={() => edit(entry)} aria-haspopup="dialog" class="flex-1 min-w-0 min-h-14 py-2 pr-3 flex items-center gap-2 text-left hover:bg-gray-50">
+										{@render summary(entry)}
+										<ChevronRight size={20} class="text-gray-500 shrink-0" aria-hidden="true" />
+									</button>
+								{:else}
+									<div class="flex-1 min-w-0 min-h-14 py-2 pr-3 flex items-center gap-2">
+										{@render summary(entry)}
+										<button type="button" disabled={loading} onclick={() => restore([entry.id])} class="btn btn-quiet" aria-label={L(`Log van ${entry.person_name} terugzetten`, `Restore ${entry.person_name}'s entry`)}>{L('Terugzetten', 'Restore')}</button>
+									</div>
+								{/if}
+							</li>
+						{/each}
+					</ul>
+				</div>
+				{#if filtered.length > limit}
+					<button type="button" onclick={() => (limit += PAGE_SIZE)} class="btn btn-quiet w-full">
+						{L(`Toon meer (nog ${filtered.length - limit})`, `Show more (${filtered.length - limit} left)`)}
+					</button>
+				{/if}
+			{/if}
 		{/if}
+	</div>
+{/if}
+
+{#snippet summary(entry: Entry)}
+	<span class="flex-1 min-w-0 sm:grid sm:grid-cols-[1fr_1.4fr_1fr] sm:items-center sm:gap-4">
+		<span class="block truncate font-semibold">{entry.person_name}</span>
+		<span class="block truncate">{activity(entry)}</span>
+		<span class="block text-sm text-gray-600">
+			{formatDate(entry.entry_date)}
+			{#if entry.deleted_at}<span class="block">{L(`Verwijderd op ${formatMoment(entry.deleted_at)}`, `Deleted on ${formatMoment(entry.deleted_at)}`)}</span>{/if}
+		</span>
+	</span>
+{/snippet}
+
+<dialog bind:this={dialog} onclose={() => (editing = null)} aria-labelledby="edit-title" class="m-auto w-[calc(100%-2rem)] max-w-md rounded-xl bg-surface text-gray-800 p-5">
+	{#if editing && data.season}
+		<form onsubmit={save} class="space-y-4">
+			<h2 id="edit-title" class="text-lg font-bold">{L('Log bewerken', 'Edit entry')}</h2>
+			<label class="block text-sm font-medium">
+				{L('Wie', 'Who')}
+				<select bind:value={editing.personId} class="field mt-1">
+					{#each data.people as person (person.id)}<option value={person.id}>{person.name}</option>{/each}
+				</select>
+			</label>
+			<label class="block text-sm font-medium">
+				{L('Wat', 'What')}
+				<select bind:value={editing.metricId} class="field mt-1">
+					{#each data.metrics as metric (metric.id)}<option value={metric.id}>{metricLabel(metric.id)}</option>{/each}
+				</select>
+			</label>
+			{#if isSporting(editing.metricId)}
+				<label class="block text-sm font-medium">
+					{L('Welke sport', 'Which sport')}
+					<select bind:value={editing.sport} required class="field mt-1">
+						<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
+						{#if editing.sport && !findSport(editing.sport)}<option value={editing.sport}>{sportLabel(editing.sport)}</option>{/if}
+						{#each groupedSports() as group (group.label)}
+							<optgroup label={L(sportGroupNl(group.label), group.label)}>
+								{#each group.sports as sport (sport.value)}<option value={sport.value}>{t.sports[sport.translationKey]}</option>{/each}
+							</optgroup>
+						{/each}
+					</select>
+				</label>
+			{/if}
+			<label class="block text-sm font-medium">
+				{L('Datum', 'Date')}
+				<input type="date" bind:value={editing.entryDate} required min="{data.season.year}-01-01" max="{data.season.year}-12-31" class="field mt-1" />
+			</label>
+			{#if error}<p role="alert" class="text-sm text-danger-600">{error}</p>{/if}
+			<div class="grid grid-cols-2 gap-2">
+				<button type="submit" disabled={loading} class="btn btn-solid">{L('Opslaan', 'Save')}</button>
+				<button type="button" onclick={() => dialog?.close()} class="btn btn-quiet">{L('Annuleren', 'Cancel')}</button>
+				<button type="button" onclick={removeEditing} disabled={loading} class="btn btn-danger col-span-2">{L('Log verwijderen', 'Delete entry')}</button>
+			</div>
+		</form>
 	{/if}
-</div>
+</dialog>
+
+<style>
+	dialog::backdrop {
+		background: rgb(5 20 14 / 0.6);
+	}
+</style>

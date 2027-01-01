@@ -1,322 +1,169 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll, goto } from '$app/navigation';
+	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { L } from '$lib/stores/locale.svelte';
 
-	interface Props {
-		data: PageData;
-	}
+	let { data }: { data: PageData } = $props();
 
-	let { data }: Props = $props();
-
-	let newYear = $state(new Date().getFullYear() + 1);
-	let newName = $state(`Season ${new Date().getFullYear() + 1}`);
+	const active = $derived(data.seasons.find((s) => s.is_active));
+	// svelte-ignore state_referenced_locally
+	let newYear = $state((data.seasons[0]?.year ?? new Date().getFullYear() - 1) + 1);
 	let loading = $state(false);
 	let error = $state('');
 
-	// PIN management state
-	let newTrackerPin = $state('');
-	let newAdminPin = $state('');
-	let pinError = $state('');
-	let pinSuccess = $state('');
-	let showPinSection = $state(false);
+	/** Seasons get the name "Season 2027"; show that in the chosen language */
+	const seasonName = (season: { name: string; year: number }) =>
+		season.name === `Season ${season.year}` ? L(`Seizoen ${season.year}`, season.name) : season.name;
 
-	async function createSeason() {
-		if (!newYear || !newName.trim()) return;
-		loading = true;
+	async function send(path: string, method: 'POST' | 'PUT', payload: unknown) {
+		return fetch(`${base}/api/${path}`, {
+			method,
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify(payload)
+		}).catch(() => null);
+	}
+
+	const noConnection = () => L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That failed. Check your internet and try again.');
+
+	async function createSeason(event: SubmitEvent) {
+		event.preventDefault();
 		error = '';
-
-		try {
-			const res = await fetch(`${base}/api/seasons`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ year: newYear, name: newName.trim() })
-			});
-
-			if (!res.ok) {
-				const data = await res.json();
-				error = data.error || 'Failed to create season';
-			} else {
-				newYear = new Date().getFullYear() + 1;
-				newName = `Season ${new Date().getFullYear() + 1}`;
-				await invalidateAll();
-			}
-		} catch {
-			error = 'Connection error';
-		} finally {
-			loading = false;
-		}
-	}
-
-	async function setActiveSeason(id: number) {
-		loading = true;
-
-		try {
-			const res = await fetch(`${base}/api/seasons`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id })
-			});
-
-			if (res.ok) {
-				await invalidateAll();
-			}
-		} finally {
-			loading = false;
-		}
-	}
-
-	async function changePin(type: 'tracker' | 'admin') {
-		const newPin = type === 'tracker' ? newTrackerPin : newAdminPin;
-		
-		if (!newPin || newPin.length < 4) {
-			pinError = 'PIN must be at least 4 characters';
+		if (!Number.isInteger(newYear) || newYear < 2020 || newYear > 2100) {
+			error = L('Vul een jaar in tussen 2020 en 2100.', 'Enter a year between 2020 and 2100.');
 			return;
 		}
-
-		loading = true;
-		pinError = '';
-		pinSuccess = '';
-
-		try {
-			const res = await fetch(`${base}/api/pins`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ type, newPin })
-			});
-
-			const data = await res.json();
-			
-			if (!res.ok) {
-				pinError = data.error || 'Failed to change PIN';
-			} else {
-				pinSuccess = data.message;
-				if (type === 'tracker') {
-					newTrackerPin = '';
-				} else {
-					newAdminPin = '';
-					// Admin PIN changed - redirect to login
-					if (data.logout) {
-						setTimeout(() => goto(`${base}/`), 2000);
-					}
-				}
-			}
-		} catch {
-			pinError = 'Connection error';
-		} finally {
-			loading = false;
+		if (data.seasons.some((s) => s.year === newYear)) {
+			error = L(`Seizoen ${newYear} bestaat al.`, `Season ${newYear} already exists.`);
+			return;
 		}
+		loading = true;
+		const res = await send('seasons', 'POST', { year: newYear, name: `Season ${newYear}` });
+		if (res?.ok) {
+			await invalidateAll();
+			newYear = data.seasons[0].year + 1;
+		} else error = noConnection();
+		loading = false;
 	}
+
+	async function activate(season: { id: number; year: number }) {
+		if (!confirm(L(`Seizoen ${season.year} starten? Iedereen logt vanaf nu in ${season.year}. Het vorige seizoen blijft te bekijken.`, `Start season ${season.year}? From now on everyone logs in ${season.year}. The previous season can still be viewed.`))) return;
+		loading = true;
+		error = '';
+		const res = await send('seasons', 'PUT', { id: season.id });
+		if (res?.ok) await invalidateAll();
+		else error = noConnection();
+		loading = false;
+	}
+
+	// PINs of the tracker and the admin
+	let pins = $state({ tracker: '', admin: '' });
+	let pinMessage = $state<{ type: 'tracker' | 'admin'; ok: boolean; text: string } | null>(null);
+
+	async function changePin(event: SubmitEvent, type: 'tracker' | 'admin') {
+		event.preventDefault();
+		loading = true;
+		pinMessage = null;
+		const res = await send('pins', 'PUT', { type, newPin: pins[type] });
+		if (!res?.ok) {
+			pinMessage = {
+				type,
+				ok: false,
+				text: res?.status === 400 ? L('Deze PIN is al in gebruik of te kort. Kies een andere.', 'This PIN is already in use or too short. Choose another one.') : noConnection()
+			};
+		} else if (type === 'tracker') {
+			pinMessage = { type, ok: true, text: L('De PIN van de tracker is gewijzigd.', 'The tracker PIN has been changed.') };
+		} else {
+			pinMessage = { type, ok: true, text: L('Je PIN is gewijzigd. Je gaat nu naar het inlogscherm.', 'Your PIN has been changed. You are going to the login screen.') };
+			setTimeout(() => (location.href = `${base}/`), 2000);
+		}
+		if (res?.ok) pins[type] = '';
+		loading = false;
+	}
+
+	const pinForms = $derived([
+		{
+			type: 'tracker' as const,
+			label: L('Nieuwe PIN voor de tracker', 'New tracker PIN'),
+			help: L('Voor als iemand anders de logs gaat bijhouden. Wie al is ingelogd, blijft ingelogd tot diegene uitlogt.', 'For when someone else takes over the tracking. Anyone already logged in stays logged in until they log out.')
+		},
+		{
+			type: 'admin' as const,
+			label: L('Nieuwe PIN voor de beheerder', 'New admin PIN'),
+			help: L('Dit is je eigen PIN. Na het wijzigen log je opnieuw in.', 'This is your own PIN. You log in again after changing it.')
+		}
+	]);
 </script>
 
+<PageHeader
+	title={L('Seizoenen', 'Seasons')}
+	subtitle={L('Elk jaar een nieuw seizoen. Nieuwe logs gaan naar het actieve seizoen.', 'A new season every year. New entries go to the active season.')}
+	seasonMenu={false}
+/>
+
 <div class="space-y-6">
-	<div class="bg-white rounded-2xl shadow-lg p-6">
-		<h1 class="text-2xl font-bold text-gray-800">📅 Season Management</h1>
-		<p class="text-gray-500 mt-1">Admin-only: Switch seasons and create new ones</p>
-		<a
-			href="{base}/admin/entries"
-			class="inline-flex items-center gap-2 mt-3 px-3 py-2 bg-indigo-100 text-indigo-700 rounded-lg text-sm font-medium hover:bg-indigo-200 transition-colors"
-		>
-			📝 Go to Entry Management
-		</a>
-		<a
-			href="{base}/admin/telemetry"
-			class="inline-flex items-center gap-2 mt-3 ml-2 px-3 py-2 bg-emerald-100 text-emerald-700 rounded-lg text-sm font-medium hover:bg-emerald-200 transition-colors"
-		>
-			📈 Refresh Telemetry
-		</a>
-	</div>
-
-	<!-- Current Season -->
-	{#if data.activeSeason}
-		<div class="bg-green-50 border border-green-200 rounded-xl p-4">
-			<div class="flex items-center gap-2">
-				<span class="text-green-600 text-xl">✓</span>
-				<div>
-					<div class="font-semibold text-green-800">Active Season</div>
-					<div class="text-green-700">{data.activeSeason.name} ({data.activeSeason.year})</div>
-				</div>
-			</div>
-		</div>
-	{:else}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
-			No active season selected. Please activate one below.
-		</div>
-	{/if}
-
-	<!-- All Seasons -->
-	<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-		<div class="bg-gray-50 px-4 py-3 border-b">
-			<h2 class="font-semibold text-gray-700">All Seasons</h2>
-		</div>
-		
-		<div class="divide-y">
-			{#each data.seasons || [] as season}
-				<div class="px-4 py-3 flex items-center justify-between">
-					<div>
-						<div class="font-medium text-gray-800">{season.name}</div>
-						<div class="text-sm text-gray-500">Year: {season.year}</div>
-					</div>
-					<div class="flex items-center gap-2">
-						{#if season.is_active}
-							<span class="px-3 py-1 bg-green-100 text-green-700 rounded-full text-sm font-medium">
-								Active
-							</span>
-						{:else}
-							<button
-								onclick={() => setActiveSeason(season.id)}
-								disabled={loading}
-								class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-lg text-sm hover:bg-indigo-200 disabled:opacity-50 transition-colors"
-							>
-								Set Active
-							</button>
-						{/if}
-					</div>
-				</div>
-			{/each}
-
-			{#if !data.seasons?.length}
-				<div class="px-4 py-8 text-center text-gray-500">
-					No seasons yet. Create one below.
-				</div>
-			{/if}
-		</div>
-	</div>
-
-	<!-- Create New Season -->
-	<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-		<div class="bg-indigo-50 px-4 py-3 border-b">
-			<h2 class="font-semibold text-indigo-800">➕ Create New Season</h2>
-		</div>
-		
-		<form onsubmit={(e) => { e.preventDefault(); createSeason(); }} class="p-4 space-y-4">
-			<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-				<div>
-					<label for="year" class="block text-sm font-medium text-gray-700 mb-1">Year</label>
-					<input
-						type="number"
-						id="year"
-						bind:value={newYear}
-						min="2020"
-						max="2100"
-						class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-						disabled={loading}
-					/>
-				</div>
-				<div>
-					<label for="name" class="block text-sm font-medium text-gray-700 mb-1">Name</label>
-					<input
-						type="text"
-						id="name"
-						bind:value={newName}
-						placeholder="Season 2027"
-						class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-						disabled={loading}
-					/>
-				</div>
-			</div>
-
-			{#if error}
-				<div class="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">
-					{error}
-				</div>
-			{/if}
-
-			<button
-				type="submit"
-				disabled={loading || !newName.trim()}
-				class="w-full py-2 bg-indigo-600 text-white font-semibold rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-			>
-				{loading ? 'Creating...' : 'Create Season'}
-			</button>
-		</form>
-	</div>
-
-	<div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-800 text-sm">
-		<strong>ℹ️ Note:</strong> Each year's tracker will use the active season. Switching seasons allows future trackers to manage their own year's data.
-	</div>
-
-	<!-- PIN Management -->
-	<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-		<button
-			onclick={() => showPinSection = !showPinSection}
-			class="w-full bg-gray-50 px-4 py-3 border-b flex items-center justify-between hover:bg-gray-100 transition-colors"
-		>
-			<h2 class="font-semibold text-gray-700">🔐 PIN Management</h2>
-			<span class="text-gray-400">{showPinSection ? '▲' : '▼'}</span>
-		</button>
-		
-		{#if showPinSection}
-			<div class="p-4 space-y-4">
-				{#if pinError}
-					<div class="bg-red-50 border border-red-200 rounded-lg p-3 text-red-700 text-sm">
-						{pinError}
-					</div>
-				{/if}
-				
-				{#if pinSuccess}
-					<div class="bg-green-50 border border-green-200 rounded-lg p-3 text-green-700 text-sm">
-						{pinSuccess}
-					</div>
-				{/if}
-
-				<!-- Change Tracker PIN -->
-				<div class="p-4 bg-indigo-50 rounded-lg">
-					<h3 class="font-medium text-indigo-800 mb-2">Change Tracker PIN</h3>
-					<p class="text-sm text-indigo-600 mb-3">
-						Use this when handing off tracking duties to someone else. The old tracker will no longer be able to access the tracker interface.
-					</p>
-					<div class="flex gap-2">
-						<input
-							type="password"
-							bind:value={newTrackerPin}
-							placeholder="New Tracker PIN (min 4 chars)"
-							class="flex-1 px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-							disabled={loading}
-						/>
-						<button
-							onclick={() => changePin('tracker')}
-							disabled={loading || newTrackerPin.length < 4}
-							class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
-						>
-							Update
-						</button>
-					</div>
-				</div>
-
-				<!-- Change Admin PIN -->
-				<div class="p-4 bg-amber-50 rounded-lg">
-					<h3 class="font-medium text-amber-800 mb-2">Change Admin PIN</h3>
-					<p class="text-sm text-amber-600 mb-3">
-						⚠️ You will be logged out and need to log in with the new PIN.
-					</p>
-					<div class="flex gap-2">
-						<input
-							type="password"
-							bind:value={newAdminPin}
-							placeholder="New Admin PIN (min 4 chars)"
-							class="flex-1 px-3 py-2 border rounded-lg focus:border-amber-500 focus:outline-none"
-							disabled={loading}
-						/>
-						<button
-							onclick={() => changePin('admin')}
-							disabled={loading || newAdminPin.length < 4}
-							class="px-4 py-2 bg-amber-600 text-white rounded-lg hover:bg-amber-700 disabled:opacity-50 transition-colors"
-						>
-							Update
-						</button>
-					</div>
-				</div>
-
-				<div class="text-sm text-gray-500">
-					<strong>Handoff process:</strong>
-					<ol class="list-decimal list-inside mt-1 space-y-1">
-						<li>Change the Tracker PIN here</li>
-						<li>Share the new PIN with the new tracker only</li>
-						<li>The old tracker's access is immediately revoked</li>
-					</ol>
-				</div>
-			</div>
+	<section class="card p-4 sm:p-5">
+		<h2 class="text-lg font-bold">{L('Alle seizoenen', 'All seasons')}</h2>
+		{#if !active}
+			<p class="mt-2 rounded-lg bg-danger-50 text-danger-800 px-3 py-2.5 text-sm">
+				{data.seasons.length > 0
+					? L('Er is geen actief seizoen, dus niemand kan loggen. Start er hieronder een.', 'There is no active season, so nobody can log. Start one below.')
+					: L('Er is nog geen seizoen. Maak hieronder het eerste aan.', 'There is no season yet. Create the first one below.')}
+			</p>
 		{/if}
-	</div>
+		<ul class="divide-y">
+			{#each data.seasons as season (season.id)}
+				<li class="py-3 flex items-center gap-3 min-h-16">
+					<div class="flex-1 min-w-0">
+						<h3 class="score text-xl">{season.year}</h3>
+						{#if seasonName(season) !== L(`Seizoen ${season.year}`, `Season ${season.year}`)}<p class="text-sm text-gray-600">{season.name}</p>{/if}
+					</div>
+					{#if season.is_active}
+						<span class="rounded-lg bg-brand-50 text-brand-700 font-semibold px-3 py-1.5">{L('Actief', 'Active')}</span>
+					{:else}
+						<button type="button" onclick={() => activate(season)} disabled={loading} class="btn btn-quiet" aria-label={L(`Seizoen ${season.year} actief maken`, `Make season ${season.year} active`)}>
+							{L('Maak actief', 'Make active')}
+						</button>
+					{/if}
+				</li>
+			{/each}
+		</ul>
+
+		<form onsubmit={createSeason} novalidate class="border-t pt-4">
+			<div class="flex items-end gap-2">
+				<label class="text-sm font-medium">
+					{L('Nieuw seizoen', 'New season')}
+					<input type="number" inputmode="numeric" bind:value={newYear} min="2020" max="2100" class="field mt-1 !w-28" />
+				</label>
+				<button type="submit" disabled={loading} class="btn btn-solid">{L('Aanmaken', 'Create')}</button>
+			</div>
+			<p class="mt-2 text-sm text-gray-600">{L('Een nieuw seizoen begint pas als je het actief maakt.', 'A new season only starts once you make it active.')}</p>
+			{#if error}<p role="alert" class="mt-2 text-sm text-danger-600">{error}</p>{/if}
+		</form>
+	</section>
+
+	<section class="card p-4 sm:p-5">
+		<h2 class="text-lg font-bold">{L('PIN’s', 'PINs')}</h2>
+		<p class="mt-1 text-sm text-gray-700">{L('Minstens 4 tekens. De PIN’s van deelnemers maakt de tracker bij Instellingen.', 'At least 4 characters. The tracker creates the players’ PINs in Settings.')}</p>
+		<div class="divide-y">
+			{#each pinForms as form (form.type)}
+				<form onsubmit={(e) => changePin(e, form.type)} class="py-4 last:pb-0">
+					<label for="pin-{form.type}" class="font-semibold">{form.label}</label>
+					<p class="text-sm text-gray-600">{form.help}</p>
+					<div class="mt-2 flex gap-2 max-w-md">
+						<input id="pin-{form.type}" type="password" autocomplete="new-password" bind:value={pins[form.type]} minlength="4" class="field min-w-0" />
+						<button type="submit" disabled={loading || pins[form.type].length < 4} class="btn btn-solid">{L('Wijzigen', 'Change')}</button>
+					</div>
+					{#if pinMessage?.type === form.type}
+						<p role={pinMessage.ok ? 'status' : 'alert'} class="mt-2 text-sm {pinMessage.ok ? 'text-brand-700' : 'text-danger-600'}">{pinMessage.text}</p>
+					{/if}
+				</form>
+			{/each}
+		</div>
+	</section>
+
+	<p class="text-sm text-gray-600">
+		<a href="{base}/admin/telemetry" class="underline underline-offset-2 inline-flex items-center min-h-11">{L('Technische metingen van het startscherm', 'Technical measurements of the home screen')}</a>
+	</p>
 </div>

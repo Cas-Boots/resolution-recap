@@ -9,7 +9,7 @@ export const GET: RequestHandler = async ({ url, locals }) => {
 	const deny = checkAuth(locals, 'tracker', 'admin');
 	if (deny) return deny;
 
-	const { season, error } = getSeasonOrError();
+	const { season, error } = getSeasonOrError(locals);
 	if (error) return error;
 
 	const stats = url.searchParams.get('stats') === 'true';
@@ -27,7 +27,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const deny = checkAuth(locals, 'tracker');
 	if (deny) return deny;
 
-	const { season, error } = getSeasonOrError();
+	const { season, error } = getSeasonOrError(locals);
 	if (error) return error;
 
 	const parsed = v.safeParse(CountryCreateSchema, await request.json());
@@ -42,7 +42,7 @@ export const DELETE: RequestHandler = async ({ url, locals }) => {
 	const deny = checkAuth(locals, 'tracker');
 	if (deny) return deny;
 
-	const { season, error } = getSeasonOrError();
+	const { season, error } = getSeasonOrError(locals);
 	if (error) return error;
 
 	const personId = parseInt(url.searchParams.get('personId') || '0');

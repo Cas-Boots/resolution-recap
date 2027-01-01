@@ -1,6 +1,17 @@
 import type { Handle, HandleServerError } from '@sveltejs/kit';
 import os from 'os';
-import { verifyRole, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
+import { base } from '$app/paths';
+import { isRedirect, redirect } from '@sveltejs/kit';
+import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
+import { getPersonPinFingerprint } from '$lib/server/db';
+import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
+
+// The only pages and endpoints a participant can reach; everything else shows other people's data
+const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/health', '/ping'];
+
+function participantMayAccess(pathname: string): boolean {
+	return PARTICIPANT_PATHS.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
+}
 
 // Log network interfaces at startup
 function logNetworkInterfaces() {
@@ -99,7 +110,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 
 		const authCookie = event.cookies.get(AUTH_COOKIE);
-		const role = verifyRole(authCookie);
+		let session = verifySession(authCookie);
+		if (session?.role === 'participant' && getPersonPinFingerprint(session.personId!) !== session.pinFingerprint) {
+			session = undefined;
+		}
+		const role = session?.role;
 		if (authCookie && !role) {
 			// Only clear a cookie that is actually present and invalid. Clearing on a
 			// missing cookie wiped valid logins whenever a request arrived without it.
@@ -110,8 +125,26 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.cookies.set(AUTH_COOKIE, authCookie!, authCookieOptions());
 		}
 		event.locals.role = role;
+		event.locals.personId = session?.personId;
+		const viewSeasonId = Number(event.cookies.get(VIEW_SEASON_COOKIE));
+		if ((role === 'tracker' || role === 'admin') && Number.isInteger(viewSeasonId) && viewSeasonId > 0) {
+			event.locals.viewSeasonId = viewSeasonId;
+		}
 
-		const response = await resolve(event);
+		if (role === 'participant' && !participantMayAccess(event.url.pathname)) {
+			if (event.url.pathname.startsWith(`${base}/api/`)) {
+				return new Response(JSON.stringify({ error: 'Unauthorized' }), {
+					status: 401,
+					headers: { 'Content-Type': 'application/json' }
+				});
+			}
+			redirect(302, `${base}/log`);
+		}
+
+		event.locals.locale = event.cookies.get('locale') === 'en' ? 'en' : 'nl';
+		const response = await resolve(event, {
+			transformPageChunk: ({ html }) => html.replace('<html lang="nl">', `<html lang="${event.locals.locale}">`)
+		});
 		
 		// Log response
 		if (process.env.NODE_ENV === 'production') {
@@ -121,6 +154,7 @@ export const handle: Handle = async ({ event, resolve }) => {
 
 		return response;
 	} catch (error) {
+		if (isRedirect(error)) throw error;
 		const duration = Date.now() - startTime;
 		console.error(`[${requestId}] ✖ ERROR after ${duration}ms:`, error);
 		console.error(`[${requestId}] Stack:`, (error as Error).stack);

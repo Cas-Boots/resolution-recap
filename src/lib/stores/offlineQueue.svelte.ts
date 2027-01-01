@@ -8,6 +8,7 @@ interface QueuedEntry {
 	entryDate: string;
 	notes?: string;
 	tags?: string;
+	photo?: string;
 	timestamp: number;
 	attempts?: number;
 }
@@ -151,13 +152,17 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 						metricId: entry.metricId,
 						entryDate: entry.entryDate,
 						notes: entry.notes,
-						tags: entry.tags
+						tags: entry.tags,
+						photo: entry.photo
 					})
 				});
 
 				if (res.ok) {
 					await removeFromQueue(entry.id);
 					synced++;
+				} else if (res.status === 401 || res.status === 403) {
+					// Logged out, or somebody else is logged in on this device: keep it for its owner
+					failed++;
 				} else if (res.status >= 400 && res.status < 500) {
 					const updated = { ...entry, attempts: (entry.attempts ?? 0) + 1 };
 					if (updated.attempts >= MAX_ATTEMPTS) {
@@ -175,7 +180,8 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 		}
 
 		const remaining = await getPendingEntries();
-		if (remaining.length > 0 && navigator.onLine) {
+		// Only go again for entries queued meanwhile; failed ones wait for the next sync
+		if (failed === 0 && remaining.length > 0 && navigator.onLine) {
 			syncInFlight = null;
 			return syncPendingEntries().then(r => ({ synced: synced + r.synced, failed: failed + r.failed }));
 		}
@@ -233,7 +239,8 @@ export async function createEntryWithOfflineFallback(
 	metricId: number,
 	entryDate: string,
 	notes?: string,
-	tags?: string
+	tags?: string,
+	photo?: string
 ): Promise<{ success: boolean; offline: boolean; data?: unknown }> {
 	if (!browser) return { success: false, offline: false };
 
@@ -242,7 +249,7 @@ export async function createEntryWithOfflineFallback(
 			const res = await fetch(`${base}/api/entries`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId, metricId, entryDate, notes, tags })
+				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photo })
 			});
 			if (res.ok) {
 				const data = await res.json();
@@ -256,6 +263,6 @@ export async function createEntryWithOfflineFallback(
 		}
 	}
 
-	await queueEntry({ personId, metricId, entryDate, notes, tags });
+	await queueEntry({ personId, metricId, entryDate, notes, tags, photo });
 	return { success: true, offline: true };
 }

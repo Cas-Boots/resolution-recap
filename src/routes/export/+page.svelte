@@ -2,307 +2,225 @@
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { translateMetric } from '$lib/i18n';
+	import { metricEmoji } from '$lib/metrics';
+	import { canonicalSportTag, findSport } from '$lib/sports';
+	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import Download from '@lucide/svelte/icons/download';
+	import Printer from '@lucide/svelte/icons/printer';
 
-	interface Props {
-		data: PageData;
+	let { data }: { data: PageData } = $props();
+
+	const person = $derived(data.people.find((p) => p.id === data.selectedPersonId));
+	const year = $derived(data.season?.year ?? 0);
+
+	type Metric = PageData['metrics'][number];
+	const label = (metric: Metric) => translateMetric(metric.name, getLocale(), metric.name_nl);
+	const countOf = (personId: number, metricId: number) => data.stats.find((s) => s.person_id === personId && s.metric_id === metricId)?.count ?? 0;
+	const goalOf = (personId: number, metricId: number) => data.goals.find((g) => g.person_id === personId && g.metric_id === metricId)?.target ?? null;
+
+	// Most workouts first
+	const everyone = $derived([...data.people].sort((a, b) => countOf(b.id, data.metrics[0]?.id) - countOf(a.id, data.metrics[0]?.id)));
+
+	const monthName = (index: number) => new Intl.DateTimeFormat(getDateLocale(), { month: 'long' }).format(new Date(2026, index, 1));
+	const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
+	// The server gives the best day and month as English names
+	const ENGLISH_DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+	const dayName = (english: string) => new Intl.DateTimeFormat(getDateLocale(), { weekday: 'long' }).format(new Date(2026, 1, 1 + ENGLISH_DAYS.indexOf(english)));
+	const englishMonth = (english: string) => new Date(`${english} 1, 2026`).getMonth();
+
+	const records = $derived(
+		person
+			? data.metrics.flatMap((metric) => {
+					const streak = data.streaks[metric.id]?.find((s) => s.person_id === person.id);
+					if (!streak || streak.total_entries === 0) return [];
+					const rows: [string, string][] = [];
+					if (streak.longest_daily_streak > 1) rows.push([L('Langste reeks', 'Longest streak'), L(`${streak.longest_daily_streak} dagen op rij`, `${streak.longest_daily_streak} days in a row`)]);
+					if (streak.longest_weekly_streak > 1) rows.push([L('Weken op rij', 'Weeks in a row'), String(Math.min(52, streak.longest_weekly_streak))]);
+					if (streak.busiest_day) rows.push([L('Vaakst op', 'Most often on'), dayName(streak.busiest_day)]);
+					if (streak.busiest_month) rows.push([L('Beste maand', 'Best month'), monthName(englishMonth(streak.busiest_month))]);
+					return [{ metric, rows }];
+				})
+			: []
+	);
+
+	const monthCount = (month: number, metricId: number) =>
+		data.monthly.find((m) => m.person_id === person?.id && m.metric_id === metricId && m.month === `${year}-${String(month + 1).padStart(2, '0')}`)?.count ?? 0;
+
+	function select(id: number | null) {
+		void goto(`${base}/export${id ? `?person=${id}` : ''}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
-	let { data }: Props = $props();
-
-	let selectedPerson = $state(data.selectedPersonId);
-
-	const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-
-	// Group stats by person
-	const personStats = $derived.by(() => {
-		if (!data.stats) return new Map();
-		const grouped = new Map<number, { name: string; emoji: string; total: number; metrics: Record<string, number> }>();
-		
-		for (const stat of data.stats) {
-			if (!grouped.has(stat.person_id)) {
-				grouped.set(stat.person_id, { name: stat.person_name, emoji: stat.person_emoji, total: 0, metrics: {} });
-			}
-			const person = grouped.get(stat.person_id)!;
-			person.total += stat.count;
-			person.metrics[stat.metric_name] = stat.count;
-		}
-		
-		return grouped;
-	});
-
-	// Get monthly data for selected person
-	const personMonthlyData = $derived.by(() => {
-		if (!selectedPerson || !data.monthlyStats) return [];
-		const person = data.people?.find(p => p.id === selectedPerson);
-		if (!person) return [];
-		
-		return data.monthlyStats.filter(s => s.person_name === person.name);
-	});
-
-	// Get streaks for selected person
-	const personStreaks = $derived.by(() => {
-		if (!selectedPerson || !data.streaks || !data.metrics) return [];
-		
-		return data.metrics.map(metric => {
-			const streakData = data.streaks[metric.id]?.find(s => s.person_id === selectedPerson);
-			return {
-				metric,
-				streaks: streakData || null
-			};
-		});
-	});
-
-	// Get goals for selected person
-	const personGoals = $derived.by(() => {
-		if (!selectedPerson || !data.goals) return [];
-		return data.goals.filter(g => g.person_id === selectedPerson);
-	});
-
-	function selectPerson(id: number) {
-		selectedPerson = id;
-		void goto(`${base}/export?person=${id}`, { replaceState: true, noScroll: true, keepFocus: true });
-	}
-
-	function printPage() {
-		window.print();
-	}
-
-	function downloadCSV() {
-		if (!data.entries) return;
-		
-		const headers = ['Date', 'Person', 'Metric', 'Notes'];
-		const rows = data.entries.map(e => [
-			e.entry_date,
-			e.person_name,
-			e.metric_name,
-			e.notes || ''
-		]);
-		
-		const csv = [headers, ...rows].map(row => row.map(cell => `"${cell}"`).join(',')).join('\n');
-		const blob = new Blob([csv], { type: 'text/csv' });
-		const url = URL.createObjectURL(blob);
+	function downloadCsv() {
+		const t = getT();
+		const sportName = (tags: string | null) => {
+			if (!tags) return '';
+			const sport = findSport(canonicalSportTag(tags));
+			return sport ? t.sports[sport.translationKey] : tags;
+		};
+		const metricName = (name: string) => {
+			const metric = data.metrics.find((m) => m.name === name);
+			return metric ? label(metric) : name;
+		};
+		const rows = [
+			[L('Datum', 'Date'), L('Naam', 'Name'), L('Wat', 'What'), L('Sport', 'Sport'), L('Notitie', 'Note')],
+			...data.entries.map((e) => [e.entry_date, e.person_name, metricName(e.metric_name), sportName(e.tags), e.notes ?? ''])
+		];
+		// A cell that starts with = + - or @ would run as a formula in a spreadsheet
+		const cell = (value: string) => `"${(/^[=+\-@]/.test(value) ? `'${value}` : value).replaceAll('"', '""')}"`;
+		// Dutch Excel expects semicolons; the byte order mark keeps accents intact
+		const csv = '\ufeff' + rows.map((row) => row.map(cell).join(L(';', ','))).join('\r\n');
+		const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
 		const a = document.createElement('a');
 		a.href = url;
-		a.download = `resolution-recap-${data.season?.year || 'export'}.csv`;
+		a.download = `recap-${year}.csv`;
 		a.click();
 		URL.revokeObjectURL(url);
 	}
 </script>
 
-<svelte:head>
-	<style>
-		@media print {
-			body { 
-				-webkit-print-color-adjust: exact !important;
-				print-color-adjust: exact !important;
-			}
-			.no-print { display: none !important; }
-			.print-break { page-break-before: always; }
-		}
-	</style>
-</svelte:head>
+<PageHeader
+	title={L('Exporteren', 'Export')}
+	subtitle={L('Print een jaaroverzicht of open alle logs in Excel.', 'Print a yearly overview or open all entries in Excel.')}
+>
+	{#snippet actions()}
+		{#if data.entries.length > 0}
+			<button type="button" onclick={() => window.print()} class="on-field"><Printer size={18} aria-hidden="true" />{L('Printen', 'Print')}</button>
+			<button type="button" onclick={downloadCsv} class="on-field"><Download size={18} aria-hidden="true" />{L('Excel (CSV)', 'Excel (CSV)')}</button>
+		{/if}
+	{/snippet}
+</PageHeader>
 
-<div class="min-h-screen bg-gray-100 p-4 print:bg-white print:p-0">
-	{#if data.authorized === false}
-		<div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8 text-center">
-			<div class="text-6xl mb-4">🔒</div>
-			<p class="text-gray-500">Please log in to view export.</p>
-		</div>
-	{:else}
-	<!-- Header - no print -->
-	<div class="no-print max-w-4xl mx-auto mb-6">
-		<div class="bg-white rounded-xl shadow-lg p-4 flex items-center justify-between">
-			<a href="{base}/stats" class="text-indigo-600 hover:text-indigo-800 flex items-center gap-2">
-				← Back to Stats
-			</a>
-			<h1 class="text-xl font-bold text-gray-800">📄 Export & Print</h1>
-			<div class="flex gap-2">
-				<button
-					onclick={downloadCSV}
-					class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
-				>
-					📥 Download CSV
-				</button>
-				<button
-					onclick={printPage}
-					class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
-				>
-					🖨️ Print
-				</button>
-			</div>
-		</div>
+{#snippet amount(count: number, goal: number | null)}
+	<span class="font-bold">{count}</span>{#if goal}<span class="text-gray-600">{' '}{L(`van ${goal}`, `of ${goal}`)}</span>{/if}
+{/snippet}
+
+{#if !data.season}
+	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. The admin can create one.')}</p>
+{:else if data.entries.length === 0}
+	<div class="card p-5">
+		<h2 class="text-lg font-bold">{L(`In ${year} is nog niets gelogd`, `Nothing has been logged in ${year} yet`)}</h2>
+		<p class="mt-1 text-gray-600">{L('Kies bovenaan een vorig jaar om dat te printen of te downloaden.', 'Choose an earlier year at the top to print or download it.')}</p>
+	</div>
+{:else}
+	<div class="print:hidden flex flex-wrap gap-2 mb-5" role="group" aria-label={L('Overzicht van', 'Overview of')}>
+		<button type="button" class="chip" aria-pressed={!person} onclick={() => select(null)}>{L('Iedereen', 'Everyone')}</button>
+		{#each data.people as p (p.id)}
+			<button type="button" class="chip" aria-pressed={person?.id === p.id} onclick={() => select(p.id)}>{p.emoji} {p.name}</button>
+		{/each}
 	</div>
 
-	{#if !data.season}
-		<div class="max-w-4xl mx-auto bg-yellow-50 border border-yellow-200 rounded-xl p-8 text-center text-yellow-800">
-			No active season found.
-		</div>
-	{:else}
-		<!-- Person selector - no print -->
-		<div class="no-print max-w-4xl mx-auto mb-6">
-			<div class="bg-white rounded-xl shadow p-4">
-				<h2 class="text-sm font-medium text-gray-600 mb-3">Select person for detailed view:</h2>
-				<div class="flex flex-wrap gap-2">
-					{#each data.people || [] as person}
-						<button
-							onclick={() => selectPerson(person.id)}
-							class="px-4 py-2 rounded-lg font-medium transition-colors {selectedPerson === person.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}"
-						>
-							{person.emoji} {person.name}
-						</button>
+	<article class="report card p-4 sm:p-6 space-y-7">
+		{#if !person}
+			<h2 class="text-2xl font-extrabold">{L(`Het jaar ${year}`, `The year ${year}`)}</h2>
+			<table class="w-full">
+				<thead>
+					<tr class="border-b text-left text-sm">
+						<th scope="col" class="py-2 pr-3">{L('Naam', 'Name')}</th>
+						{#each data.metrics as metric (metric.id)}<th scope="col" class="py-2 pl-3 text-right">{label(metric)}</th>{/each}
+					</tr>
+				</thead>
+				<tbody class="divide-y">
+					{#each everyone as p (p.id)}
+						<tr>
+							<th scope="row" class="py-3 pr-3 text-left font-semibold">{p.emoji} {p.name}</th>
+							{#each data.metrics as metric (metric.id)}
+								<td class="py-3 pl-3 text-right">{@render amount(countOf(p.id, metric.id), goalOf(p.id, metric.id))}</td>
+							{/each}
+						</tr>
+					{/each}
+				</tbody>
+				<tfoot>
+					<tr class="border-t-2 border-gray-300">
+						<th scope="row" class="py-3 pr-3 text-left">{L('Samen', 'Together')}</th>
+						{#each data.metrics as metric (metric.id)}
+							<td class="py-3 pl-3 text-right font-bold">{data.people.reduce((sum, p) => sum + countOf(p.id, metric.id), 0)}</td>
+						{/each}
+					</tr>
+				</tfoot>
+			</table>
+		{:else}
+			<h2 class="text-2xl font-extrabold">{person.emoji} {L(`Het jaar ${year} van ${person.name}`, `${person.name}'s ${year}`)}</h2>
+
+			<dl class="flex flex-wrap gap-x-10 gap-y-5">
+				{#each data.metrics as metric (metric.id)}
+					{@const count = countOf(person.id, metric.id)}
+					{@const goal = goalOf(person.id, metric.id)}
+					<div>
+						<dt class="text-sm text-gray-600">{metricEmoji(metric.name, metric.emoji)} {label(metric)}</dt>
+						<dd>
+							<span class="score text-4xl">{count}</span>
+							{#if goal}<p class="text-sm text-gray-700">{count >= goal ? L(`Doel van ${goal} gehaald`, `Reached the goal of ${goal}`) : L(`Doel: ${goal}`, `Goal: ${goal}`)}</p>{/if}
+						</dd>
+					</div>
+				{/each}
+			</dl>
+
+			{#if records.length > 0}
+				<div class="grid sm:grid-cols-2 print:grid-cols-2 gap-x-10 gap-y-6">
+					{#each records as { metric, rows } (metric.id)}
+						<section class="break-inside-avoid">
+							<h3 class="font-bold">{label(metric)}</h3>
+							<dl class="divide-y">
+								{#each rows as [name, value]}
+									<div class="py-2 flex justify-between gap-3"><dt class="text-gray-600">{name}</dt><dd class="font-semibold text-right">{value}</dd></div>
+								{/each}
+							</dl>
+						</section>
 					{/each}
 				</div>
-			</div>
-		</div>
 
-		{#if selectedPerson}
-			{@const person = data.people?.find(p => p.id === selectedPerson)}
-			{@const stats = personStats.get(selectedPerson)}
-			
-			{#if person && stats}
-				<!-- Printable Summary -->
-				<div class="max-w-4xl mx-auto space-y-6">
-					<!-- Header -->
-					<div class="bg-white rounded-xl shadow-lg p-8 text-center print:shadow-none print:border print:border-gray-300">
-						<div class="text-6xl mb-4">{person.emoji}</div>
-						<h1 class="text-3xl font-bold text-gray-800">{person.name}'s Year in Review</h1>
-						<p class="text-gray-500 mt-2">{data.season.name}</p>
-					</div>
-
-					<!-- Summary Stats -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
-						<h2 class="text-xl font-bold text-gray-800 mb-4">📊 Summary</h2>
-						<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-							<div class="text-center p-4 bg-indigo-50 rounded-lg">
-								<div class="text-3xl font-bold text-indigo-600">{stats.total}</div>
-								<div class="text-sm text-gray-600">Total Entries</div>
-							</div>
-							{#each data.metrics || [] as metric}
-								<div class="text-center p-4 bg-gray-50 rounded-lg">
-									<div class="text-xl">{metric.emoji}</div>
-									<div class="text-2xl font-bold text-gray-800">{stats.metrics[metric.name] || 0}</div>
-									<div class="text-sm text-gray-600">{metric.name}</div>
-								</div>
-							{/each}
-						</div>
-					</div>
-
-					<!-- Goals Progress -->
-					{#if personGoals.length > 0}
-						<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
-							<h2 class="text-xl font-bold text-gray-800 mb-4">🎯 Goals</h2>
-							<div class="space-y-4">
-								{#each personGoals as goal}
-									{@const metric = data.metrics?.find(m => m.id === goal.metric_id)}
-									{@const current = stats.metrics[metric?.name || ''] || 0}
-									{@const percent = Math.min(100, Math.round((current / goal.target) * 100))}
-									<div>
-										<div class="flex justify-between mb-1">
-											<span class="font-medium">{metric?.emoji} {metric?.name}</span>
-											<span class="text-gray-600">{current} / {goal.target}</span>
-										</div>
-										<div class="h-4 bg-gray-200 rounded-full overflow-hidden">
-											<div 
-												class="h-full {percent >= 100 ? 'bg-green-500' : 'bg-indigo-500'}"
-												style="width: {percent}%"
-											></div>
-										</div>
-									</div>
-								{/each}
-							</div>
-						</div>
-					{/if}
-
-					<!-- Streaks & Records -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300 print-break">
-						<h2 class="text-xl font-bold text-gray-800 mb-4">🔥 Streaks & Records</h2>
-						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
-							{#each personStreaks as { metric, streaks }}
-								{#if streaks && streaks.total_entries > 0}
-									<div class="p-4 bg-orange-50 rounded-lg">
-										<div class="flex items-center gap-2 mb-2">
-											<span class="text-xl">{metric.emoji}</span>
-											<span class="font-medium">{metric.name}</span>
-										</div>
-										<div class="space-y-1 text-sm">
-											<div class="flex justify-between">
-												<span class="text-gray-600">Total entries:</span>
-												<span class="font-medium">{streaks.total_entries}</span>
-											</div>
-											{#if streaks.longest_daily_streak > 1}
-												<div class="flex justify-between">
-													<span class="text-gray-600">Longest daily streak:</span>
-													<span class="font-medium">{streaks.longest_daily_streak} days</span>
-												</div>
-											{/if}
-											{#if streaks.longest_weekly_streak > 1}
-												<div class="flex justify-between">
-													<span class="text-gray-600">Longest weekly streak:</span>
-													<span class="font-medium">{streaks.longest_weekly_streak} weeks</span>
-												</div>
-											{/if}
-											{#if streaks.busiest_day}
-												<div class="flex justify-between">
-													<span class="text-gray-600">Favorite day:</span>
-													<span class="font-medium">{streaks.busiest_day}</span>
-												</div>
-											{/if}
-											{#if streaks.busiest_month}
-												<div class="flex justify-between">
-													<span class="text-gray-600">Best month:</span>
-													<span class="font-medium">{streaks.busiest_month}</span>
-												</div>
-											{/if}
-										</div>
-									</div>
-								{/if}
-							{/each}
-						</div>
-					</div>
-
-					<!-- Monthly Breakdown -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
-						<h2 class="text-xl font-bold text-gray-800 mb-4">📅 Monthly Breakdown</h2>
-						<div class="overflow-x-auto">
-							<table class="w-full text-sm">
-								<thead>
-									<tr class="border-b">
-										<th class="text-left py-2 px-3">Month</th>
-										{#each data.metrics || [] as metric}
-											<th class="text-center py-2 px-3">{metric.emoji}</th>
-										{/each}
-										<th class="text-center py-2 px-3">Total</th>
-									</tr>
-								</thead>
-								<tbody>
-									{#each Array.from({ length: 12 }, (_, i) => `${data.season?.year}-${(i + 1).toString().padStart(2, '0')}`) as month, i}
-										{@const monthData = personMonthlyData.filter(m => m.month === month)}
-										{@const monthTotal = monthData.reduce((sum, m) => sum + m.count, 0)}
-										<tr class="border-b {i % 2 === 0 ? 'bg-gray-50' : ''}">
-											<td class="py-2 px-3 font-medium">{monthNames[i]}</td>
-											{#each data.metrics || [] as metric}
-												{@const count = monthData.find(m => m.metric_name === metric.name)?.count || 0}
-												<td class="text-center py-2 px-3 {count > 0 ? 'text-indigo-600 font-medium' : 'text-gray-300'}">{count || '-'}</td>
-											{/each}
-											<td class="text-center py-2 px-3 font-bold">{monthTotal || '-'}</td>
-										</tr>
+				<section class="break-inside-avoid">
+					<h3 class="font-bold">{L('Per maand', 'By month')}</h3>
+					<table class="w-full text-sm">
+						<thead>
+							<tr class="border-b">
+								<th scope="col" class="py-2 text-left">{L('Maand', 'Month')}</th>
+								{#each data.metrics as metric (metric.id)}<th scope="col" class="py-2 pl-3 text-right">{label(metric)}</th>{/each}
+							</tr>
+						</thead>
+						<tbody class="divide-y">
+							{#each { length: 12 } as _, month}
+								<tr>
+									<th scope="row" class="py-1.5 text-left font-normal">{capital(monthName(month))}</th>
+									{#each data.metrics as metric (metric.id)}
+										{@const count = monthCount(month, metric.id)}
+										<td class="py-1.5 pl-3 text-right {count ? 'font-semibold' : 'text-gray-500'}">{count || '–'}</td>
 									{/each}
-								</tbody>
-							</table>
-						</div>
-					</div>
-				</div>
+								</tr>
+							{/each}
+						</tbody>
+					</table>
+				</section>
+			{:else}
+				<p class="text-gray-600">{L(`${person.name} heeft in ${year} nog niets gelogd.`, `${person.name} has not logged anything in ${year} yet.`)}</p>
 			{/if}
-		{:else}
-			<!-- Group overview when no person selected -->
-			<div class="max-w-4xl mx-auto">
-				<div class="bg-white rounded-xl shadow-lg p-8 text-center">
-					<div class="text-4xl mb-4">👆</div>
-					<p class="text-gray-600">Select a person above to see their detailed report</p>
-					<p class="text-sm text-gray-400 mt-2">Or download CSV for all data</p>
-				</div>
-			</div>
 		{/if}
-	{/if}
-	{/if}
-</div>
+	</article>
+{/if}
+
+<style>
+	@media print {
+		/* Black on white, also when the app is in dark mode */
+		:global(html),
+		:global(html body) {
+			background: #fff !important;
+			color: #000 !important;
+			color-scheme: light;
+		}
+		:global(main) {
+			max-width: none !important;
+			padding: 0 !important;
+		}
+		.report {
+			padding: 0;
+			background: #fff;
+		}
+		.report,
+		.report :global(*) {
+			color: #000 !important;
+			border-color: #999 !important;
+		}
+	}
+</style>

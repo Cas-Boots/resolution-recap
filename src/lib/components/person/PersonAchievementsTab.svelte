@@ -1,76 +1,59 @@
 <script lang="ts">
-	import type { AchievementDef } from '$lib/server/db';
-
-	interface UnlockedAchievement {
-		key: string;
-		unlocked_at: string;
-	}
+	import type { AchievementDef, UnlockedAchievement } from '$lib/server/db';
+	import { L } from '$lib/stores/locale.svelte';
+	import { achievementText, rarityText } from './achievements';
+	import { day } from './text';
 
 	interface Props {
 		achievements: UnlockedAchievement[];
 		allAchievements: AchievementDef[];
+		finished: boolean;
 	}
 
-	let { achievements, allAchievements }: Props = $props();
+	let { achievements, allAchievements, finished }: Props = $props();
 
-	const unlockedKeys = $derived(new Set(achievements.map(a => a.key)));
+	const unlockedAt = $derived(new Map(achievements.map((a) => [a.key, a.unlocked_at])));
+	const unlocked = $derived(allAchievements.filter((a) => unlockedAt.has(a.key)));
+	const locked = $derived(allAchievements.filter((a) => !unlockedAt.has(a.key)));
 </script>
 
-<!-- Achievements/Badges -->
-<div class="bg-white rounded-xl shadow-lg p-4">
-	<div class="flex items-center justify-between mb-4">
-		<h2 class="font-semibold text-gray-800">🏅 Achievements</h2>
-		<span class="text-sm text-gray-500">{unlockedKeys.size} / {allAchievements.length} unlocked</span>
-	</div>
-
-	<!-- Progress bar -->
-	<div class="h-3 bg-gray-200 rounded-full overflow-hidden mb-6">
-		<div
-			class="h-full bg-gradient-to-r from-yellow-400 to-yellow-600"
-			style="width: {((unlockedKeys.size / (allAchievements.length || 1)) * 100)}%"
-		></div>
-	</div>
-
-	<!-- Achievement grid -->
-	<div class="grid grid-cols-2 sm:grid-cols-3 gap-3">
-		{#each allAchievements as achievement}
-			{@const isUnlocked = unlockedKeys.has(achievement.key)}
-			{@const unlockData = achievements.find(a => a.key === achievement.key)}
-			<div
-				class="p-3 rounded-xl border-2 transition-all {isUnlocked
-					? achievement.rarity === 'legendary' ? 'bg-gradient-to-br from-yellow-50 to-amber-100 border-yellow-400'
-					: achievement.rarity === 'epic' ? 'bg-gradient-to-br from-purple-50 to-purple-100 border-purple-400'
-					: achievement.rarity === 'rare' ? 'bg-gradient-to-br from-blue-50 to-blue-100 border-blue-400'
-					: 'bg-gradient-to-br from-green-50 to-green-100 border-green-400'
-					: 'bg-gray-50 border-gray-200 opacity-50'}"
-			>
-				<div class="text-3xl text-center mb-2 {isUnlocked ? '' : 'grayscale'}">
-					{achievement.emoji}
+{#snippet list(items: AchievementDef[], done: boolean)}
+	<ul class="grid gap-x-8 sm:grid-cols-2">
+		{#each items as achievement (achievement.key)}
+			{@const text = achievementText(achievement)}
+			<li class="flex items-center gap-3 border-t border-gray-200 py-3">
+				<span class="w-10 shrink-0 text-center text-3xl {done ? '' : 'opacity-50 grayscale'}" aria-hidden="true">{achievement.emoji}</span>
+				<div class="min-w-0">
+					<p class="font-bold {done ? 'text-gray-900' : 'text-gray-700'}">{text.name}</p>
+					<p class="text-sm text-gray-700">{text.description}</p>
+					<p class="text-xs text-gray-600">
+						{rarityText(achievement.rarity)}{#if done}, {L('behaald op', 'earned on')} {day(unlockedAt.get(achievement.key)!)}{/if}
+					</p>
 				</div>
-				<div class="text-center">
-					<div class="font-medium text-sm {isUnlocked ? 'text-gray-800' : 'text-gray-400'}">
-						{achievement.name}
-					</div>
-					<div class="text-xs {isUnlocked ? 'text-gray-600' : 'text-gray-400'} mt-1">
-						{achievement.description}
-					</div>
-					{#if isUnlocked && unlockData}
-						<div class="text-xs text-green-600 mt-2">
-							✓ {unlockData.unlocked_at.split('T')[0]}
-						</div>
-					{/if}
-					<div class="mt-2">
-						<span class="text-xs px-2 py-0.5 rounded-full {
-							achievement.rarity === 'legendary' ? 'bg-yellow-200 text-yellow-800' :
-							achievement.rarity === 'epic' ? 'bg-purple-200 text-purple-800' :
-							achievement.rarity === 'rare' ? 'bg-blue-200 text-blue-800' :
-							'bg-gray-200 text-gray-600'
-						}">
-							{achievement.rarity}
-						</span>
-					</div>
-				</div>
-			</div>
+			</li>
 		{/each}
-	</div>
+	</ul>
+{/snippet}
+
+<div class="space-y-5">
+	<section class="card p-4 sm:p-5">
+		<h2 class="mb-3 flex items-baseline justify-between gap-3 text-lg font-bold text-gray-900">
+			{L('Behaald', 'Earned')}
+			<span class="text-base font-normal text-gray-700">{unlocked.length} {L('van de', 'of')} {allAchievements.length}</span>
+		</h2>
+		{#if unlocked.length > 0}
+			{@render list(unlocked, true)}
+		{:else}
+			<p class="text-gray-700">
+				{finished ? L('Geen prestaties dit seizoen.', 'No achievements this season.') : L('Nog niets behaald. De eerste krijg je al bij de eerste log.', 'Nothing earned yet. The first one comes with the very first log.')}
+			</p>
+		{/if}
+	</section>
+
+	{#if locked.length > 0}
+		<section class="card p-4 sm:p-5">
+			<h2 class="mb-3 text-lg font-bold text-gray-900">{finished ? L('Niet gehaald', 'Not earned') : L('Nog te halen', 'Still to earn')}</h2>
+			{@render list(locked, false)}
+		</section>
+	{/if}
 </div>

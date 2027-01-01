@@ -1,28 +1,18 @@
 import type { PageServerLoad } from './$types';
-import { getActiveSeason, getActivePeople, getCountriesVisitedForSeason, getCountriesStats } from '$lib/server/db';
+import { getViewedSeason, getActivePeople, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	if (locals.role !== 'tracker') {
-		return { authorized: false };
+		return { authorized: false as const };
 	}
 
-	const season = getActiveSeason();
-	if (!season) {
-		return { authorized: true, season: null, people: [], countriesVisited: [], countriesStats: [] };
-	}
-
-	const people = getActivePeople();
-	const countriesVisited = getCountriesVisitedForSeason(season.id);
-	const countriesStats = getCountriesStats(season.id);
-	const availableCountries = getSortedCountries();
-
+	const season = getViewedSeason(locals);
 	return {
-		authorized: true,
+		authorized: true as const,
 		season,
-		people,
-		countriesVisited,
-		countriesStats,
-		availableCountries
+		people: getActivePeople(),
+		visits: season ? getCountriesVisitedForSeason(season.id) : [],
+		countries: getSortedCountries()
 	};
 };

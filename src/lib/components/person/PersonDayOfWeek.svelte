@@ -1,48 +1,53 @@
 <script lang="ts">
-	interface DayStat {
-		day: string;
-		dayIndex: number;
-		count: number;
-		percentage: number;
-	}
+	import type { Metric } from '$lib/server/db';
+	import { getLocale, L } from '$lib/stores/locale.svelte';
+	import { translateMetric } from '$lib/i18n';
+	import { isCake } from '$lib/metrics';
+	import { weekdayName } from './text';
 
 	interface Props {
-		stats: DayStat[];
+		calendarData: Record<string, { total: number; byMetric: Record<string, number> }>;
+		metrics: Metric[];
 	}
 
-	let { stats }: Props = $props();
+	let { calendarData, metrics }: Props = $props();
 
-	const maxCount = $derived(Math.max(...stats.map((d) => d.count), 1));
-
-	// Sort by dayIndex so order is always Mon–Sun regardless of input order
-	const ordered = $derived([...stats].sort((a, b) => a.dayIndex - b.dayIndex));
+	const columns = $derived.by(() => {
+		const result = Array.from({ length: 7 }, () => ({ other: 0, cake: 0 }));
+		for (const [date, counts] of Object.entries(calendarData)) {
+			const weekday = (new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7;
+			for (const [metric, count] of Object.entries(counts.byMetric)) result[weekday][isCake(metric) ? 'cake' : 'other'] += count;
+		}
+		return result;
+	});
+	const max = $derived(Math.max(1, ...columns.map((c) => c.other + c.cake)));
+	const busiest = $derived(columns.reduce((best, c, i) => (c.other + c.cake > columns[best].other + columns[best].cake ? i : best), 0));
+	const cake = $derived(metrics.find((m) => isCake(m.name)));
+	const others = $derived(metrics.filter((m) => !isCake(m.name)));
+	const hasCake = $derived(columns.some((c) => c.cake > 0));
+	const label = (metric: Metric) => translateMetric(metric.name, getLocale(), metric.name_nl);
 </script>
 
-{#if stats.length > 0}
-	<div class="flex items-end justify-between gap-1 h-48 px-1">
-		{#each ordered as day}
-			{@const heightPct = (day.count / maxCount) * 100}
-			<div class="flex flex-col items-center flex-1 min-w-0 h-full">
-				<!-- count label -->
-				<div class="text-xs text-gray-500 dark:text-gray-400 mb-1 min-h-[1rem]">
-					{#if day.count > 0}
-						{day.count}
-					{/if}
-				</div>
-				<!-- bar column: grow to fill remaining vertical space -->
-				<div class="flex-1 w-full flex items-end">
-					<div
-						class="w-full rounded-t-sm bg-indigo-500 dark:bg-indigo-400 transition-all duration-500"
-						style="height: {heightPct}%"
-					></div>
-				</div>
-				<!-- day label -->
-				<div class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate w-full text-center">
-					{day.day.substring(0, 3)}
-				</div>
+<p class="text-gray-700">
+	{L('Vooral actief op', 'Most active on')} <strong class="text-gray-900">{weekdayName(busiest, 'long')}</strong>.
+</p>
+
+<div class="mt-4 flex h-44 gap-2" role="img" aria-label={columns.map((c, i) => `${weekdayName(i, 'long')}: ${c.other + c.cake}`).join(', ')}>
+	{#each columns as column, i}
+		<div class="flex min-w-0 flex-1 flex-col text-center">
+			<div class="flex flex-1 flex-col justify-end gap-0.5">
+				<span class="text-sm {i === busiest ? 'font-bold text-gray-900' : 'text-gray-700'}">{column.other + column.cake}</span>
+				{#if column.cake > 0}<div class="rounded-sm bg-cake" style="height: {(column.cake / max) * 78}%"></div>{/if}
+				<div class="min-h-0.5 rounded-sm bg-solid" style="height: {(column.other / max) * 78}%"></div>
 			</div>
-		{/each}
-	</div>
-{:else}
-	<div class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">No data yet</div>
+			<span class="mt-1 text-sm text-gray-700">{weekdayName(i)}</span>
+		</div>
+	{/each}
+</div>
+
+{#if hasCake && cake}
+	<ul class="mt-3 flex flex-wrap gap-x-5 gap-y-1 text-sm text-gray-700">
+		<li><span class="mr-1.5 inline-block size-3 rounded-sm bg-solid"></span>{others.map(label).join(', ')}</li>
+		<li><span class="mr-1.5 inline-block size-3 rounded-sm bg-cake"></span>{label(cake)}</li>
+	</ul>
 {/if}

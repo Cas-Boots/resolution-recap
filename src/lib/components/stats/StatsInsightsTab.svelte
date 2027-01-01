@@ -1,153 +1,124 @@
 <script lang="ts">
-	interface DayOfWeekStats {
-		day: string;
-		count: number;
-		percentage: number;
-	}
+	import { base } from '$app/paths';
+	import { L } from '$lib/stores/locale.svelte';
+	import { days, times, weekdayName, type StatsData } from './stats';
 
-	interface ConsistencyScore {
-		person_emoji?: string;
-		person_name: string;
-		consistency_percentage: number;
-		active_weeks: number;
-		total_weeks: number;
-		weeks_with_4plus: number;
-		longest_gap_days: number;
-	}
+	let { data }: { data: StatsData } = $props();
 
-	interface PersonalBest {
-		type: string;
-		value: number;
-	}
+	// dayIndex counts from Sunday; the week here starts on Monday
+	const week = $derived(
+		[...data.dayOfWeekStats].map((d) => ({ ...d, day: (d.dayIndex + 6) % 7 })).sort((a, b) => a.day - b.day)
+	);
+	const maxDay = $derived(Math.max(1, ...week.map((d) => d.count)));
+	const busiest = $derived(week.filter((d) => d.count === maxDay));
 
-	interface StatGridPerson {
-		personId: number;
-		personName: string;
-		personEmoji: string;
-	}
+	const consistency = $derived(
+		data.consistencyScores
+			// In the first days of a year the server can count one week more than has passed
+			.map((s) => ({ ...s, active: Math.min(s.active_weeks, s.total_weeks) }))
+			.sort((a, b) => b.active - a.active || b.weeks_with_4plus - a.weeks_with_4plus)
+	);
 
-	interface Props {
-		dayOfWeekStats: DayOfWeekStats[];
-		consistencyScores: ConsistencyScore[];
-		personalBests: Record<number, PersonalBest[]>;
-		statsGrid: StatGridPerson[];
+	const kinds = $derived([
+		{ type: 'best_day', label: L('Dag', 'Day') },
+		{ type: 'best_week', label: L('Week', 'Week') },
+		{ type: 'best_month', label: L('Maand', 'Month') }
+	] as const);
+	const bests = $derived(
+		data.people
+			.map((person) => ({
+				...person,
+				values: kinds.map((k) => data.personalBests[person.id]?.find((b) => b.type === k.type)?.value ?? 0)
+			}))
+			.filter((p) => p.values[0] > 0)
+			.sort((a, b) => b.values[2] - a.values[2] || b.values[1] - a.values[1])
+	);
+	/** The highest value, unless everybody has it. */
+	function isRecord(value: number, kind: number): boolean {
+		const all = bests.map((p) => p.values[kind]);
+		return value === Math.max(...all) && value !== Math.min(...all);
 	}
-
-	let { dayOfWeekStats, consistencyScores, personalBests, statsGrid }: Props = $props();
 </script>
 
-<div class="space-y-6">
-	<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 transition-colors duration-200">
-		<h3 class="font-semibold text-gray-800 dark:text-white mb-4">📊 Day of Week Insights</h3>
-		<p class="text-sm text-gray-500 dark:text-gray-400 mb-4">When do entries happen most frequently?</p>
+<p class="text-gray-600">{L('Sport en taart samen geteld.', 'Sport and cake counted together.')}</p>
 
-		{#if dayOfWeekStats && dayOfWeekStats.length > 0}
-			{@const maxDayCount = Math.max(...dayOfWeekStats.map((d) => d.count), 1)}
-			{@const busiestDay = dayOfWeekStats.reduce((a, b) => (a.count > b.count ? a : b))}
+<div class="grid items-start gap-5 md:grid-cols-2">
+	<section class="card p-4 sm:p-6">
+		<h2 class="text-lg font-bold first-letter:uppercase">
+			{#if busiest.length === 1}
+				{L(`${weekdayName(busiest[0].day)} is de drukste dag`, `${weekdayName(busiest[0].day)} is the busiest day`)}
+			{:else}
+				{L('Per dag van de week', 'By day of the week')}
+			{/if}
+		</h2>
+		<ul class="mt-3 space-y-2">
+			{#each week as day (day.day)}
+				<li class="grid grid-cols-[2rem_1fr_5.5rem] items-center gap-2">
+					<span>{weekdayName(day.day, 'short')}</span>
+					<span class="block h-5 rounded-r {day.count === maxDay ? 'bg-solid' : 'bg-brand-300'}" style:width="{(day.count / maxDay) * 100}%"></span>
+					<span class="text-right"><b>{day.count}</b> <span class="text-sm text-gray-600">({day.percentage}%)</span></span>
+				</li>
+			{/each}
+		</ul>
+	</section>
 
-			<div class="mb-4 p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg">
-				<span class="text-indigo-800 dark:text-indigo-200">
-					🏆 <strong>{busiestDay.day}</strong> is the most active day with <strong>{busiestDay.count}</strong> entries ({busiestDay.percentage}%)
-				</span>
-			</div>
-
-			<div class="space-y-2">
-				{#each dayOfWeekStats as day}
-					<div class="flex items-center gap-3">
-						<div class="w-12 text-sm text-gray-600 dark:text-gray-400">{day.day.substring(0, 3)}</div>
-						<div class="flex-1 h-6 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
-							<div
-								class="h-full bg-gradient-to-r from-indigo-400 to-purple-500 rounded-full transition-all duration-700"
-								style="width: {(day.count / maxDayCount) * 100}%"
-							></div>
-						</div>
-						<div class="w-16 text-right text-sm text-gray-600 dark:text-gray-400">
-							{day.count} <span class="text-xs">({day.percentage}%)</span>
-						</div>
-					</div>
+	<section class="card p-4 sm:p-6">
+		<h2 class="text-lg font-bold">{L('Meeste op één dag, week en maand', 'Most in one day, week and month')}</h2>
+		<table class="mt-2 w-full">
+			<thead>
+				<tr class="text-sm text-gray-600">
+					<th class="pb-2 text-left font-medium">{L('Wie', 'Who')}</th>
+					{#each kinds as kind}<th class="w-[4.25rem] pb-2 text-center font-medium">{kind.label}</th>{/each}
+				</tr>
+			</thead>
+			<tbody>
+				{#each bests as person (person.id)}
+					<tr class="border-t">
+						<th scope="row" class="py-1 text-left font-semibold">
+							<a href="{base}/person/{person.id}" class="flex min-h-9 items-center">{person.emoji} {person.name}</a>
+						</th>
+						{#each person.values as value, i}
+							<td class="p-0.5 text-center">
+								<span class="flex min-h-9 items-center justify-center rounded text-lg font-bold {isRecord(value, i) ? 'bg-gold text-gold-ink' : ''}">
+									{value}{#if isRecord(value, i)}<span class="sr-only"> ({L('record', 'record')})</span>{/if}
+								</span>
+							</td>
+						{/each}
+					</tr>
 				{/each}
-			</div>
-		{:else}
-			<div class="text-center text-gray-500 dark:text-gray-400 py-8">No data available yet</div>
-		{/if}
-	</div>
+			</tbody>
+		</table>
+	</section>
 
-	<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 transition-colors duration-200">
-		<h3 class="font-semibold text-gray-800 dark:text-white mb-4">🎯 Consistency Scores</h3>
-		<p class="text-sm text-gray-500 dark:text-gray-400 mb-4">How regularly are entries being logged?</p>
-
-		{#if consistencyScores && consistencyScores.length > 0}
-			<div class="space-y-4">
-				{#each consistencyScores as score}
-					<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-						<div class="flex items-center justify-between mb-2">
-							<div class="flex items-center gap-2">
-								<span class="text-xl">{score.person_emoji}</span>
-								<span class="font-medium text-gray-800 dark:text-white">{score.person_name}</span>
-							</div>
-							<div class="text-2xl font-bold {score.consistency_percentage >= 75 ? 'text-green-600 dark:text-green-400' : score.consistency_percentage >= 50 ? 'text-yellow-600 dark:text-yellow-400' : 'text-orange-600 dark:text-orange-400'}">
-								{score.consistency_percentage}%
-							</div>
-						</div>
-						<div class="relative h-2 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden mb-3">
-							<div
-								class="absolute h-full rounded-full transition-all duration-700 {score.consistency_percentage >= 75 ? 'bg-green-500' : score.consistency_percentage >= 50 ? 'bg-yellow-500' : 'bg-orange-500'}"
-								style="width: {score.consistency_percentage}%"
-							></div>
-						</div>
-						<div class="flex flex-wrap gap-4 text-xs text-gray-500 dark:text-gray-400">
-							<span>📅 {score.active_weeks}/{score.total_weeks} weeks active</span>
-							<span>⭐ {score.weeks_with_4plus} weeks with 4+ entries</span>
-							{#if score.longest_gap_days > 0}
-								<span>😴 Longest break: {score.longest_gap_days} days</span>
-							{/if}
-						</div>
-					</div>
-				{/each}
-			</div>
-		{:else}
-			<div class="text-center text-gray-500 dark:text-gray-400 py-8">No data available yet</div>
-		{/if}
-	</div>
-
-	<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 transition-colors duration-200">
-		<h3 class="font-semibold text-gray-800 dark:text-white mb-4">🏅 Personal Bests</h3>
-		<p class="text-sm text-gray-500 dark:text-gray-400 mb-4">Individual achievements and records</p>
-
-		{#if personalBests && Object.keys(personalBests).length > 0}
-			<div class="space-y-4">
-				{#each statsGrid as person}
-					{@const bests = personalBests[person.personId] || []}
-					{#if bests.length > 0}
-						<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-4">
-							<div class="flex items-center gap-2 mb-3">
-								<span class="text-xl">{person.personEmoji}</span>
-								<span class="font-medium text-gray-800 dark:text-white">{person.personName}</span>
-							</div>
-							<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-								{#each bests as best}
-									<div class="bg-white dark:bg-gray-800 rounded p-2 text-center">
-										<div class="text-lg font-bold text-indigo-600 dark:text-indigo-400">{best.value}</div>
-										<div class="text-xs text-gray-500 dark:text-gray-400">
-											{#if best.type === 'best_day'}
-												📅 Best Day
-											{:else if best.type === 'best_week'}
-												📆 Best Week
-											{:else if best.type === 'best_month'}
-												🗓️ Best Month
-											{:else if best.type === 'longest_gap'}
-												😴 Longest Break
-											{/if}
-										</div>
-									</div>
-								{/each}
-							</div>
-						</div>
-					{/if}
-				{/each}
-			</div>
-		{:else}
-			<div class="text-center text-gray-500 dark:text-gray-400 py-8">No personal bests recorded yet</div>
-		{/if}
-	</div>
+	<section class="card p-4 sm:p-6 md:col-span-2">
+		<h2 class="text-lg font-bold">{L('Hoe regelmatig', 'How regular')}</h2>
+		<p class="text-gray-600">{L('Het aantal weken waarin iemand minstens één keer logde.', 'The number of weeks with at least one log.')}</p>
+		<ul class="mt-2 gap-x-10 md:grid md:grid-cols-2">
+			{#each consistency as s (s.person_id)}
+				<li class="border-t py-3">
+					<span class="flex items-baseline justify-between gap-3">
+						<span class="font-semibold">{s.person_emoji} {s.person_name}</span>
+						<span class="text-gray-600">
+							<span class="score text-xl text-gray-900">{s.active}</span>
+							{L(`van ${s.total_weeks} ${s.total_weeks === 1 ? 'week' : 'weken'}`, `of ${s.total_weeks} ${s.total_weeks === 1 ? 'week' : 'weeks'}`)}
+						</span>
+					</span>
+					<span class="my-2 block h-2 rounded-r bg-gray-100">
+						<span class="block h-full rounded-r bg-solid" style:width="{(s.active / s.total_weeks) * 100}%"></span>
+					</span>
+					<span class="block text-sm text-gray-600">
+						{#if s.weeks_with_4plus > 0}
+							{L(
+								`${s.weeks_with_4plus} ${s.weeks_with_4plus === 1 ? 'week' : 'weken'} met ${times(4)} of meer.`,
+								`${s.weeks_with_4plus} ${s.weeks_with_4plus === 1 ? 'week' : 'weeks'} with 4 or more.`
+							)}
+						{/if}
+						{#if s.longest_gap_days > 1}
+							{L(`Langste pauze: ${days(s.longest_gap_days)}.`, `Longest break: ${days(s.longest_gap_days)}.`)}
+						{/if}
+					</span>
+				</li>
+			{/each}
+		</ul>
+	</section>
 </div>

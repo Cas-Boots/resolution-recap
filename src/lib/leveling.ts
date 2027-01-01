@@ -4,6 +4,7 @@
 export interface Level {
 	level: number;
 	name: string;
+	nameNl: string;
 	emoji: string;
 	minXP: number;
 	maxXP: number;
@@ -58,21 +59,21 @@ export const XP_REWARDS = {
 
 // Level definitions
 export const LEVELS: Level[] = [
-	{ level: 1, name: 'Beginner', emoji: '🌱', minXP: 0, maxXP: 99 },
-	{ level: 2, name: 'Starter', emoji: '🌿', minXP: 100, maxXP: 249 },
-	{ level: 3, name: 'Rookie', emoji: '🌳', minXP: 250, maxXP: 499 },
-	{ level: 4, name: 'Regular', emoji: '⭐', minXP: 500, maxXP: 999 },
-	{ level: 5, name: 'Committed', emoji: '🌟', minXP: 1000, maxXP: 1749 },
-	{ level: 6, name: 'Dedicated', emoji: '💫', minXP: 1750, maxXP: 2749 },
-	{ level: 7, name: 'Achiever', emoji: '🏅', minXP: 2750, maxXP: 3999 },
-	{ level: 8, name: 'Champion', emoji: '🏆', minXP: 4000, maxXP: 5499 },
-	{ level: 9, name: 'Master', emoji: '👑', minXP: 5500, maxXP: 7499 },
-	{ level: 10, name: 'Legend', emoji: '🔥', minXP: 7500, maxXP: 9999 },
-	{ level: 11, name: 'Mythic', emoji: '⚡', minXP: 10000, maxXP: 14999 },
-	{ level: 12, name: 'Immortal', emoji: '💎', minXP: 15000, maxXP: 24999 },
-	{ level: 13, name: 'Transcendent', emoji: '🌈', minXP: 25000, maxXP: 49999 },
-	{ level: 14, name: 'Celestial', emoji: '✨', minXP: 50000, maxXP: 99999 },
-	{ level: 15, name: 'Godlike', emoji: '🌟', minXP: 100000, maxXP: Infinity },
+	{ level: 1, name: 'Beginner', nameNl: 'Beginner', emoji: '🌱', minXP: 0, maxXP: 99 },
+	{ level: 2, name: 'Starter', nameNl: 'Starter', emoji: '🌿', minXP: 100, maxXP: 249 },
+	{ level: 3, name: 'Rookie', nameNl: 'Groentje', emoji: '🌳', minXP: 250, maxXP: 499 },
+	{ level: 4, name: 'Regular', nameNl: 'Vaste klant', emoji: '⭐', minXP: 500, maxXP: 999 },
+	{ level: 5, name: 'Committed', nameNl: 'Doorzetter', emoji: '🌟', minXP: 1000, maxXP: 1749 },
+	{ level: 6, name: 'Dedicated', nameNl: 'Toegewijd', emoji: '💫', minXP: 1750, maxXP: 2749 },
+	{ level: 7, name: 'Achiever', nameNl: 'Uitblinker', emoji: '🏅', minXP: 2750, maxXP: 3999 },
+	{ level: 8, name: 'Champion', nameNl: 'Kampioen', emoji: '🏆', minXP: 4000, maxXP: 5499 },
+	{ level: 9, name: 'Master', nameNl: 'Meester', emoji: '👑', minXP: 5500, maxXP: 7499 },
+	{ level: 10, name: 'Legend', nameNl: 'Legende', emoji: '🔥', minXP: 7500, maxXP: 9999 },
+	{ level: 11, name: 'Mythic', nameNl: 'Mythisch', emoji: '⚡', minXP: 10000, maxXP: 14999 },
+	{ level: 12, name: 'Immortal', nameNl: 'Onsterfelijk', emoji: '💎', minXP: 15000, maxXP: 24999 },
+	{ level: 13, name: 'Transcendent', nameNl: 'Bovenaards', emoji: '🌈', minXP: 25000, maxXP: 49999 },
+	{ level: 14, name: 'Celestial', nameNl: 'Hemels', emoji: '✨', minXP: 50000, maxXP: 99999 },
+	{ level: 15, name: 'Godlike', nameNl: 'Goddelijk', emoji: '🌟', minXP: 100000, maxXP: Infinity },
 ];
 
 // Get level for a given XP amount

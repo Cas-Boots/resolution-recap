@@ -1,208 +1,99 @@
 <script lang="ts">
-	interface CumulativeStat {
-		date: string;
-		cumulative: number;
-		expected: number;
-	}
+	import { L } from '$lib/stores/locale.svelte';
+	import { daysInYear } from '$lib/seasonRules';
+	import { day, monthName, num } from './text';
 
 	interface Props {
-		cumulativeStats: CumulativeStat[];
-		seasonYear: number;
-		personName: string;
-		personEmoji: string;
+		/** One date per workout, in any order */
+		dates: string[];
+		year: number;
+		/** Last day to draw, 1-based */
+		lastDay: number;
+		goal: number | null;
+		name: string;
 	}
 
-	let { cumulativeStats, seasonYear, personName, personEmoji }: Props = $props();
+	let { dates, year, lastDay, goal, name }: Props = $props();
 
-	// Chart layout constants
-	const LEFT = 50;
-	const RIGHT = 780;
-	const TOP = 10;
-	const BOTTOM = 190;
-	const WIDTH = RIGHT - LEFT;   // 730
-	const HEIGHT = BOTTOM - TOP;  // 180
+	const HEIGHT = 240;
+	const TOP = 22;
+	const BOTTOM = HEIGHT - 24;
+	const LEFT = 32;
 
-	// Sort by date ascending
-	const sorted = $derived([...cumulativeStats].sort((a, b) => a.date.localeCompare(b.date)));
+	let width = $state(340);
+	const right = $derived(width - 40);
+	const total = $derived(daysInYear(year));
 
-	const maxValue = $derived.by(() => {
-		if (sorted.length === 0) return 100;
-		const maxCumulative = Math.max(...sorted.map((d) => d.cumulative));
-		const maxExpected = Math.max(...sorted.map((d) => d.expected));
-		return Math.max(maxCumulative, maxExpected, 1);
+	/** Running total per day of the season; index 0 is the start */
+	const totals = $derived.by(() => {
+		const perDay = new Array<number>(total + 1).fill(0);
+		for (const date of dates) perDay[Math.round((Date.parse(`${date}T00:00:00Z`) - Date.UTC(year, 0, 1)) / 86400000) + 1]++;
+		for (let i = 1; i < perDay.length; i++) perDay[i] += perDay[i - 1];
+		return perDay.slice(0, lastDay + 1);
 	});
 
-	// Map a date string to an X coordinate using the season year (Jan 1 – Dec 31)
-	function dateToX(dateStr: string): number {
-		const seasonStart = new Date(seasonYear, 0, 1).getTime();
-		const seasonEnd = new Date(seasonYear, 11, 31).getTime();
-		const t = new Date(dateStr).getTime();
-		const ratio = Math.max(0, Math.min(1, (t - seasonStart) / (seasonEnd - seasonStart)));
-		return LEFT + ratio * WIDTH;
+	const final = $derived(totals[totals.length - 1]);
+	const max = $derived(Math.max(goal ?? 0, final, 5));
+	const step = $derived([1, 2, 5, 10, 20, 25, 50, 100, 200, 500].find((s) => max / s <= 5) ?? 1000);
+	const ticks = $derived(Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step));
+
+	const x = (dayNumber: number) => LEFT + (dayNumber / total) * (right - LEFT);
+	const y = (value: number) => BOTTOM - (value / max) * (BOTTOM - TOP);
+
+	const line = $derived(totals.map((value, i) => `${x(i).toFixed(1)},${y(value).toFixed(1)}`).join(' '));
+	const months = $derived(Array.from({ length: 12 }, (_, i) => ({ i, x: x((Date.UTC(year, i, 1) - Date.UTC(year, 0, 1)) / 86400000) })));
+
+	let picked = $state<number | null>(null);
+	const at = $derived(Math.min(picked ?? lastDay, lastDay));
+	const atDate = $derived(new Date(Date.UTC(year, 0, Math.max(at, 1))).toISOString().slice(0, 10));
+	const expected = $derived(goal ? (goal * at) / total : null);
+
+	function pick(event: PointerEvent & { currentTarget: SVGSVGElement }) {
+		const position = event.clientX - event.currentTarget.getBoundingClientRect().left;
+		picked = Math.max(1, Math.min(lastDay, Math.round(((position - LEFT) / (right - LEFT)) * total)));
 	}
-
-	function valueToY(v: number): number {
-		return BOTTOM - (v / maxValue) * HEIGHT;
-	}
-
-	const actualPoints = $derived(
-		sorted.map((d) => `${dateToX(d.date).toFixed(1)},${valueToY(d.cumulative).toFixed(1)}`).join(' ')
-	);
-
-	const expectedPoints = $derived(
-		sorted.map((d) => `${dateToX(d.date).toFixed(1)},${valueToY(d.expected).toFixed(1)}`).join(' ')
-	);
-
-	// Area fill polygon for actual line: close at the bottom
-	const areaPoints = $derived.by(() => {
-		if (sorted.length === 0) return '';
-		const firstX = dateToX(sorted[0].date).toFixed(1);
-		const lastX = dateToX(sorted[sorted.length - 1].date).toFixed(1);
-		return `${firstX},${BOTTOM} ${actualPoints} ${lastX},${BOTTOM}`;
-	});
-
-	// End-point marker for actual line
-	const lastPoint = $derived(sorted.length > 0 ? sorted[sorted.length - 1] : null);
-	const lastX = $derived(lastPoint ? dateToX(lastPoint.date) : 0);
-	const lastY = $derived(lastPoint ? valueToY(lastPoint.cumulative) : 0);
-
-	// X-axis date labels
-	const firstDate = $derived(sorted.length > 0 ? sorted[0].date : `${seasonYear}-01-01`);
-	const lastDate = $derived(sorted.length > 0 ? sorted[sorted.length - 1].date : `${seasonYear}-12-31`);
-
-	function formatShortDate(dateStr: string): string {
-		const date = new Date(dateStr);
-		return date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-	}
-
-	// Y-axis grid line values
-	const gridRatios = [0, 0.25, 0.5, 0.75, 1];
 </script>
 
-<div
-	class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-5 transition-colors duration-200"
->
-	<div class="flex items-center justify-between mb-4">
-		<h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
-			<span>{personEmoji}</span>
-			<span>{personName}</span>
-			<span class="font-normal text-gray-500 dark:text-gray-400">— {seasonYear}</span>
-		</h3>
-		{#if sorted.length > 0}
-			<div class="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
-				<span class="flex items-center gap-1">
-					<span class="inline-block w-5 border-t-2 border-indigo-500"></span>
-					Actual
-				</span>
-				<span class="flex items-center gap-1">
-					<span class="inline-block w-5 border-t-2 border-dashed border-gray-400"></span>
-					Goal pace
-				</span>
-			</div>
+<p class="text-gray-700">
+	<strong class="text-gray-900">{num(totals[at])}</strong>
+	{L('keer gesport tot en met', 'workouts up to and including')}
+	{day(atDate, { day: 'numeric', month: 'long' })}{#if expected !== null && at < total}, {L('op schema was', 'on schedule was')} {num(Math.round(expected))}{/if}.
+</p>
+
+<div bind:clientWidth={width} class="mt-3">
+	<svg
+		{width}
+		height={HEIGHT}
+		class="block touch-pan-y"
+		role="img"
+		aria-label={L(
+			`${name} sportte ${final} keer in ${year}${goal ? `, het doel was ${goal}` : ''}.`,
+			`${name} did ${final} workouts in ${year}${goal ? `, the goal was ${goal}` : ''}.`
+		)}
+		onpointermove={pick}
+		onpointerdown={pick}
+		onpointerleave={() => (picked = null)}
+	>
+		{#each ticks as tick}
+			<line x1={LEFT} x2={right} y1={y(tick)} y2={y(tick)} class="stroke-gray-200" />
+			<text x={LEFT - 6} y={y(tick) + 4} text-anchor="end" class="fill-gray-600 text-xs">{tick}</text>
+		{/each}
+		{#each months as month}
+			{#if width > 560 || month.i % 3 === 0}
+				<text x={month.x} y={HEIGHT - 4} class="fill-gray-600 text-xs">{monthName(month.i, 'short')}</text>
+			{/if}
+		{/each}
+
+		{#if goal}
+			<line x1={x(0)} y1={y(0)} x2={x(total)} y2={y(goal)} class="stroke-gray-500" stroke-width="2" stroke-dasharray="2 6" stroke-linecap="round" />
+			<text x={x(total)} y={Math.abs(y(goal) - y(final)) < 16 && lastDay > total * 0.8 ? y(goal) - 10 : y(goal) + 4} dx={Math.abs(y(goal) - y(final)) < 16 && lastDay > total * 0.8 ? 38 : 6} text-anchor={Math.abs(y(goal) - y(final)) < 16 && lastDay > total * 0.8 ? 'end' : 'start'} class="fill-gray-600 text-xs">{L('doel', 'goal')}</text>
 		{/if}
-	</div>
+		<polyline points={line} fill="none" class="stroke-brand-500" stroke-width="2" stroke-linejoin="round" />
 
-	{#if sorted.length === 0}
-		<div
-			class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm"
-			style="height: 220px"
-		>
-			No entries yet this season
-		</div>
-	{:else}
-		<div class="overflow-x-auto">
-			<svg
-				class="w-full min-w-[520px]"
-				viewBox="0 0 800 220"
-				preserveAspectRatio="none"
-				role="img"
-				aria-label="Cumulative progress chart for {personName}"
-			>
-				<defs>
-					<linearGradient id="personActualGrad_{personName.replace(/\s+/g, '-')}" x1="0%" y1="0%" x2="0%" y2="100%">
-						<stop offset="0%" stop-color="#6366f1" stop-opacity="0.35" />
-						<stop offset="100%" stop-color="#6366f1" stop-opacity="0.04" />
-					</linearGradient>
-				</defs>
-
-				<!-- Horizontal grid lines -->
-				{#each gridRatios as ratio}
-					{@const y = BOTTOM - ratio * HEIGHT}
-					<line
-						x1={LEFT}
-						y1={y}
-						x2={RIGHT}
-						y2={y}
-						stroke="currentColor"
-						class="text-gray-100 dark:text-gray-700"
-						stroke-width="1"
-						stroke-dasharray={ratio === 0 ? '0' : '4,4'}
-					/>
-					<text
-						x={LEFT - 8}
-						y={y + 4}
-						class="text-[10px] fill-gray-400 dark:fill-gray-500"
-						text-anchor="end"
-					>
-						{Math.round(maxValue * ratio)}
-					</text>
-				{/each}
-
-				<!-- Area fill (actual) -->
-				<polygon
-					fill="url(#personActualGrad_{personName.replace(/\s+/g, '-')})"
-					points={areaPoints}
-					opacity="0.6"
-				/>
-
-				<!-- Dashed expected/goal-pace line -->
-				<polyline
-					fill="none"
-					stroke="#9ca3af"
-					stroke-width="2"
-					stroke-dasharray="6,4"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					points={expectedPoints}
-				/>
-
-				<!-- Solid actual line -->
-				<polyline
-					fill="none"
-					stroke="#6366f1"
-					stroke-width="3"
-					stroke-linecap="round"
-					stroke-linejoin="round"
-					points={actualPoints}
-					class="drop-shadow-sm"
-				/>
-
-				<!-- End-point circle marker -->
-				{#if lastPoint}
-					<circle
-						cx={lastX}
-						cy={lastY}
-						r="6"
-						fill="#6366f1"
-						stroke="white"
-						stroke-width="2"
-						class="drop-shadow"
-					/>
-				{/if}
-
-				<!-- X-axis date labels -->
-				<text x={LEFT} y="210" class="text-[10px] fill-gray-400 dark:fill-gray-500">
-					{formatShortDate(firstDate)}
-				</text>
-				<text
-					x={RIGHT}
-					y="210"
-					class="text-[10px] fill-gray-400 dark:fill-gray-500"
-					text-anchor="end"
-				>
-					{formatShortDate(lastDate)}
-				</text>
-			</svg>
-		</div>
-	{/if}
+		<line x1={x(at)} x2={x(at)} y1={TOP} y2={BOTTOM} class="stroke-gray-400" opacity={picked === null ? 0 : 1} />
+		<circle cx={x(at)} cy={y(totals[at])} r="5" class="fill-brand-500 stroke-surface" stroke-width="2" />
+		{#if picked === null}
+			<text x={x(lastDay) + 9} y={y(final) + 5} class="fill-gray-900 text-sm font-bold">{final}</text>
+		{/if}
+	</svg>
 </div>

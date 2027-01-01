@@ -1,367 +1,206 @@
 <script lang="ts">
-	import type { Metric, Person, Season, EntryWithNames } from '$lib/server/db';
+	import type { EntryWithNames, Metric, Person } from '$lib/server/db';
 	import { base } from '$app/paths';
 	import { invalidateAll } from '$app/navigation';
-	import { getLocale, getT } from '$lib/stores/locale.svelte';
+	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-
-	const locale = $derived(getLocale());
-	const t = $derived(getT());
-	import { groupedSports, findSport, canonicalSportTag, LEGACY_SPORT_DISPLAY } from '$lib/sports';
+	import { metricEmoji } from '$lib/metrics';
+	import { findSport, groupedSports, sportGroupNl } from '$lib/sports';
+	import { day, firstTag, num, sport } from './text';
 
 	interface Props {
 		entries: EntryWithNames[];
 		metrics: Metric[];
 		person: Person;
-		season: Season;
-		role: 'tracker' | 'admin';
+		year: number;
 	}
 
-	let { entries, metrics, person, season, role }: Props = $props();
+	let { entries, metrics, person, year }: Props = $props();
 
-	function getTranslatedMetricName(metric: string | { name: string; name_nl?: string | null }): string {
-		if (typeof metric === 'string') {
-			return translateMetric(metric, locale);
-		}
-		return translateMetric(metric.name, locale, metric.name_nl);
-	}
+	const PAGE = 10;
+	const t = $derived(getT());
 
-	const SPORT_GROUPS = $derived(
-		groupedSports().map(group => ({
-			label: group.label,
-			sports: group.sports.map(s => ({
-				value: s.value,
-				label: `${s.emoji} ${t.sports[s.translationKey] ?? s.englishLabel}`
-			}))
-		}))
-	);
+	let onDate = $state('');
+	let shown = $state(PAGE);
 
-	let historyFilterDate = $state('');
-	let editingEntry = $state<{ id: number; metricId: number; entryDate: string; tag: string | null } | null>(null);
-	let saveEditLoading = $state(false);
-	let deleteEditLoading = $state(false);
-	let saveEditError = $state('');
+	const sorted = $derived([...entries].sort((a, b) => b.entry_date.localeCompare(a.entry_date) || b.id - a.id));
+	const matching = $derived(onDate ? sorted.filter((e) => e.entry_date === onDate) : sorted);
 
-	function formatEntryDate(dateStr: string): string {
-		const date = new Date(`${dateStr}T00:00:00`);
-		if (Number.isNaN(date.getTime())) return dateStr;
-		return date.toLocaleDateString('en-GB', {
-			day: '2-digit',
-			month: 'short',
-			year: 'numeric'
-		});
-	}
-
-	function getEntryTags(tags: string | null | undefined): string[] {
-		if (!tags) return [];
-
-		const trimmed = tags.trim();
-		if (!trimmed) return [];
-
-		try {
-			const parsed = JSON.parse(trimmed);
-			if (Array.isArray(parsed)) {
-				return parsed
-					.map((value) => String(value).trim())
-					.filter(Boolean);
-			}
-		} catch {
-			// fallback to comma-separated parsing
-		}
-
-		return trimmed
-			.split(',')
-			.map((value) => value.trim())
-			.filter(Boolean);
-	}
-
-	function getSportTagLabel(tag: string): string {
-		const canonical = canonicalSportTag(tag);
-		const sport = findSport(canonical);
-		if (sport) {
-			return `${sport.emoji} ${t.sports[sport.translationKey] ?? sport.englishLabel}`;
-		}
-		const legacy = LEGACY_SPORT_DISPLAY[canonical];
-		if (legacy) return `${legacy.emoji} ${legacy.englishLabel}`;
-		return canonical
-			.split('-')
-			.map(p => p.charAt(0).toUpperCase() + p.slice(1))
-			.join(' ');
-	}
-
-	function isSportingMetricId(metricId: number): boolean {
-		const metric = metrics.find((m) => m.id === metricId);
-		return (metric?.name || '').toLowerCase() === 'sporting';
-	}
-
-	const sortedEntries = $derived.by(() => {
-		return [...entries].sort((a, b) => {
-			const dateCompare = b.entry_date.localeCompare(a.entry_date);
-			if (dateCompare !== 0) return dateCompare;
-			return b.id - a.id;
-		});
-	});
-
-	const filteredEntries = $derived.by(() => {
-		if (!historyFilterDate) return sortedEntries.slice(0, 25);
-		return sortedEntries.filter((entry) => entry.entry_date === historyFilterDate);
-	});
-
-	function startEditEntry(entry: { id: number; metric_id: number; entry_date: string; tags?: string | null }): void {
-		const existingTags = getEntryTags(entry.tags);
-		editingEntry = {
-			id: entry.id,
-			metricId: entry.metric_id,
-			entryDate: entry.entry_date,
-			tag: existingTags[0] || null
-		};
-		saveEditError = '';
-	}
-
-	function toggleEditTag(tag: string): void {
-		if (!editingEntry) return;
-		editingEntry = {
-			...editingEntry,
-			tag: editingEntry.tag === tag ? null : tag
+	function metricOf(entry: EntryWithNames) {
+		const metric = metrics.find((m) => m.id === entry.metric_id);
+		return {
+			emoji: metricEmoji(entry.metric_name, metric?.emoji),
+			name: translateMetric(entry.metric_name, getLocale(), metric?.name_nl)
 		};
 	}
 
-	function closeEditEntryModal(): void {
-		editingEntry = null;
-		saveEditError = '';
+	/** The sport if there is one, otherwise what was logged */
+	function label(entry: EntryWithNames) {
+		const tag = firstTag(entry.tags);
+		return tag ? sport(tag) : metricOf(entry);
 	}
 
-	async function deleteEntryById(entryId: number): Promise<void> {
-		if (!window.confirm('Delete this entry? This cannot be undone from this page.')) return;
+	let dialog: HTMLDialogElement | undefined = $state();
+	let editing = $state<EntryWithNames | null>(null);
+	let editDate = $state('');
+	let editSport = $state('');
+	let busy = $state<'save' | 'delete' | null>(null);
+	let error = $state('');
+	const isSport = $derived(editing?.metric_name.toLowerCase() === 'sporting');
 
-		deleteEditLoading = true;
-		saveEditError = '';
+	function edit(entry: EntryWithNames) {
+		editing = entry;
+		editDate = entry.entry_date;
+		editSport = firstTag(entry.tags) ?? '';
+		error = '';
+		dialog?.showModal();
+	}
 
+	async function send(action: 'save' | 'delete', method: 'PUT' | 'DELETE', body: object, failure: string) {
+		busy = action;
+		error = '';
 		try {
 			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
+				method,
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: entryId })
+				body: JSON.stringify(body)
 			});
-
-			if (!res.ok) {
-				saveEditError = 'Failed to delete entry. Please try again.';
-				return;
-			}
-
-			if (editingEntry?.id === entryId) {
-				closeEditEntryModal();
-			}
+			if (!res.ok) throw new Error();
 			await invalidateAll();
+			dialog?.close();
 		} catch {
-			saveEditError = 'Failed to delete entry. Please try again.';
+			error = failure;
 		} finally {
-			deleteEditLoading = false;
+			busy = null;
 		}
 	}
 
-	async function saveEntryEdit(): Promise<void> {
-		if (!editingEntry) return;
-
-		const entryYear = new Date(editingEntry.entryDate).getFullYear();
-		if (entryYear !== season.year) {
-			saveEditError = `Date must be within the ${season.year} season`;
+	function save(event: SubmitEvent) {
+		event.preventDefault();
+		if (!editing) return;
+		if (Number(editDate.slice(0, 4)) !== year) {
+			error = L(`Kies een datum in ${year}.`, `Pick a date in ${year}.`);
 			return;
 		}
-
-		const isSportingEntry = isSportingMetricId(editingEntry.metricId);
-		if (isSportingEntry && !editingEntry.tag) {
-			saveEditError = 'Please select one sporting activity.';
+		if (isSport && !editSport) {
+			error = L('Kies een sport.', 'Pick a sport.');
 			return;
 		}
+		void send(
+			'save',
+			'PUT',
+			{ id: editing.id, personId: person.id, metricId: editing.metric_id, entryDate: editDate, tags: isSport ? editSport : undefined },
+			L('Opslaan is niet gelukt. Controleer je verbinding en probeer het opnieuw.', 'Saving failed. Check your connection and try again.')
+		);
+	}
 
-		saveEditLoading = true;
-		saveEditError = '';
-
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'PUT',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({
-					id: editingEntry.id,
-					personId: person.id,
-					metricId: editingEntry.metricId,
-					entryDate: editingEntry.entryDate,
-					tags: isSportingEntry ? editingEntry.tag : undefined
-				})
-			});
-
-			if (!res.ok) {
-				saveEditError = 'Failed to update entry. Please try again.';
-				return;
-			}
-
-			closeEditEntryModal();
-			await invalidateAll();
-		} catch {
-			saveEditError = 'Failed to update entry. Please try again.';
-		} finally {
-			saveEditLoading = false;
-		}
+	function remove() {
+		if (!editing) return;
+		const what = `${label(editing).name}, ${day(editing.entry_date)}`;
+		if (!confirm(L(`Deze log verwijderen? (${what})`, `Delete this entry? (${what})`))) return;
+		void send('delete', 'DELETE', { id: editing.id }, L('Verwijderen is niet gelukt. Controleer je verbinding en probeer het opnieuw.', 'Deleting failed. Check your connection and try again.'));
 	}
 </script>
 
-{#if role === 'tracker'}
-<!-- Entry History Editor -->
-<div class="bg-white rounded-xl shadow-lg p-4">
-	<div class="flex items-center justify-between gap-3 mb-3">
-		<h2 class="font-semibold text-gray-800">📝 Entry History</h2>
-		<div class="flex items-center gap-2">
-			<input
-				type="date"
-				bind:value={historyFilterDate}
-				class="px-3 py-1.5 border rounded-lg text-sm"
-			/>
-			{#if historyFilterDate}
-				<button
-					onclick={() => historyFilterDate = ''}
-					class="px-2 py-1.5 text-xs text-gray-600 hover:bg-gray-100 rounded"
-				>
-					Clear
-				</button>
-			{/if}
-		</div>
-	</div>
-
-	{#if filteredEntries.length === 0}
-		<div class="text-sm text-gray-500 bg-gray-50 rounded-lg p-3">
-			No entries found for this date.
-		</div>
-	{:else}
-		<div class="space-y-2 max-h-80 overflow-auto pr-1">
-			{#each filteredEntries as entry}
-				{@const metric = metrics.find((m) => m.id === entry.metric_id)}
-				{@const entryTags = getEntryTags(entry.tags)}
-				<div class="flex items-start justify-between gap-3 p-3 rounded-lg bg-gray-50 border border-gray-100">
-					<div class="min-w-0 flex-1">
-						<div class="text-xs font-medium text-gray-500 mb-1">{formatEntryDate(entry.entry_date)}</div>
-						<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-sm font-semibold max-w-full">
-							<span>{metric?.emoji || '📊'}</span>
-							<span class="truncate">{metric ? getTranslatedMetricName(metric) : entry.metric_name}</span>
-						</div>
-						{#if entryTags.length > 0}
-							<div class="flex flex-wrap gap-1.5 mt-2">
-								{#each entryTags as tag}
-									<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">{getSportTagLabel(tag)}</span>
-								{/each}
-							</div>
-						{/if}
-					</div>
-					<div class="flex items-center gap-1.5 shrink-0">
-						<button
-							onclick={() => startEditEntry(entry)}
-							class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-100 hover:bg-indigo-200 rounded-lg transition-colors"
-						>
-							Edit
-						</button>
-						<button
-							onclick={() => void deleteEntryById(entry.id)}
-							class="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-100 hover:bg-red-200 rounded-lg transition-colors"
-							disabled={deleteEditLoading || saveEditLoading}
-						>
-							Delete
-						</button>
-					</div>
+<section class="card p-4 sm:p-5">
+	<div class="flex flex-wrap items-end justify-between gap-3">
+		<h2 class="text-lg font-bold text-gray-900">{L('Alle logs', 'All entries')}</h2>
+		{#if entries.length > 0}
+			<div class="flex items-end gap-2">
+				<div>
+					<label for="log-date" class="mb-1 block text-sm text-gray-700">{L('Zoek op datum', 'Find by date')}</label>
+					<input id="log-date" type="date" min="{year}-01-01" max="{year}-12-31" bind:value={onDate} class="field" />
 				</div>
-			{/each}
-		</div>
-		{#if !historyFilterDate && sortedEntries.length > 25}
-			<div class="text-xs text-gray-400 mt-2">
-				Showing latest 25 entries. Use date filter to edit older entries.
+				{#if onDate}<button type="button" class="btn btn-quiet" onclick={() => (onDate = '')}>{L('Wis', 'Clear')}</button>{/if}
 			</div>
 		{/if}
-	{/if}
-</div>
-
-{#if editingEntry}
-	{@const editMetricId = editingEntry?.metricId ?? -1}
-	{@const editMetric = metrics.find((metric) => metric.id === editMetricId)}
-	{@const isSportingEdit = isSportingMetricId(editMetricId)}
-	<div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-		<div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto">
-			<h2 class="text-lg font-bold text-gray-800 mb-1">Edit Past Entry</h2>
-			<p class="text-sm text-gray-500 mb-4">Update the date and, for sporting entries, the specific sport activity.</p>
-
-			<div class="space-y-4">
-				<div>
-					<div class="block text-sm font-medium text-gray-700 mb-1">Metric Type</div>
-					<div class="w-full px-3 py-2 border rounded-lg bg-gray-50 text-gray-700 text-sm font-medium">
-						{editMetric?.emoji || '📊'} {editMetric ? getTranslatedMetricName(editMetric) : 'Unknown'}
-					</div>
-					<div class="text-xs text-gray-500 mt-1">Metric type is fixed for this entry.</div>
-				</div>
-
-				{#if isSportingEdit}
-					<div>
-						<div class="block text-sm font-medium text-gray-700 mb-2">Sport Activity</div>
-						<div class="space-y-3">
-							{#each SPORT_GROUPS as group}
-								<div>
-									<p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{group.label}</p>
-									<div class="flex flex-wrap gap-2">
-										{#each group.sports as activity}
-											<button
-												type="button"
-												onclick={() => toggleEditTag(activity.value)}
-												class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors {editingEntry?.tag === activity.value ? 'bg-indigo-100 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}"
-											>
-												{activity.label}
-											</button>
-										{/each}
-									</div>
-								</div>
-							{/each}
-						</div>
-						<div class="text-xs text-gray-500 mt-2">Each sporting activity must be logged as a separate entry.</div>
-					</div>
-				{/if}
-
-				<div>
-					<label for="editDate" class="block text-sm font-medium text-gray-700 mb-1">Date</label>
-					<input
-						id="editDate"
-						type="date"
-						bind:value={editingEntry.entryDate}
-						class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
-					/>
-				</div>
-
-				{#if saveEditError}
-					<div class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
-						{saveEditError}
-					</div>
-				{/if}
-
-				<div class="flex justify-end gap-2 pt-2">
-					<button
-						onclick={() => editingEntry && void deleteEntryById(editingEntry.id)}
-						class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 mr-auto"
-						disabled={saveEditLoading || deleteEditLoading}
-					>
-						{deleteEditLoading ? 'Deleting...' : 'Delete Entry'}
-					</button>
-					<button
-						onclick={closeEditEntryModal}
-						class="px-4 py-2 text-gray-600 hover:bg-gray-100 rounded-lg"
-						disabled={saveEditLoading || deleteEditLoading}
-					>
-						Cancel
-					</button>
-					<button
-						onclick={saveEntryEdit}
-						class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
-						disabled={saveEditLoading || deleteEditLoading}
-					>
-						{saveEditLoading ? 'Saving...' : 'Save Changes'}
-					</button>
-				</div>
-			</div>
-		</div>
 	</div>
-{/if}
-{/if}
+
+	{#if matching.length === 0}
+		<p class="mt-3 text-gray-700">
+			{onDate
+				? L(`Niets gelogd op ${day(onDate)}.`, `Nothing logged on ${day(onDate)}.`)
+				: L(`${person.name} heeft nog niets gelogd in ${year}.`, `${person.name} has not logged anything in ${year} yet.`)}
+		</p>
+	{:else}
+		<ul class="mt-3 divide-y divide-gray-200 border-t border-gray-200">
+			{#each onDate ? matching : matching.slice(0, shown) as entry (entry.id)}
+				{@const what = label(entry)}
+				<li class="flex items-center gap-3 py-2">
+					{#if entry.photo}
+						<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener" class="shrink-0">
+							<img
+								src="{base}/api/entries/{entry.id}/photo"
+								alt={L(`Foto bij ${what.name}, ${day(entry.entry_date)}`, `Photo of ${what.name}, ${day(entry.entry_date)}`)}
+								loading="lazy"
+								class="size-12 rounded-lg object-cover"
+							/>
+						</a>
+					{:else}
+						<span class="w-12 shrink-0 text-center text-2xl" aria-hidden="true">{what.emoji}</span>
+					{/if}
+					<div class="min-w-0 flex-1">
+						<p class="truncate font-semibold text-gray-900">{what.name}</p>
+						<p class="text-sm text-gray-600">{day(entry.entry_date, { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' })}</p>
+					</div>
+					<button type="button" class="btn btn-quiet" aria-label={L(`Wijzig ${what.name}, ${day(entry.entry_date)}`, `Edit ${what.name}, ${day(entry.entry_date)}`)} onclick={() => edit(entry)}>
+						{L('Wijzig', 'Edit')}
+					</button>
+				</li>
+			{/each}
+		</ul>
+		{#if !onDate && matching.length > shown}
+			<button type="button" class="btn btn-quiet mt-3 w-full" onclick={() => (shown += 25)}>
+				{L('Meer laten zien', 'Show more')} ({num(matching.length - shown)})
+			</button>
+		{/if}
+	{/if}
+</section>
+
+<dialog
+	bind:this={dialog}
+	aria-labelledby="edit-title"
+	onclick={(e) => e.target === dialog && !busy && dialog?.close()}
+	class="m-auto max-h-[90dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-surface p-0 text-gray-800 backdrop:bg-black/60"
+>
+	{#if editing}
+		{@const metric = metricOf(editing)}
+		<form class="space-y-4 p-5" novalidate onsubmit={save}>
+			<div>
+				<h2 id="edit-title" class="text-xl font-bold text-gray-900">{L('Log wijzigen', 'Edit entry')}</h2>
+				<p class="text-gray-700">{metric.emoji} {metric.name}, {person.name}</p>
+			</div>
+
+			{#if isSport}
+				<div>
+					<label for="edit-sport" class="mb-1 block font-medium text-gray-900">{t.log.sport}</label>
+					<select id="edit-sport" bind:value={editSport} class="field">
+						{#if !findSport(editSport)}
+							<option value={editSport}>{editSport ? sport(editSport).name : L('Kies een sport', 'Pick a sport')}</option>
+						{/if}
+						{#each groupedSports() as group}
+							<optgroup label={L(sportGroupNl(group.label), group.label)}>
+								{#each group.sports as s}<option value={s.value}>{s.emoji} {t.sports[s.translationKey]}</option>{/each}
+							</optgroup>
+						{/each}
+					</select>
+				</div>
+			{/if}
+
+			<div>
+				<label for="edit-date" class="mb-1 block font-medium text-gray-900">{t.log.when}</label>
+				<input id="edit-date" type="date" min="{year}-01-01" max="{year}-12-31" bind:value={editDate} class="field" />
+			</div>
+
+			{#if error}<p role="alert" class="rounded-lg bg-danger-50 p-3 text-danger-800">{error}</p>{/if}
+
+			<div class="flex flex-wrap gap-2">
+				<button type="submit" class="btn btn-solid flex-1" disabled={busy !== null}>{busy === 'save' ? L('Opslaan…', 'Saving…') : t.save}</button>
+				<button type="button" class="btn btn-quiet flex-1" disabled={busy !== null} onclick={() => dialog?.close()}>{t.cancel}</button>
+				<button type="button" class="btn btn-danger w-full" disabled={busy !== null} onclick={remove}>
+					{busy === 'delete' ? L('Verwijderen…', 'Deleting…') : L('Log verwijderen', 'Delete entry')}
+				</button>
+			</div>
+		</form>
+	{/if}
+</dialog>

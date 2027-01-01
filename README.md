@@ -15,6 +15,7 @@ A mobile-friendly web app to track friend group metrics (sporting, cakes eaten, 
 ## Roles
 
 - **Tracker PIN** - Full access to dashboard, add entries, stats, and settings
+- **Participant PINs** - One per person, created by the tracker in Settings. Participants set their own sporting goal and log their own entries, without seeing anyone else's
 - **Admin PIN** - Manage seasons, bulk edit/delete entries (without seeing stats or notes), export data
 
 ## Setup

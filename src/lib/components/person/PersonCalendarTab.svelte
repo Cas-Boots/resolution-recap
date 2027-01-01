@@ -1,173 +1,137 @@
 <script lang="ts">
-	import type { Metric, Season } from '$lib/server/db';
-	import { getLocale } from '$lib/stores/locale.svelte';
-	import type { Locale } from '$lib/i18n';
-
-	const locale = $derived(getLocale());
+	import type { EntryWithNames, Metric } from '$lib/server/db';
+	import X from '@lucide/svelte/icons/x';
+	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
+	import { isCake, metricEmoji } from '$lib/metrics';
+	import { daysInYear } from '$lib/seasonRules';
+	import { day, firstTag, monthName, sport, weekdayName } from './text';
 
 	interface Props {
 		calendarData: Record<string, { total: number; byMetric: Record<string, number> }>;
+		entries: EntryWithNames[];
 		metrics: Metric[];
-		season: Season;
+		year: number;
 	}
 
-	let { calendarData, metrics, season }: Props = $props();
+	let { calendarData, entries, metrics, year }: Props = $props();
 
-	function getTranslatedMetricName(metric: string | { name: string; name_nl?: string | null }): string {
-		if (typeof metric === 'string') {
-			return translateMetric(metric, locale);
-		}
-		return translateMetric(metric.name, locale, metric.name_nl);
-	}
+	let filter = $state<string | null>(null);
+	const berry = $derived(filter !== null && isCake(filter));
+	const metricName = (metric: Metric) => translateMetric(metric.name, getLocale(), metric.name_nl);
 
-	let selectedMetric = $state<string>('all');
-
-	const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-	const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-
-	const calendarGrid = $derived.by(() => {
-		const year = season.year;
-		const weeks: { date: string; count: number; dayOfWeek: number; month: number }[][] = [];
-
-		const startDate = new Date(year, 0, 1);
-		const endDate = new Date(year, 11, 31);
-
-		const firstDay = startDate.getDay();
-		const adjustedStart = new Date(startDate);
-		adjustedStart.setDate(adjustedStart.getDate() - firstDay);
-
-		let currentWeek: { date: string; count: number; dayOfWeek: number; month: number }[] = [];
-		let current = new Date(adjustedStart);
-
-		while (current <= endDate || currentWeek.length > 0) {
-			const dateStr = current.toISOString().split('T')[0];
-			const isInYear = current.getFullYear() === year;
-
-			let count = 0;
-			if (isInYear && calendarData && calendarData[dateStr]) {
-				if (selectedMetric === 'all') {
-					count = calendarData[dateStr].total;
-				} else {
-					count = calendarData[dateStr].byMetric[selectedMetric] || 0;
-				}
-			}
-
-			currentWeek.push({
-				date: dateStr,
-				count: isInYear ? count : -1,
-				dayOfWeek: current.getDay(),
-				month: current.getMonth()
+	const months = $derived(
+		Array.from({ length: 12 }, (_, month) => {
+			const first = new Date(Date.UTC(year, month, 1));
+			const length = month === 1 ? daysInYear(year) - 337 : new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+			const days = Array.from({ length }, (_, i) => {
+				const date = `${year}-${String(month + 1).padStart(2, '0')}-${String(i + 1).padStart(2, '0')}`;
+				const byMetric = calendarData[date]?.byMetric ?? {};
+				const cake = Object.keys(byMetric).some((name) => isCake(name));
+				const count = filter
+					? (byMetric[filter] ?? 0)
+					: Object.entries(byMetric).reduce((sum, [name, n]) => sum + (isCake(name) ? 0 : n), 0);
+				return { date, count, dot: filter === null && cake };
 			});
+			const total = entries.filter((e) => Number(e.entry_date.slice(5, 7)) === month + 1 && (!filter || e.metric_name === filter)).length;
+			return { month, offset: (first.getUTCDay() + 6) % 7, days, total };
+		})
+	);
 
-			if (currentWeek.length === 7) {
-				weeks.push(currentWeek);
-				currentWeek = [];
-			}
+	const GREEN = ['bg-gray-100', 'bg-brand-200', 'bg-brand-400', 'bg-brand-700'];
+	const BERRY = ['bg-gray-100', 'bg-berry-200', 'bg-berry-400', 'bg-berry-700'];
+	const scale = $derived(berry ? BERRY : GREEN);
 
-			current.setDate(current.getDate() + 1);
-
-			if (current > endDate && currentWeek.length === 0) break;
+	let dialog: HTMLDialogElement | undefined = $state();
+	let openMonth = $state(0);
+	const openDays = $derived.by(() => {
+		const byDate = new Map<string, EntryWithNames[]>();
+		for (const entry of entries) {
+			if (Number(entry.entry_date.slice(5, 7)) !== openMonth + 1 || (filter && entry.metric_name !== filter)) continue;
+			byDate.set(entry.entry_date, [...(byDate.get(entry.entry_date) ?? []), entry]);
 		}
-
-		return weeks;
+		return [...byDate].sort(([a], [b]) => a.localeCompare(b));
 	});
 
-	const maxCount = $derived.by(() => {
-		let max = 1;
-		for (const week of calendarGrid) {
-			for (const day of week) {
-				if (day.count > max) max = day.count;
-			}
-		}
-		return max;
-	});
-
-	function getHeatColor(count: number): string {
-		if (count < 0) return 'bg-transparent';
-		if (count === 0) return 'bg-gray-100';
-		const intensity = Math.min(count / maxCount, 1);
-		if (intensity <= 0.25) return 'bg-green-200';
-		if (intensity <= 0.5) return 'bg-green-400';
-		if (intensity <= 0.75) return 'bg-green-500';
-		return 'bg-green-600';
+	function describe(entry: EntryWithNames): string {
+		const tag = firstTag(entry.tags);
+		if (tag) return `${sport(tag).emoji} ${sport(tag).name}`;
+		const metric = metrics.find((m) => m.id === entry.metric_id);
+		return `${metricEmoji(entry.metric_name, metric?.emoji)} ${metric ? metricName(metric) : entry.metric_name}`;
 	}
 </script>
 
-<!-- Calendar Heatmap -->
-<div class="bg-white rounded-xl shadow-lg p-4">
-	<div class="flex items-center justify-between mb-4">
-		<h2 class="font-semibold text-gray-800">📅 Activity Calendar</h2>
-		<select
-			bind:value={selectedMetric}
-			class="px-3 py-1 border rounded-lg text-sm"
-		>
-			<option value="all">All Metrics</option>
-			{#each metrics as metric}
-				<option value={metric.name}>{metric.emoji} {getTranslatedMetricName(metric)}</option>
-			{/each}
-		</select>
+<section class="card p-4 sm:p-5">
+	<h2 class="text-lg font-bold text-gray-900">{L('Het jaar in één oogopslag', 'The year at a glance')}</h2>
+	<p class="text-sm text-gray-700">{L('Tik op een maand om te zien wat er op welke dag gelogd is.', 'Tap a month to see what was logged on which day.')}</p>
+
+	<div class="mt-3 flex flex-wrap gap-2">
+		<button type="button" class="chip" aria-pressed={filter === null} onclick={() => (filter = null)}>{L('Alles', 'Everything')}</button>
+		{#each metrics as metric (metric.id)}
+			<button type="button" class="chip" aria-pressed={filter === metric.name} onclick={() => (filter = metric.name)}>{metricName(metric)}</button>
+		{/each}
 	</div>
 
-	{#if calendarGrid.length === 0}
-		<div class="text-center text-gray-500 py-8">
-			No calendar data available
-		</div>
-	{:else}
-		<div class="overflow-x-auto">
-			<div class="min-w-[700px]">
-				<!-- Month labels -->
-				<div class="flex mb-1">
-					<div class="w-8"></div>
-					{#each monthNames as month, i}
-						{@const weekIndex = calendarGrid.findIndex(week => week.some(d => d.month === i && d.count >= 0))}
-						{#if weekIndex >= 0}
-							<div
-								class="text-xs text-gray-500"
-								style="position: absolute; left: {32 + weekIndex * 14}px"
-							>
-								{month}
-							</div>
-						{/if}
+	<div class="-mx-2 mt-4 grid grid-cols-2 gap-y-2 sm:grid-cols-3 lg:grid-cols-4">
+		{#each months as m (m.month)}
+			<button
+				type="button"
+				class="flex flex-col rounded-lg p-2 text-left enabled:hover:bg-gray-50"
+				disabled={m.total === 0}
+				aria-label="{monthName(m.month)}: {m.total} {m.total === 1 ? L('log', 'entry') : L('logs', 'entries')}"
+				onclick={() => {
+					openMonth = m.month;
+					dialog?.showModal();
+				}}
+			>
+				<span class="mb-1.5 flex h-6 items-baseline justify-between">
+					<span class="font-semibold text-gray-900">{monthName(m.month)}</span>
+					{#if m.total > 0}<span class="text-sm text-gray-700">{m.total}</span>{/if}
+				</span>
+				<span class="grid grid-cols-7 gap-0.5">
+					{#each m.days as d, i (d.date)}
+						<span
+							class="relative aspect-square rounded-[3px] {scale[Math.min(d.count, 3)]}"
+							style={i === 0 ? `grid-column-start: ${m.offset + 1}` : ''}
+						>
+							{#if d.dot}<span class="absolute inset-0 m-auto size-2 rounded-full bg-cake ring-1 ring-surface"></span>{/if}
+						</span>
 					{/each}
-				</div>
+				</span>
+			</button>
+		{/each}
+	</div>
 
-				<!-- Day labels + Grid -->
-				<div class="flex mt-4">
-					<div class="flex flex-col gap-0.5 mr-1 text-xs text-gray-400">
-						{#each dayNames as day, i}
-							{#if i % 2 === 1}
-								<div class="h-3 flex items-center">{day}</div>
-							{:else}
-								<div class="h-3"></div>
-							{/if}
-						{/each}
-					</div>
-					<div class="flex gap-0.5">
-						{#each calendarGrid as week}
-							<div class="flex flex-col gap-0.5">
-								{#each week as day}
-									<div
-										class="w-3 h-3 rounded-sm {getHeatColor(day.count)}"
-										title="{day.date}: {day.count >= 0 ? day.count : 'N/A'} entries"
-									></div>
-								{/each}
-							</div>
-						{/each}
-					</div>
-				</div>
+	<ul class="mt-4 flex flex-wrap gap-x-4 gap-y-1 border-t border-gray-200 pt-3 text-sm text-gray-700">
+		{#each [L('1 keer', 'once'), L('2 keer', 'twice'), L('3 keer of vaker', '3 times or more')] as label, i}
+			<li><span class="mr-1.5 inline-block size-3.5 rounded-[3px] align-[-2px] {scale[i + 1]}"></span>{label}</li>
+		{/each}
+		{#if filter === null && metrics.some((m) => isCake(m.name))}
+			<li><span class="mr-1.5 inline-block size-2.5 rounded-full bg-cake"></span>{L('taart', 'cake')}</li>
+		{/if}
+	</ul>
+</section>
 
-				<!-- Legend -->
-				<div class="flex items-center gap-2 mt-4 text-xs text-gray-500">
-					<span>Less</span>
-					<div class="w-3 h-3 bg-gray-100 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-200 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-400 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-500 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-600 rounded-sm"></div>
-					<span>More</span>
-				</div>
-			</div>
+<dialog
+	bind:this={dialog}
+	aria-labelledby="month-title"
+	onclick={(e) => e.target === dialog && dialog?.close()}
+	class="m-auto max-h-[85dvh] w-[calc(100%-2rem)] max-w-md overflow-y-auto rounded-xl bg-surface p-0 text-gray-800 backdrop:bg-black/60"
+>
+	<div class="p-5">
+		<div class="mb-2 flex items-center justify-between gap-3">
+			<h2 id="month-title" class="text-xl font-bold text-gray-900 first-letter:uppercase">{monthName(openMonth)} {year}</h2>
+			<button type="button" class="-mr-2 grid size-11 place-items-center rounded-lg hover:bg-gray-100" aria-label={L('Sluiten', 'Close')} onclick={() => dialog?.close()}>
+				<X size={22} aria-hidden="true" />
+			</button>
 		</div>
-	{/if}
-</div>
+		<ul class="divide-y divide-gray-200">
+			{#each openDays as [date, list] (date)}
+				<li class="flex gap-4 py-2.5">
+					<span class="w-14 shrink-0 text-gray-600">{weekdayName((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7)} {day(date, { day: 'numeric' })}</span>
+					<span class="flex flex-wrap gap-x-4 gap-y-1 text-gray-900">{#each list as entry (entry.id)}<span>{describe(entry)}</span>{/each}</span>
+				</li>
+			{/each}
+		</ul>
+	</div>
+</dialog>

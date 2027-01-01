@@ -53,7 +53,8 @@ Copy `.env.example`. Required variables:
 ### Authentication
 
 `src/lib/server/auth.ts` implements PIN-based role auth:
-- Two roles: `tracker` (dashboard + add entries) and `admin` (bulk edit/delete, no sensitive stats).
+- Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person, only `/log` with their own entries and goal).
+- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data.
 - `POST /api/auth` validates a PIN against env vars, calls `signRole()` to produce an HMAC-SHA256 signed token, and sets an `auth_role` httpOnly cookie (30-day expiry).
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
 - In-memory rate limiter: 5 failed attempts per IP per 15 minutes.
@@ -70,6 +71,17 @@ All DB logic lives in `src/lib/server/db.ts` (~3100 lines). It exports typed que
 
 REST endpoints under `src/routes/api/`. All mutating operations are POST (not REST-idiomatic PUT/PATCH — this is intentional). Backup endpoints (`/api/backup/db`, `/api/export`) use Bearer token auth via `src/lib/server/backup-auth.ts`, separate from the PIN cookie system.
 
+### Seasons
+
+- `getActiveSeason()` is the season new participant entries go to; `getViewedSeason(locals)` is what tracker/admin pages show (the season switcher sets a `view_season` cookie). New tracker/admin pages should use the latter.
+- An entry's date decides its season, not the active season.
+- `src/lib/seasonRules.ts` holds the rules from 2027 on: photo proof for every entry, and sporting goals that are final after 7 January.
+- Finished seasons show up in the history automatically via `getHistoricalSeasons()`.
+
+### Photos
+
+`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. The daily backup does **not** include these files. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
+
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry.
@@ -80,7 +92,15 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 ### i18n
 
-Two locales: `en` and `nl`. Translation keys are defined in `src/lib/i18n.ts`. The active locale is a Svelte store in `src/lib/stores/locale.ts`; components subscribe to it directly.
+Two locales: `nl` (default) and `en`, kept in a cookie so the server renders the right language. Use `L('nl', 'en')` from `src/lib/stores/locale.svelte.ts` for text in a component and `getT()` for shared keys in `src/lib/i18n.ts`. Dutch achievement texts are in `src/lib/components/person/achievements.ts`.
+
+### Design
+
+- `src/app.css` holds the colours and the shared classes (`.btn`, `.card`, `.chip`, `.field`, `.score`). Colour scales flip in dark mode by themselves, so do not write `dark:` variants.
+- Green is sport and actions, berry is cake, gold is only for winners, records and the past-season marker, danger is for deleting and falling behind.
+- Every page starts with `PageHeader` (title, actions, season menu). Scores are drawn as tally marks with `Tally`. Icons come from `@lucide/svelte`.
+- Weeks start on Monday and "today" is Dutch time (`TZ` in the Dockerfile). Use `localDateString()` and `getWeekKey()` in `db.ts`, never `toISOString()` for a date.
+- The country map draws its own outlines from `src/routes/countries/world.json` (world-countries, ODbL: keep the credit).
 
 ## Deployment
 

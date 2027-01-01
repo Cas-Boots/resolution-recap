@@ -85,6 +85,24 @@ export function findSport(value: string): SportEntry | undefined {
 	return SPORTS.find(s => s.value === value);
 }
 
+const GROUP_NL: Record<string, string> = {
+	Cardio: 'Cardio',
+	Water: 'Water',
+	'Gym & Fitness': 'Sportschool',
+	'Mind & Body': 'Yoga en pilates',
+	Racket: 'Racketsport',
+	Team: 'Teamsport',
+	Climbing: 'Klimmen',
+	Winter: 'Winter en schaatsen',
+	Combat: 'Vechtsport',
+	Other: 'Overig'
+};
+
+/** Dutch name for a group label from groupedSports(). */
+export function sportGroupNl(label: string): string {
+	return GROUP_NL[label] ?? label;
+}
+
 export function groupedSports(): { label: string; sports: SportEntry[] }[] {
 	const seen = new Map<string, SportEntry[]>();
 	for (const sport of SPORTS) {

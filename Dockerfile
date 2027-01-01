@@ -46,6 +46,8 @@ USER node
 
 # Set environment
 ENV NODE_ENV=production
+# Seasons and deadlines follow Dutch dates
+ENV TZ=Europe/Amsterdam
 ENV HOST=0.0.0.0
 ENV PORT=3000
 ENV DB_PATH=/app/data/resolution-recap.db

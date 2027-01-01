@@ -79,6 +79,33 @@ export interface Translations {
 	};
 	
 	// Metrics
+	log: {
+		season: string;
+		noSeason: string;
+		goalTitle: string;
+		goalIntro: string;
+		goalUntil: string;
+		goalFixed: string;
+		goalOnce: string;
+		changeGoal: string;
+		saveGoal: string;
+		what: string;
+		sport: string;
+		when: string;
+		photo: string;
+		addPhoto: string;
+		changePhoto: string;
+		photoFailed: string;
+		submit: string;
+		saved: string;
+		savedOffline: string;
+		saveFailed: string;
+		waiting: string;
+		delete: string;
+		confirmDelete: string;
+		logout: string;
+		switchLanguage: string;
+	};
 	metrics: {
 		sporting: string;
 		cakesEaten: string;
@@ -253,9 +280,37 @@ export const translations: Record<Locale, Translations> = {
 			pace: 'pace',
 			dayOf: 'Day',
 			previousSeasons: 'Previous Seasons',
-			seeHowWeDid: 'See how we did in 2024 (🎂 Cakes) and 2025 (🏃 Sporting)',
+			seeHowWeDid: 'See how we did in earlier years',
 		},
 		
+		log: {
+			season: 'Season',
+			noSeason: 'There is no active season yet.',
+			goalTitle: 'Your sporting goal for',
+			goalIntro: 'How many times will you work out this year? Set your goal before logging.',
+			goalUntil: 'You can change this up to and including',
+			goalFixed: 'The first week is over, so your goal is final.',
+			goalOnce: 'The first week is over: you can set your goal once, after that it is final.',
+			changeGoal: 'Change goal',
+			saveGoal: 'Save',
+			what: 'What?',
+			sport: 'Which sport?',
+			when: 'When?',
+			photo: 'Photo proof (required)',
+			addPhoto: 'Take or choose a photo',
+			changePhoto: 'Choose another photo',
+			photoFailed: 'This photo could not be read. Try another one.',
+			submit: 'Log it',
+			saved: 'Logged!',
+			savedOffline: 'Saved on this device. It will be sent once you are online.',
+			saveFailed: 'Saving failed. Please try again.',
+			waiting: 'waiting to be sent',
+			delete: 'Delete',
+			confirmDelete: 'Delete this entry?',
+			logout: 'Log out',
+			switchLanguage: 'Nederlands',
+		},
+
 		metrics: {
 			sporting: 'Sporting',
 			cakesEaten: 'Cakes Eaten',
@@ -372,7 +427,7 @@ export const translations: Record<Locale, Translations> = {
 			stats: 'Statistieken',
 			add: 'Toevoegen',
 			settings: 'Instellingen',
-			history: 'Geschiedenis',
+			history: 'Historie',
 			countries: 'Landen',
 		},
 		
@@ -424,9 +479,37 @@ export const translations: Record<Locale, Translations> = {
 			pace: 'tempo',
 			dayOf: 'Dag',
 			previousSeasons: 'Vorige Seizoenen',
-			seeHowWeDid: 'Bekijk hoe we het deden in 2024 (🎂 Taart) en 2025 (🏃 Gesport)',
+			seeHowWeDid: 'Bekijk hoe we het deden in eerdere jaren',
 		},
 		
+		log: {
+			season: 'Seizoen',
+			noSeason: 'Er is nog geen actief seizoen.',
+			goalTitle: 'Jouw sportdoel voor',
+			goalIntro: 'Hoe vaak ga je dit jaar sporten? Stel eerst je doel in, daarna kun je loggen.',
+			goalUntil: 'Je kunt dit wijzigen tot en met',
+			goalFixed: 'De eerste week is voorbij, dus je doel staat vast.',
+			goalOnce: 'De eerste week is voorbij: je kunt je doel één keer instellen, daarna staat het vast.',
+			changeGoal: 'Doel wijzigen',
+			saveGoal: 'Opslaan',
+			what: 'Wat?',
+			sport: 'Welke sport?',
+			when: 'Wanneer?',
+			photo: 'Fotobewijs (verplicht)',
+			addPhoto: 'Maak of kies een foto',
+			changePhoto: 'Andere foto kiezen',
+			photoFailed: 'Deze foto kan niet worden gelezen. Probeer een andere.',
+			submit: 'Loggen',
+			saved: 'Gelogd!',
+			savedOffline: 'Bewaard op dit apparaat. Wordt verstuurd zodra je online bent.',
+			saveFailed: 'Opslaan is niet gelukt. Probeer het opnieuw.',
+			waiting: 'wacht op verzending',
+			delete: 'Verwijderen',
+			confirmDelete: 'Deze log verwijderen?',
+			logout: 'Uitloggen',
+			switchLanguage: 'English',
+		},
+
 		metrics: {
 			sporting: 'Gesport',
 			cakesEaten: 'Taart gegeten',
@@ -454,7 +537,7 @@ export const translations: Record<Locale, Translations> = {
 			iceSkating: 'Schaatsen op ijs',
 			roadSkating: 'Skeeleren',
 			snowboarding: 'Snowboarden',
-			sledding: 'Rodeling',
+			sledding: 'Rodelen',
 			physio: 'Fysio',
 			boxing: 'Boksen',
 			martialArts: 'Vechtsporten',
@@ -470,7 +553,7 @@ export const translations: Record<Locale, Translations> = {
 			squash: 'Squash',
 			tableTennis: 'Tafeltennis',
 			korfball: 'Korfbal',
-			paddleboarding: 'Padelboarden',
+			paddleboarding: 'Suppen',
 			other: 'Anders',
 		},
 		

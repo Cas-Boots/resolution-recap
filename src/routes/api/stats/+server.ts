@@ -1,13 +1,13 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getSeasonStats, getSeasonStatsInRange, getActiveSeason } from '$lib/server/db';
+import { getSeasonStats, getSeasonStatsInRange, getViewedSeason } from '$lib/server/db';
 
 export const GET: RequestHandler = async ({ url, locals }) => {
 	if (locals.role !== 'tracker') {
 		return json({ error: 'Unauthorized' }, { status: 401 });
 	}
 
-	const season = getActiveSeason();
+	const season = getViewedSeason(locals);
 	if (!season) {
 		return json({ error: 'No active season' }, { status: 400 });
 	}
