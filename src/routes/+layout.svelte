@@ -64,6 +64,14 @@
 			// Private mode: no dot then
 		}
 	});
+	// With a person's login everybody has the same app. Who manages the group also gets the menu.
+	const self = $derived(role === 'participant' || data.otherLogins.some((l) => l.role === 'participant'));
+	const manages = $derived(role !== 'participant' || data.otherLogins.length > 0);
+	const attention = $derived<Record<string, number>>({
+		[`${base}/admin/sports`]: data.sportsToReview,
+		[`${base}/settings`]: data.photoBackupFailed ? 1 : 0
+	});
+	const needsAttention = $derived(Object.values(attention).some((n) => n > 0));
 	let menu: MainMenu | undefined = $state();
 	const participantLinks = $derived([
 		...menuLinks('participant').main.map(({ href, label }) => ({ href, label, dot: href === `${base}/feed` && data.latestFeedId > feedSeen })),
@@ -111,7 +119,7 @@
 	});
 </script>
 
-{#if role !== 'participant' || page.route.id === '/join/[token]'}
+{#if !self || page.route.id === '/join/[token]'}
 	<div class="sticky top-0 z-40"><UpdateBar /></div>
 {/if}
 {#if page.route.id === '/join/[token]'}
@@ -127,32 +135,35 @@
 			</div>
 		{/if}
 		
-		{#if role === 'participant'}
+		{#if self}
 			<header class="sticky top-0 z-30 bg-field text-white border-b border-white/25">
 				<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
 					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 {data.keepsBoardGames ? 'justify-between sm:justify-start sm:gap-6' : 'gap-4 min-[375px]:gap-6'}">
 						{#each participantLinks as link}
+							{@const current = role === 'participant' && page.url.pathname === link.href}
 							<a
 								href={link.href}
-								aria-current={page.url.pathname === link.href ? 'page' : undefined}
-								class="relative flex min-h-12 items-center border-b-4 {data.keepsBoardGames ? 'text-[0.9375rem] min-[375px]:text-base sm:text-lg' : 'min-[375px]:text-lg'} {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
+								data-sveltekit-reload={role !== 'participant' ? true : undefined}
+								aria-current={current ? 'page' : undefined}
+								class="relative flex min-h-12 items-center border-b-4 {data.keepsBoardGames ? 'text-[0.9375rem] min-[375px]:text-base sm:text-lg' : 'min-[375px]:text-lg'} {current ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
 							>
 								{link.label}
 								{#if link.dot}<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>{/if}
 							</a>
 						{/each}
 					</nav>
-					{#if data.otherLogins.length > 0}
-						<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="-mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-white/15">
+					{#if manages}
+						<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="relative -mr-2 flex min-h-12 min-w-11 shrink-0 items-center justify-center gap-2 border-b-4 {role !== 'participant' ? 'border-gold' : 'border-transparent'} font-semibold">
 							<Menu size={24} aria-hidden="true" /><span class="max-sm:sr-only">Menu</span>
+							{#if needsAttention}<span class="absolute right-1 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('er is iets te bekijken', 'something needs a look')}</span></span>{/if}
 						</button>
 					{/if}
 				</div>
 				<UpdateBar />
 			</header>
-			{#if data.otherLogins.length > 0}<MainMenu bind:this={menu} {role} otherLogins={data.otherLogins} onLogout={handleLogout} />{/if}
-		{:else}
-			<Navigation {role} sportsToReview={data.sportsToReview} otherLogins={data.otherLogins} onLogout={handleLogout} />
+			{#if manages}<MainMenu bind:this={menu} {role} otherLogins={data.otherLogins} onLogout={handleLogout} {attention} />{/if}
+		{:else if role !== 'participant'}
+			<Navigation {role} {attention} otherLogins={data.otherLogins} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">

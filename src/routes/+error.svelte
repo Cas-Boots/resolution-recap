@@ -25,7 +25,7 @@
 <PageHeader title={text.title} subtitle={text.body} seasonMenu={false} />
 
 <div class="flex flex-wrap gap-3">
-	<a href="{base}/" class="btn btn-solid">{L('Naar home', 'Go to home')}</a>
+	<a href="{base}/" data-sveltekit-reload class="btn btn-solid">{L('Naar home', 'Go to home')}</a>
 	{#if page.status >= 500}
 		<button type="button" onclick={() => location.reload()} class="btn btn-quiet">{L('Opnieuw laden', 'Reload')}</button>
 	{/if}

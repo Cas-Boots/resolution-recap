@@ -1,5 +1,6 @@
 import type { LayoutServerLoad } from './$types';
 import type { Role } from '$lib/seasonRules';
+import { photoBackupFailed } from '$lib/server/photoBackup';
 import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
 
 /** Profile photos by name, as the last part of their URL. */
@@ -24,12 +25,15 @@ function otherLogins(locals: App.Locals): { role: Role; name: string | null }[] 
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	const canSwitch = locals.role === 'tracker' || locals.role === 'admin';
+	const self = locals.sessions.find((s) => s.role === 'participant');
+	const hasLogin = (role: Role) => locals.sessions.some((s) => s.role === role);
 	const viewed = canSwitch ? getViewedSeason(locals) : undefined;
 	return {
-		sportsToReview: locals.role === 'admin' ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
+		sportsToReview: hasLogin('admin') ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
 		customSports: locals.role ? getCustomSports() : [],
-		latestFeedId: locals.role === 'participant' ? getLatestFeedId(locals.personId) : 0,
-		keepsBoardGames: isBoardGameKeeper(locals),
+		photoBackupFailed: hasLogin('tracker') && photoBackupFailed(),
+		latestFeedId: self ? getLatestFeedId(self.personId) : 0,
+		keepsBoardGames: isBoardGameKeeper(self ?? {}),
 		role: locals.role,
 		otherLogins: otherLogins(locals),
 		avatars: avatars(locals),

@@ -74,6 +74,9 @@ export function photoBackupStatus(): PhotoBackupStatus {
 	return { configured: !!target(), total: inUse.length, safe: inUse.filter((name) => safe.has(name)).length, ...state };
 }
 
+/** Whether the last copy went wrong */
+export const photoBackupFailed = (): boolean => !!target() && state.failed;
+
 export function startPhotoBackup(): void {
 	if (!target()) return;
 	setTimeout(() => void backupPhotos(), 30_000).unref();
