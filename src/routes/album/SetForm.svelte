@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
+	import { callApi } from '#lib/api.ts';
 	import { tick } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { MAX_SET_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '$lib/feed';
-	import { compressPhoto, photoDate } from '$lib/photo';
-	import { localDateString } from '$lib/seasonRules';
-	import type { PhotoSet } from '$lib/server/photoSets';
-	import { L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { MAX_SET_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '#lib/feed.ts';
+	import { compressPhoto, photoDate } from '#lib/photo.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import type { PhotoSet } from '#lib/server/photoSets.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Images from '@lucide/svelte/icons/images';
 	import X from '@lucide/svelte/icons/x';
 
@@ -100,7 +100,7 @@
 				saved = fields();
 			}
 			await sendPhotos();
-			await invalidateAll();
+			await refreshAll();
 			if (items.length > 0) error = L(`${photos(items.length)} niet verstuurd. Controleer je internet en probeer het opnieuw.`, `${photos(items.length)} not sent. Check your internet and try again.`);
 			else if (unreadable > 0) error = L(`${photos(unreadable)} kon je telefoon niet lezen. De rest staat in het album.`, `Your phone could not read ${photos(unreadable)}. The rest is in the album.`);
 			else dialog.close();
@@ -119,7 +119,7 @@
 		const res = await callApi(`album/sets/${setId}`, 'DELETE');
 		busy = false;
 		if (!res.ok) return void (error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.'));
-		await invalidateAll();
+		await refreshAll();
 		dialog.close();
 	}
 </script>

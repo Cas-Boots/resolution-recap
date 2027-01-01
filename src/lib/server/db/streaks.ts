@@ -1,4 +1,4 @@
-import { localDateString } from '$lib/seasonRules';
+import { localDateString } from '#lib/seasonRules.ts';
 import { db } from './connection';
 import { getActiveMetrics } from './metrics';
 import { getActivePeople } from './people';

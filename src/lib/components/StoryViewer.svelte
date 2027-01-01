@@ -15,9 +15,9 @@
 
 <script lang="ts">
 	import type { Snippet } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { groupBy } from '$lib/groupBy';
-	import { L } from '$lib/stores/locale.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { groupBy } from '#lib/groupBy.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import X from '@lucide/svelte/icons/x';
 
 	interface Props {

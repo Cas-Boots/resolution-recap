@@ -1,7 +1,7 @@
-import { isCake } from '$lib/metrics';
-import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
-import { canonicalSportTag } from '$lib/sports';
-import type { Log } from '$lib/yearStory';
+import { isCake } from '#lib/metrics.ts';
+import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { canonicalSportTag } from '#lib/sports.ts';
+import type { Log } from '#lib/yearStory.ts';
 import { getActiveMetrics, getActivePeople, getAlbum, getCountedEntries, getGoalsForSeason, getSeasonByYear, getViewedSeason, getSportingMetric, type Season } from './db';
 import { getPhotoSets } from './photoSets';
 import { toPosts } from './posts';

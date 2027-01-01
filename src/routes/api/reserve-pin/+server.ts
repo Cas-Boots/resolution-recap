@@ -1,7 +1,7 @@
-import { logIn } from '$lib/server/auth';
-import { changeReservePin, getReserveKeyFingerprint } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { ReservePinSchema } from '$lib/server/schemas';
+import { logIn } from '#lib/server/auth.ts';
+import { changeReservePin, getReserveKeyFingerprint } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { ReservePinSchema } from '#lib/server/schemas.ts';
 
 /** The PIN for when no manager can get in. */
 export const PUT = endpoint({ allow: ['manager'], body: ReservePinSchema }, ({ body, locals, cookies }) => {

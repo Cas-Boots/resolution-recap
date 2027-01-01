@@ -1,10 +1,10 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import PhotoBackupCard from './PhotoBackupCard.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { localDateString } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
 
 	let { data }: { data: PageData } = $props();
@@ -16,7 +16,7 @@
 		loading = true;
 		result = null;
 		try {
-			const res = await fetch(`${base}/api/export`);
+			const res = await fetch(resolve('api/export'));
 			if (!res.ok) throw new Error(String(res.status));
 			const url = URL.createObjectURL(await res.blob());
 			const a = document.createElement('a');
@@ -75,6 +75,6 @@
 	<PhotoBackupCard status={data.photoBackup} />
 
 	<p class="text-sm text-gray-600">
-		<a href="{base}/admin/telemetry" class="underline underline-offset-2 inline-flex items-center min-h-11">{L('Technische metingen van het overzicht', 'Technical measurements of the overview')}</a>
+		<a href={resolve('admin/telemetry')} class="underline underline-offset-2 inline-flex items-center min-h-11">{L('Technische metingen van het overzicht', 'Technical measurements of the overview')}</a>
 	</p>
 </div>

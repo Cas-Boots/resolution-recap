@@ -1,5 +1,5 @@
-import { forecastTotal, goalChance, paceForSure, type Progress } from '$lib/forecast';
-import { daysInYear, localDateString, seasonDayOfYear } from '$lib/seasonRules';
+import { forecastTotal, goalChance, paceForSure, type Progress } from '#lib/forecast.ts';
+import { daysInYear, localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
 import { getCountedEntries, getGoalsForSeason, getUsualPace, getSportingMetric, type Season } from './db';
 
 /** Days between two points of the forecast in the chart */

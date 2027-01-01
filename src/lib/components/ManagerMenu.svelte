@@ -1,11 +1,10 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { insightLinks, isOpen, manageLinks, type MenuLink } from '$lib/menuLinks';
-	import { logout } from '$lib/login';
-	import { getLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
-	import { loadLatest } from '$lib/update';
+	import { insightLinks, isOpen, manageLinks, type MenuLink } from '#lib/menuLinks.ts';
+	import { logout } from '#lib/login.ts';
+	import { getLocale, getT, L, toggleLocale } from '#lib/stores/locale.svelte.ts';
+	import { loadLatest } from '#lib/update.ts';
 	import CountBadge from './CountBadge.svelte';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import RefreshCw from '@lucide/svelte/icons/refresh-cw';
@@ -55,7 +54,7 @@
 				<li>
 					<a href={link.href} onclick={() => sheet?.close()} aria-current={active ? 'page' : undefined} class="link {active ? 'bg-brand-50 text-brand-700 font-bold' : ''}">
 						<Icon size={20} aria-hidden="true" class="shrink-0" />{link.label}
-						<CountBadge count={attention[link.href.slice(base.length)] ?? 0} />
+						<CountBadge count={attention[link.href] ?? 0} />
 					</a>
 				</li>
 			{/each}

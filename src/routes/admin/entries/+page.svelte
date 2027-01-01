@@ -1,15 +1,15 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { tick } from 'svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, isSporting } from '$lib/metrics';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, isSporting } from '#lib/metrics.ts';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '#lib/sports.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
 	let { data }: { data: PageData } = $props();
@@ -85,7 +85,7 @@
 		if (res.ok) {
 			selected = [];
 			status = done;
-			await invalidateAll();
+			await refreshAll();
 		} else error = failed;
 		loading = false;
 		return res.ok;

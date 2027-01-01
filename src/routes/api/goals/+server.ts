@@ -1,9 +1,8 @@
-import { json } from '@sveltejs/kit';
-import { isSporting } from '$lib/metrics';
-import { goalsLocked, localDateString } from '$lib/seasonRules';
-import { deleteGoal, getGoal, getMetric, getSeasonById, setGoal, type Season } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { GoalCreateSchema, GoalDeleteQuery } from '$lib/server/schemas';
+import { isSporting } from '#lib/metrics.ts';
+import { goalsLocked, localDateString } from '#lib/seasonRules.ts';
+import { deleteGoal, getGoal, getMetric, getSeasonById, setGoal, type Season } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { GoalCreateSchema, GoalDeleteQuery } from '#lib/server/schemas.ts';
 
 const isSportingMetric = (metricId: number) => isSporting(getMetric(metricId)?.name);
 
@@ -23,7 +22,7 @@ export const POST = endpoint({ allow: ['person', 'manager'], body: GoalCreateSch
 		return problem(403, 'You can only set your own sporting goal');
 	}
 	if (goalIsFinal(season, personId, metricId)) return goalFinalError();
-	return json(setGoal(season.id, personId, metricId, target), { status: 201 });
+	return Response.json(setGoal(season.id, personId, metricId, target), { status: 201 });
 });
 
 export const DELETE = endpoint({ allow: ['manager'], query: GoalDeleteQuery, season: true }, ({ query, season }) => {

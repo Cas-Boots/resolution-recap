@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async () => {
@@ -11,7 +10,7 @@ export const GET: RequestHandler = async () => {
 	// Check 2: Database connection
 	const dbStart = Date.now();
 	try {
-		const { db } = await import('$lib/server/db');
+		const { db } = await import('#lib/server/db/index.ts');
 		const test = db.prepare('SELECT 1 as ok').get() as { ok: number };
 		
 		if (test?.ok === 1) {
@@ -42,7 +41,7 @@ export const GET: RequestHandler = async () => {
 
 	const statusCode = overallStatus === 'error' ? 503 : 200;
 
-	return json({
+	return Response.json({
 		status: overallStatus,
 		timestamp: new Date().toISOString(),
 		uptime: Math.round(process.uptime()),

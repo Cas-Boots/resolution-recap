@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { PhotoBackupStatus } from '$lib/server/photoBackup';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import type { PhotoBackupStatus } from '#lib/server/photoBackup.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 
 	let { status }: { status: PhotoBackupStatus } = $props();
 

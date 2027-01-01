@@ -2,7 +2,7 @@ import js from '@eslint/js';
 import svelte from 'eslint-plugin-svelte';
 import globals from 'globals';
 import ts from 'typescript-eslint';
-import svelteConfig from './svelte.config.js';
+
 
 /** Finds mistakes, not style: what it reports is worth fixing. */
 export default ts.config(
@@ -17,7 +17,7 @@ export default ts.config(
 			'no-undef': 'off',
 			// A name that starts with _ is left out on purpose
 			'@typescript-eslint/no-unused-vars': ['error', { argsIgnorePattern: '^_', varsIgnorePattern: '^_', ignoreRestSiblings: true }],
-			// Links are made with {base}, see CLAUDE.md
+			// Wants it in every link separately; the type check already finds wrong ones
 			'svelte/no-navigation-without-resolve': 'off',
 			// Most of our lists never change order; those that do have a key
 			'svelte/require-each-key': 'off',
@@ -27,6 +27,6 @@ export default ts.config(
 	},
 	{
 		files: ['**/*.svelte', '**/*.svelte.ts'],
-		languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: ['.svelte'], svelteConfig } }
+		languageOptions: { parserOptions: { parser: ts.parser, extraFileExtensions: ['.svelte'] } }
 	}
 );

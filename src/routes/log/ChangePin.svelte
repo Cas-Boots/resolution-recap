@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { isEasyPin } from '$lib/seasonRules';
-	import { L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { isEasyPin } from '#lib/seasonRules.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	let open = $state(false);
 	let pin = $state('');

@@ -1,8 +1,8 @@
 import * as v from 'valibot';
-import { REACTIONS } from '$lib/feed';
-import { addView, getFeedEntry, setReaction } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { announceReaction } from '$lib/server/push';
+import { REACTIONS } from '#lib/feed.ts';
+import { addView, getFeedEntry, setReaction } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { announceReaction } from '#lib/server/push.ts';
 
 const Reaction = v.object({ emoji: v.nullable(v.picklist(REACTIONS)) });
 

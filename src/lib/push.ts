@@ -1,5 +1,5 @@
-import { base } from '$app/paths';
-import { callApi } from '$lib/api';
+import { resolve } from '$app/paths';
+import { callApi } from '#lib/api.ts';
 
 export type PushState = 'on' | 'off' | 'blocked' | 'install' | 'unsupported';
 
@@ -20,7 +20,7 @@ export async function enablePush(): Promise<PushState> {
 	if ((await Notification.requestPermission()) !== 'granted') return Notification.permission === 'denied' ? 'blocked' : 'off';
 	const worker = await registration();
 	if (!worker) throw new Error('No service worker');
-	const { publicKey } = await (await fetch(`${base}/api/push`)).json();
+	const { publicKey } = await (await fetch(resolve('api/push'))).json();
 	const key = Uint8Array.from(atob(publicKey.replaceAll('-', '+').replaceAll('_', '/')), (c) => c.charCodeAt(0));
 	const subscription = await worker.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key });
 	await register(subscription);

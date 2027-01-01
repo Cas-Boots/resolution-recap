@@ -1,11 +1,11 @@
-import { json, redirect, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit';
-import { sequence } from '@sveltejs/kit/hooks';
-import { base } from '$app/paths';
-import { compress } from '$lib/server/compress';
-import { db } from '$lib/server/db';
-import { startPhotoBackup } from '$lib/server/photoBackup';
-import { startReminders } from '$lib/server/reminders';
-import { mayOpen, readSessions } from '$lib/server/sessions';
+import { redirect } from '@sveltejs/kit';
+import { sequence, type Handle, type HandleServerError, type ServerInit } from '@sveltejs/kit/hooks';
+import { resolve as pathTo } from '$app/paths';
+import { compress } from '#lib/server/compress.ts';
+import { db } from '#lib/server/db/index.ts';
+import { startPhotoBackup } from '#lib/server/photoBackup.ts';
+import { startReminders } from '#lib/server/reminders.ts';
+import { mayOpen, readSessions } from '#lib/server/sessions.ts';
 
 const isProduction = process.env.NODE_ENV === 'production';
 
@@ -32,14 +32,14 @@ const log: Handle = async ({ event, resolve }) => {
 
 const authenticate: Handle = ({ event, resolve }) => {
 	// Must also answer when the database is broken
-	if (event.url.pathname === `${base}/health`) {
+	if (event.url.pathname === pathTo('health')) {
 		Object.assign(event.locals, { sessions: [], isManager: false, usesReserveKey: false, locale: 'nl' });
 		return resolve(event);
 	}
 	readSessions(event);
 	if (!mayOpen(event.url.pathname, event.locals)) {
-		if (event.url.pathname.startsWith(`${base}/api/`)) return json({ error: 'Unauthorized' }, { status: 401 });
-		redirect(302, `${base}/log`);
+		if (event.url.pathname.startsWith(`${pathTo('')}api/`)) return Response.json({ error: 'Unauthorized' }, { status: 401 });
+		redirect(302, pathTo('log'));
 	}
 	return resolve(event);
 };
@@ -55,11 +55,11 @@ const render: Handle = async ({ event, resolve }) => {
 
 export const handle = sequence(log, authenticate, render);
 
-export const handleError: HandleServerError = ({ error, event, status, message }) => {
-	// Expected: wrong links and old versions of the app
-	if (status === 404) return { message, code: 'not-found' };
+export const handleError: HandleServerError = ({ kind, error, event }) => {
+	// Expected: wrong links, old versions of the app and pages somebody may not open
+	if (kind !== 'unknown') return { code: kind };
 
 	const code = crypto.randomUUID().slice(0, 8);
-	console.error(`❌ [${code}] ${event.request.method} ${event.url.pathname} ${status} ${message}\n`, error);
+	console.error(`❌ [${code}] ${event.request.method} ${event.url.pathname}\n`, error);
 	return { message: `An unexpected error occurred (${code})`, code };
 };

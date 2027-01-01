@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import { readPhoto, readThumb } from './photos';
 
 /** Answers with a photo; who may see it has been checked by the caller. `&small` gives a small square, `&medium` one for the feed. */
@@ -10,7 +9,7 @@ export async function sendPhoto(name: string, request: Request, url: URL): Promi
 
 	const thumb = size ? await readThumb(name, size) : null;
 	const photo = thumb ?? readPhoto(name);
-	if (!photo) return json({ error: 'Not found' }, { status: 404 });
+	if (!photo) return Response.json({ error: 'Not found' }, { status: 404 });
 	return new Response(new Uint8Array(photo), {
 		headers: { ...headers, 'Content-Type': thumb ? 'image/webp' : 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }
 	});

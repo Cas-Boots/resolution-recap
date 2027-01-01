@@ -1,26 +1,26 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
 	import ArrowLeft from '@lucide/svelte/icons/arrow-left';
 	import Share2 from '@lucide/svelte/icons/share-2';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, isSporting } from '$lib/metrics';
-	import { getMedal } from '$lib/ranking';
-	import YearForecast from '$lib/components/YearForecast.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import Tally from '$lib/components/Tally.svelte';
-	import PersonOverviewTab from '$lib/components/person/PersonOverviewTab.svelte';
-	import PersonInsightsTab from '$lib/components/person/PersonInsightsTab.svelte';
-	import PersonCalendarTab from '$lib/components/person/PersonCalendarTab.svelte';
-	import PersonCompareTab from '$lib/components/person/PersonCompareTab.svelte';
-	import PersonAchievementsTab from '$lib/components/person/PersonAchievementsTab.svelte';
-	import PersonHistoryEditor from '$lib/components/person/PersonHistoryEditor.svelte';
-	import { firstTag, num, unit } from '$lib/components/person/text';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, isSporting } from '#lib/metrics.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import YearForecast from '#lib/components/YearForecast.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import Tally from '#lib/components/Tally.svelte';
+	import PersonOverviewTab from '#lib/components/person/PersonOverviewTab.svelte';
+	import PersonInsightsTab from '#lib/components/person/PersonInsightsTab.svelte';
+	import PersonCalendarTab from '#lib/components/person/PersonCalendarTab.svelte';
+	import PersonCompareTab from '#lib/components/person/PersonCompareTab.svelte';
+	import PersonAchievementsTab from '#lib/components/person/PersonAchievementsTab.svelte';
+	import PersonHistoryEditor from '#lib/components/person/PersonHistoryEditor.svelte';
+	import { firstTag, num, unit } from '#lib/components/person/text.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -37,7 +37,7 @@
 	]);
 
 	function select(tab: Tab) {
-		void goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(`?tab=${tab}`, { replace: true, reset: false });
 	}
 
 	const entries = $derived(data.entries ?? []);
@@ -83,7 +83,7 @@
 </script>
 
 {#snippet back()}
-	<a href="{base}/stats" class="on-field">
+	<a href={resolve('stats')} class="on-field">
 		<ArrowLeft size={18} aria-hidden="true" />
 		<span class="max-sm:sr-only">{L('Naar de statistieken', 'To the statistics')}</span>
 	</a>
@@ -95,7 +95,7 @@
 		<div class="flex flex-wrap gap-2">
 			{#each data.people as other (other.id)}
 				{#if other.id !== data.person?.id}
-					<a href="{base}/person/{other.id}{activeTab === 'overview' ? '' : `?tab=${activeTab}`}" class="chip"><Avatar name={other.name} emoji={other.emoji} /> {other.name}</a>
+					<a href={resolve(`person/${other.id}${activeTab === 'overview' ? '' : `?tab=$${activeTab}`}`)} class="chip"><Avatar name={other.name} emoji={other.emoji} /> {other.name}</a>
 				{/if}
 			{/each}
 		</div>

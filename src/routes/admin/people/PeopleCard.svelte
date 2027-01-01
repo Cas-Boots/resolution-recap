@@ -1,16 +1,16 @@
 <script lang="ts">
-	import { isSporting } from '$lib/metrics';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { isSporting } from '#lib/metrics.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
-	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
-	import GoalField from '$lib/components/GoalField.svelte';
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
+	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
+	import GoalField from '#lib/components/GoalField.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -56,7 +56,7 @@
 		const { ok } = await callApi('people', 'POST', { name, emoji: created.emoji.trim() || undefined });
 		if (ok) {
 			created = { name: '', emoji: '' };
-			await invalidateAll();
+			await refreshAll();
 		} else error = { personId: 'new', text: failedText() };
 		busy = false;
 	}
@@ -75,7 +75,7 @@
 		});
 		if (ok) {
 			editing = null;
-			await invalidateAll();
+			await refreshAll();
 		} else error = { personId: person.id, text: failedText() };
 		busy = false;
 	}
@@ -95,7 +95,7 @@
 		if (ok && action === 'create') newPin = { personId: person.id, pin: body!.pin };
 		if (ok) {
 			editing = null;
-			await invalidateAll();
+			await refreshAll();
 		} else {
 			error = {
 				personId: person.id,
@@ -116,10 +116,10 @@
 		busy = true;
 		error = null;
 		const { ok } = await callApi('people/manager', 'POST', { personId: person.id, isManager });
-		if (ok && self && !isManager) return void (location.href = `${base}/`);
+		if (ok && self && !isManager) return void (location.href = resolve(''));
 		if (ok) {
 			editing = null;
-			await invalidateAll();
+			await refreshAll();
 		} else error = { personId: person.id, text: failedText() };
 		busy = false;
 	}
@@ -150,7 +150,7 @@
 
 	function pinMessage(person: Person, pin: string): string {
 		const needsGoal = sporting && data.season && !data.goalsLocked && goalOf(person.id) === null;
-		const url = `${page.url.origin}${base}/`;
+		const url = `${page.url.origin}${resolve('')}`;
 		return [
 			L(`Hoi ${person.name}! Vanaf nu log je zelf je sport en taart in Recap.`, `Hi ${person.name}! From now on you log your own workouts and cake in Recap.`),
 			'',
@@ -203,7 +203,7 @@
 					<span class="text-2xl"><Avatar name={person.name} emoji={person.emoji} /></span>
 					<div class="flex-1 min-w-0">
 						<h3 class="flex flex-wrap items-center gap-x-2">
-							<a href="{base}/person/{person.id}" class="min-w-0 truncate py-1 font-bold underline-offset-4 hover:underline">{person.name}</a>
+							<a href={resolve(`person/${person.id}`)} class="min-w-0 truncate py-1 font-bold underline-offset-4 hover:underline">{person.name}</a>
 							{#if person.is_manager}<span class="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700">{L('Beheerder', 'Manager')}</span>{/if}
 						</h3>
 						{#if !hasPin(person.id)}<p class="text-sm text-danger-600 font-medium">{L('Geen PIN', 'No PIN')}</p>{/if}

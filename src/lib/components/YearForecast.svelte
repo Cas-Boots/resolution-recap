@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { daysInYear } from '$lib/seasonRules';
-	import type { YearForecast } from '$lib/server/yearForecast';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { daysInYear } from '#lib/seasonRules.ts';
+	import type { YearForecast } from '#lib/server/yearForecast.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 
 	interface Props {
 		forecast: YearForecast;

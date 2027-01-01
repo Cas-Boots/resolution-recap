@@ -1,13 +1,17 @@
 /**
  * Starts the built app with an empty database and opens every page, logged in as a manager. Finds what
- * the type check and the tests cannot: a build that does not start, a page that fails, missing styles.
+ * the type check and the tests cannot: a build that does not start, a page that fails, missing styles,
+ * and in a browser whether the buttons work.
  *
  *     npm run build && npm run smoke
+ *
+ * Uses the Chrome of this computer, or the one in CHROME_PATH. Without one it only says so, except in CI.
  */
 import { spawn } from 'node:child_process';
 import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
+import { chromium } from 'playwright-core';
 
 const PORT = 4199;
 const URL = `http://localhost:${PORT}`;
@@ -66,6 +70,33 @@ async function check(page, cookie) {
 	if (missing.size > 0) problems.push(`${page}: no styles for ${[...missing].join(', ')}`);
 }
 
+async function openBrowser() {
+	const executablePath = process.env.CHROME_PATH;
+	try {
+		return await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+	} catch (error) {
+		if (process.env.CI) throw error;
+		console.warn('⚠️  No Chrome found, so the buttons are not checked. Set CHROME_PATH to where it is.');
+	}
+}
+
+/** The menu is on every page and only opens when the page has really started. */
+async function checkInBrowser(context, page) {
+	const tab = await context.newPage();
+	tab.on('pageerror', (error) => problems.push(`${page}: ${error.message}`));
+	try {
+		await tab.goto(URL + page);
+		await tab.waitForLoadState('networkidle');
+		await tab.click('header button[aria-haspopup="dialog"]', { timeout: 5000 });
+		await tab.waitForSelector('dialog[open]', { timeout: 5000 });
+	} catch (error) {
+		problems.push(`${page}: the menu does not open (${String(error).split('\n')[0]})`);
+	} finally {
+		await tab.close();
+	}
+}
+
+let browser;
 try {
 	await waitForStart();
 	// As the reserve PIN: give somebody a PIN and make them a manager, then log in as that person
@@ -76,11 +107,25 @@ try {
 	const all = [...pages(), '/person/1'];
 	for (const page of all) await check(page, cookie);
 	await check('/', '');
+
+	browser = await openBrowser();
+	if (browser) {
+		const context = await browser.newContext();
+		const [name, value] = cookie.split('=');
+		await context.addCookies([{ name, value, url: URL }]);
+		const queue = [...all];
+		await Promise.all(
+			Array.from({ length: 4 }, async () => {
+				for (let page = queue.shift(); page; page = queue.shift()) await checkInBrowser(context, page);
+			})
+		);
+	}
 	console.log(problems.length > 0 ? `❌ ${problems.join('\n❌ ')}` : `✅ ${all.length} pages work`);
 } catch (error) {
 	problems.push(String(error));
 	console.error('❌', error);
 } finally {
+	await browser?.close();
 	server.kill();
 	rmSync(folder, { recursive: true, force: true });
 }

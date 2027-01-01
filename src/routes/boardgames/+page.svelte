@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { formatDay } from '$lib/dates';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
+	import { formatDay } from '#lib/dates.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import { onMount, tick } from 'svelte';
-	import { searchGames, similarGames, withCatalogue } from '$lib/boardGames';
-	import { indexGames, parseChat, readMessage, selectMessages, type ChatMessage } from '$lib/whatsapp';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { searchGames, similarGames, withCatalogue } from '#lib/boardGames.ts';
+	import { indexGames, parseChat, readMessage, selectMessages, type ChatMessage } from '#lib/whatsapp.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 	import ChatImport from './ChatImport.svelte';
 	import Faces from './Faces.svelte';
@@ -14,8 +14,8 @@
 	import PlayForm from './PlayForm.svelte';
 	import { send } from './send';
 	import { getWaiting, sendWaiting } from './waiting.svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { localDateString } from '$lib/seasonRules';
+	import { refreshAll } from '$app/navigation';
+	import { localDateString } from '#lib/seasonRules.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -98,7 +98,7 @@
 			if (document.hidden) return;
 			void sendWaiting();
 			// Left open overnight: "today" is another day now
-			if (localDateString() !== data.today) void invalidateAll().catch(() => {});
+			if (localDateString() !== data.today) void refreshAll().catch(() => {});
 		};
 		void sendWaiting();
 		document.addEventListener('visibilitychange', wake);

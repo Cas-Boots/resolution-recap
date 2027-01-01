@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { isSporting } from '$lib/metrics';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { isSporting } from '#lib/metrics.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { forecastTotal } from '$lib/forecast';
-	import { seasonDayOfYear } from '$lib/seasonRules';
-	import { allSports } from '$lib/sports';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { forecastTotal } from '#lib/forecast.ts';
+	import { seasonDayOfYear } from '#lib/seasonRules.ts';
+	import { allSports } from '#lib/sports.ts';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import RankingCard from './RankingCard.svelte';
 	import { decimal, formatDate, joinNames, parseDate, rankPeople, times, type Metric, type RankRow, type StatsData } from './stats';
 
@@ -31,7 +31,7 @@
 		const b = String(form.get('endDate'));
 		// Picked the wrong way round: swap them
 		const [startDate, endDate] = a <= b ? [a, b] : [b, a];
-		goto(`${base}/stats?${new URLSearchParams({ startDate, endDate, tab: 'overview' })}`, { noScroll: true });
+		goto(resolve(`stats?${new URLSearchParams({ startDate, endDate, tab: 'overview' })}`), { reset: false });
 	}
 
 	const daysCounted = $derived.by(() => {
@@ -121,7 +121,7 @@
 			</label>
 			<button class="btn btn-solid">{L('Toon stand', 'Show ranking')}</button>
 			{#if !fullYear}
-				<a href="{base}/stats?tab=overview" data-sveltekit-noscroll class="btn btn-quiet">{L('Heel het jaar', 'Whole year')}</a>
+				<a href={resolve('stats?tab=overview')} data-sveltekit-reset="false" class="btn btn-quiet">{L('Heel het jaar', 'Whole year')}</a>
 			{/if}
 		</form>
 	</details>
@@ -142,7 +142,7 @@
 		<ul class="grid grid-cols-2 gap-x-6 {Object.keys(data.baselines).length > 0 ? '' : 'mt-5'} sm:grid-cols-3">
 			{#each startList as person (person.id)}
 				<li class="border-t">
-					<a href="{base}/person/{person.id}" class="flex min-h-12 items-center gap-2">
+					<a href={resolve(`person/${person.id}`)} class="flex min-h-12 items-center gap-2">
 						<span class="min-w-0 flex-1 truncate font-semibold"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span>
 						{#if data.baselines[person.id] !== undefined}
 							<b>{data.baselines[person.id]}</b>
@@ -151,7 +151,7 @@
 				</li>
 			{/each}
 		</ul>
-		<a href="{base}/add" class="btn btn-solid mt-5">{L('Zet de eerste streep', 'Log the first one')}</a>
+		<a href={resolve('add')} class="btn btn-solid mt-5">{L('Zet de eerste streep', 'Log the first one')}</a>
 	</section>
 	{@render previousWinners()}
 {:else}
@@ -197,7 +197,7 @@
 		<section class="card p-4">
 			<div class="flex flex-wrap items-center justify-between gap-2">
 				<h2 class="text-lg font-bold">{L('Eerdere winnaars', 'Previous winners')}</h2>
-				<a href="{base}/history" class="btn btn-quiet print:hidden">{L('Alle jaren', 'All years')}</a>
+				<a href={resolve('history')} class="btn btn-quiet print:hidden">{L('Alle jaren', 'All years')}</a>
 			</div>
 			<ul class="mt-2 divide-y">
 				{#each winners as winner (winner.year)}

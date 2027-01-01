@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { base } from '$app/paths';
-	import { L } from '$lib/stores/locale.svelte';
-	import { isOpen, mainLinks, manageLinks, type Me } from '$lib/menuLinks';
+	import { resolve } from '$app/paths';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { isOpen, mainLinks, manageLinks, type Me } from '#lib/menuLinks.ts';
 	import CountBadge from './CountBadge.svelte';
 	import ManagerMenu from './ManagerMenu.svelte';
 	import UpdateBar from './UpdateBar.svelte';
@@ -21,7 +21,7 @@
 	let menu: ManagerMenu | undefined = $state();
 	const path = $derived(page.url.pathname);
 	const links = $derived(mainLinks(me));
-	const managing = $derived(path === `${base}/admin` || path.startsWith(`${base}/admin/`));
+	const managing = $derived(path === resolve('admin') || path.startsWith(`${resolve('admin')}/`));
 	// With five pages, and a menu, a phone has no room to spare
 	const tight = $derived(links.length > 4);
 
@@ -49,14 +49,14 @@
 	<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
 		<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 {tight ? 'justify-between sm:justify-start sm:gap-6' : 'gap-4 min-[375px]:gap-6'}">
 			{#each links as link (link.href)}
-				{const active = $derived(isOpen(link.href, path) || (managing && link.href === `${base}/admin`))}
+				{const active = $derived(isOpen(link.href, path) || (managing && link.href === resolve('admin')))}
 				<a
 					href={link.href}
 					aria-current={active ? 'page' : undefined}
 					class="relative flex min-h-12 items-center border-b-4 {tight ? 'text-[0.9375rem] min-[375px]:text-base sm:text-lg' : 'min-[375px]:text-lg'} {active ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
 				>
 					{link.label}
-					{#if link.href === `${base}/feed` && latestFeedId > feedSeen}
+					{#if link.href === resolve('feed') && latestFeedId > feedSeen}
 						<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>
 					{/if}
 				</a>
@@ -75,7 +75,7 @@
 				{#each manageLinks() as link (link.href)}
 					{const active = $derived(isOpen(link.href, path))}
 					<a href={link.href} {@attach active && showInRow} aria-current={active ? 'page' : undefined} class="flex min-h-11 shrink-0 items-center gap-1 px-2 {active ? 'font-extrabold underline decoration-gold decoration-4 underline-offset-8' : 'font-medium text-white/85'}">
-						{link.label}<CountBadge count={attention[link.href.slice(base.length)] ?? 0} />
+						{link.label}<CountBadge count={attention[link.href] ?? 0} />
 					</a>
 				{/each}
 			</div>

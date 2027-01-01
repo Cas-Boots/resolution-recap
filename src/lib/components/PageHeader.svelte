@@ -1,5 +1,5 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { Snippet } from 'svelte';
 	import { page } from '$app/state';
 	import SeasonSwitcher from './SeasonSwitcher.svelte';

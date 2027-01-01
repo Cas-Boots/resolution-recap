@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { MAX_GAME_NAME, parseGameName, searchGames, type GameOption } from '$lib/boardGames';
+	import { MAX_GAME_NAME, parseGameName, searchGames, type GameOption } from '#lib/boardGames.ts';
 	import type { Snippet } from 'svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	interface Props {
 		games: GameOption[];

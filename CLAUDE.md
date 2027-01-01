@@ -4,7 +4,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 
 ## What This Is
 
-Resolution Recap is a mobile-first SvelteKit 5 app for tracking a friend group's yearly metrics (sports, cakes eaten, etc.) for an annual New Year's quiz. It uses SQLite for persistence, PIN-based role auth, and supports offline entry via a service worker + IndexedDB queue.
+Resolution Recap is a mobile-first SvelteKit 3 and Svelte 5 app for tracking a friend group's yearly metrics (sports, cakes eaten, etc.) for an annual New Year's quiz. It uses SQLite for persistence, PIN-based role auth, and supports offline entry via a service worker + IndexedDB queue.
 
 ## Commands
 
@@ -14,7 +14,7 @@ npm run build                # Production build
 npm run check                # svelte-check + TypeScript (run this to catch type errors)
 npm test                     # Vitest
 npm run lint                 # ESLint
-npm run smoke                # Opens every page of the build, with an empty database
+npm run smoke                # Opens every page of the build in Chrome, with an empty database
 npm run verify               # All of the above, in the order of CI
 npm run check:watch          # Same, in watch mode
 
@@ -72,7 +72,7 @@ There is one kind of login: you are yourself. Managing the group is something a 
 
 ### Database Layer
 
-All queries live in `src/lib/server/db/`, one module per subject (`entries.ts`, `feed.ts`, `pins.ts`, …). Import from `$lib/server/db`, which passes everything on (`index.ts`); within the folder import from the module itself. No ORM, raw `better-sqlite3` prepared statements, and typed functions. Put a new query in the module of its subject.
+All queries live in `src/lib/server/db/`, one module per subject (`entries.ts`, `feed.ts`, `pins.ts`, …). Import from `#lib/server/db/index.ts`, which passes everything on (`index.ts`); within the folder import from the module itself. No ORM, raw `better-sqlite3` prepared statements, and typed functions. Put a new query in the module of its subject.
 - `db` opens the database on first use, so never query at module load time (build-time safety).
 - To change the database, add a migration at the end of `MIGRATIONS` in `migrations.ts`; never change one that was released. Each runs once and completely or not at all (`PRAGMA user_version`), and a copy of the database from before is kept next to it. Only add, so the previous version still works after a rollback.
 - A new table goes in `BACKUP_TABLES` or `NOT_IN_BACKUP` (`backup.ts`), or a test fails. New columns are in the backup by themselves.
@@ -150,7 +150,7 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 
 ### Offline Queue
 
-`src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
+`src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker/index.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
 
 ### Speed
 
@@ -187,6 +187,13 @@ Production runs via Docker + Dokploy. The `docker-compose.yml` connects to the e
 
 Daily backups run via `.github/workflows/backup.yml` (midnight UTC): hits `/api/export` (JSON) and `/api/backup/db` (gzipped SQLite), commits to `backups/`. The database copy is cleaned first: no PINs, invite link, VAPID keys or push addresses, so after restoring one people need new PINs. `scripts/verify-backup.py` and `check-backup.py` validate integrity.
 
+## SvelteKit 3 Notes
+
+- All settings are in `vite.config.ts`. Import our own code with its extension: `#lib/api.ts` (not `$lib`).
+- Make every link and address with `resolve('admin/people')` from `$app/paths`, without a slash in front; the type check then finds links to pages that do not exist.
+- Call `refreshAll()` after a change, not `invalidateAll()`. Environment variables for secrets are declared in `src/env.ts`.
+- `fewerFiles` in `vite.config.ts` puts small files together. Never let it touch code that uses SvelteKit: pages then look fine but nothing works. Only the smoke test sees that.
+
 ## Svelte 5 Notes
 
-This project uses Svelte 5 runes (`$state`, `$derived`, `$effect`) throughout. The one suppressed warning (`state_referenced_locally`) in `svelte.config.js` is intentional for specific component patterns — don't remove it.
+This project uses Svelte 5 runes (`$state`, `$derived`, `$effect`) throughout. The one suppressed warning (`state_referenced_locally`) in `vite.config.ts` is intentional for specific component patterns — don't remove it.

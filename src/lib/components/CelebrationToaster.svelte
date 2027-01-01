@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { celebrations, removeCelebration } from '$lib/stores/celebrations.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import { celebrations, removeCelebration } from '#lib/stores/celebrations.svelte.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import X from '@lucide/svelte/icons/x';
 </script>
 

@@ -1,5 +1,5 @@
-import { exportAllData } from '$lib/server/db';
-import { endpoint } from '$lib/server/endpoint';
+import { exportAllData } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
 
 export const GET = endpoint({ allow: ['manager', 'backup'] }, () => {
 	const day = new Date().toISOString().slice(0, 10);

@@ -1,26 +1,26 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { goto, invalidate } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
 		getIsOnline,
 		getPendingEntriesCount,
 		initOfflineSupport,
 		syncPendingEntries
-	} from '$lib/stores/offlineQueue.svelte';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { pushAchievementCelebrations, pushMilestoneCelebration } from '$lib/stores/celebrations.svelte';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji, sportFirst } from '$lib/metrics';
-	import { photoRequired } from '$lib/seasonRules';
-	import { getRank } from '$lib/ranking';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tally from '$lib/components/Tally.svelte';
+	} from '#lib/stores/offlineQueue.svelte.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { pushAchievementCelebrations, pushMilestoneCelebration } from '#lib/stores/celebrations.svelte.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake, metricEmoji, sportFirst } from '#lib/metrics.ts';
+	import { photoRequired } from '#lib/seasonRules.ts';
+	import { getRank } from '#lib/ranking.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tally from '#lib/components/Tally.svelte';
 	import BecomeManager from './BecomeManager.svelte';
 	import QuickLog, { type LogResult } from './QuickLog.svelte';
 	import Plus from '@lucide/svelte/icons/plus';
@@ -133,7 +133,7 @@
 			pendingOfflineCount: pending,
 			timestamp: new Date().toISOString()
 		});
-		navigator.sendBeacon?.(`${base}/api/telemetry/refresh`, new Blob([body], { type: 'application/json' }));
+		navigator.sendBeacon?.(resolve('api/telemetry/refresh'), new Blob([body], { type: 'application/json' }));
 	}
 
 	async function timed(source: string, work: () => Promise<void>): Promise<void> {
@@ -151,7 +151,7 @@
 	const loadExtras = (source: string) =>
 		timed(source, async () => {
 			if (!data.season) return;
-			const res = await fetchWithTimeout(`${base}/api/dashboard/secondary`);
+			const res = await fetchWithTimeout(resolve('api/dashboard/secondary'));
 			// Logged out on another device: reloading shows the login screen
 			if (res.status === 401) return location.reload();
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -169,7 +169,7 @@
 		if (!online) return;
 		const wasReachable = serverReachable;
 		try {
-			serverReachable = (await fetchWithTimeout(`${base}/health`, 5000)).ok;
+			serverReachable = (await fetchWithTimeout(resolve('health'), 5000)).ok;
 		} catch {
 			serverReachable = false;
 		}
@@ -180,7 +180,7 @@
 		const known = personEntries[personId];
 		if (Array.isArray(known)) return known;
 		try {
-			const res = await fetchWithTimeout(`${base}/api/entries?personId=${personId}&limit=10`, 4000);
+			const res = await fetchWithTimeout(resolve(`api/entries?personId=${personId}&limit=10`), 4000);
 			if (!res.ok) throw new Error(`HTTP ${res.status}`);
 			const entries: Entry[] = await res.json();
 			personEntries[personId] = entries;
@@ -255,7 +255,7 @@
 		const url = new URL(location.href);
 		if (period === 'all') url.searchParams.delete('period');
 		else url.searchParams.set('period', period);
-		void goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(url, { replace: true, reset: false });
 	}
 
 	// Keyboard: a person's number, then the first letter of what to log. L changes the order, R refreshes.
@@ -464,7 +464,7 @@
 									</ul>
 								</div>
 							{/if}
-							<a href="{base}/person/{person.id}" class="btn btn-quiet">{L(`Alles van ${person.name}`, `Everything about ${person.name}`)}</a>
+							<a href={resolve(`person/${person.id}`)} class="btn btn-quiet">{L(`Alles van ${person.name}`, `Everything about ${person.name}`)}</a>
 						</div>
 					{/if}
 				</li>

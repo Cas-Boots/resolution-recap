@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { formatDay } from '$lib/dates';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { perDay } from '$lib/yearStory';
-	import type { Film } from '$lib/server/film';
+	import { formatDay } from '#lib/dates.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { perDay } from '#lib/yearStory.ts';
+	import type { Film } from '#lib/server/film.ts';
 
 	let { film }: { film: Film } = $props();
 

@@ -1,6 +1,6 @@
-import { checkDuplicateEntry, getSeasonByYear } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { DuplicateQuery } from '$lib/server/schemas';
+import { checkDuplicateEntry, getSeasonByYear } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { DuplicateQuery } from '#lib/server/schemas.ts';
 
 export const GET = endpoint({ allow: ['manager'], query: DuplicateQuery }, ({ query }) => {
 	const season = getSeasonByYear(Number(query.entryDate.slice(0, 4)));

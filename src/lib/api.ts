@@ -1,4 +1,4 @@
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
 
 export interface Answer<Body> {
 	ok: boolean;
@@ -16,7 +16,7 @@ interface Options {
 /** Calls an endpoint under /api. Never throws, so there is one place to handle everything that can go wrong. */
 export async function callApi<Body = unknown>(path: string, method: 'POST' | 'PUT' | 'PATCH' | 'DELETE', payload?: unknown, { timeout }: Options = {}): Promise<Answer<Body>> {
 	try {
-		const res = await fetch(`${base}/api/${path}`, {
+		const res = await fetch(`${resolve('')}api/${path}`, {
 			method,
 			headers: { 'Content-Type': 'application/json' },
 			body: payload === undefined ? undefined : JSON.stringify(payload),

@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { callApi } from '$lib/api';
+	import { refreshAll } from '$app/navigation';
+	import { callApi } from '#lib/api.ts';
 	import { page } from '$app/state';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
 	import Avatar from './Avatar.svelte';
 
@@ -79,7 +79,7 @@
 		const { ok } = await callApi(`avatar/${person.id}`, method, photo && { photo });
 		if (ok) {
 			image = null;
-			await invalidateAll();
+			await refreshAll();
 		} else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That didn’t work. Check your internet and try again.');
 		busy = false;
 	}

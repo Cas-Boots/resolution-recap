@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { allSports, findSport, parseSportName, type SportEntry } from '$lib/sports';
-	import { getT, L } from '$lib/stores/locale.svelte';
+	import { allSports, findSport, parseSportName, type SportEntry } from '#lib/sports.ts';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
 
 	/** Gets the value of an existing sport, or the name of a new one */
 	let { onchoose }: { onchoose: (sport: string) => void } = $props();

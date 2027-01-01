@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
-	import { choosePush, disablePush, enablePush, pushState, refreshPush, type PushChoices, type PushState } from '$lib/push';
-	import { L } from '$lib/stores/locale.svelte';
+	import { choosePush, disablePush, enablePush, pushState, refreshPush, type PushChoices, type PushState } from '#lib/push.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Bell from '@lucide/svelte/icons/bell';
 
 	/** `inviting`: only show up while there is something to switch on */

@@ -1,6 +1,6 @@
-import { importAllData } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { ImportQuery, ImportSchema } from '$lib/server/schemas';
+import { importAllData } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { ImportQuery, ImportSchema } from '#lib/server/schemas.ts';
 
 /** Puts a backup made by /api/export back. `?mode=replace` empties the tables first. */
 export const POST = endpoint({ allow: ['manager', 'backup'], query: ImportQuery, body: ImportSchema }, ({ body, query }) => {

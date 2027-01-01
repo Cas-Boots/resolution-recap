@@ -1,7 +1,7 @@
 import type { Award, Place, Question } from './+page.server';
-import { getLocale, getDateLocale, L } from '$lib/stores/locale.svelte';
-import { translateMetric } from '$lib/i18n';
-import { isCake, isSporting, metricEmoji } from '$lib/metrics';
+import { getLocale, getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+import { translateMetric } from '#lib/i18n.ts';
+import { isCake, isSporting, metricEmoji } from '#lib/metrics.ts';
 
 export type Slide =
 	| { type: 'part'; part: 'quiz' | 'awards' | 'ranking'; number: number; of: number; count: number }

@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { num } from './text';
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	interface Side {
 		name: string;

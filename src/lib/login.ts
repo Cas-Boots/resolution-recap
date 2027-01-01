@@ -1,7 +1,7 @@
-import { base } from '$app/paths';
-import { callApi } from '$lib/api';
-import { disablePush } from '$lib/push';
-import { L } from '$lib/stores/locale.svelte';
+import { resolve } from '$app/paths';
+import { callApi } from '#lib/api.ts';
+import { disablePush } from '#lib/push.ts';
+import { L } from '#lib/stores/locale.svelte.ts';
 
 /** Logs in with a PIN, next to the login this device may have. Gives back what went wrong, if anything. */
 export async function login(pin: string): Promise<string | null> {
@@ -17,6 +17,6 @@ export async function logout(): Promise<boolean> {
 	await disablePush().catch(() => {});
 	const { ok } = await callApi('auth', 'DELETE');
 	// A full load, so nothing of this login stays on the page
-	if (ok) location.href = `${base}/`;
+	if (ok) location.href = resolve('');
 	return ok;
 }

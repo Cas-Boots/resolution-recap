@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import SportCard from './SportCard.svelte';
 
 	let { data }: { data: PageData } = $props();

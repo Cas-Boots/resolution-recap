@@ -116,7 +116,7 @@ New photos are copied every hour. Photos that are in the database but missing on
 
 ## Tech Stack
 
-- **Frontend**: SvelteKit 5 + TailwindCSS 4
+- **Frontend**: SvelteKit 3 (Svelte 5) + TailwindCSS 4
 - **Backend**: SvelteKit API routes
 - **Database**: SQLite with better-sqlite3
 - **Deployment**: Docker Compose / Dokploy

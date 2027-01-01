@@ -1,15 +1,14 @@
-import { json } from '@sveltejs/kit';
-import { getPushChoices, removePushSubscription, savePushSubscription, setPushChoices } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { isPushEndpoint, pushPublicKey } from '$lib/server/push';
-import { PushChoicesSchema, PushEndpointSchema, PushSubscriptionSchema } from '$lib/server/schemas';
+import { getPushChoices, removePushSubscription, savePushSubscription, setPushChoices } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { isPushEndpoint, pushPublicKey } from '#lib/server/push.ts';
+import { PushChoicesSchema, PushEndpointSchema, PushSubscriptionSchema } from '#lib/server/schemas.ts';
 
 export const GET = endpoint({ allow: ['person', 'manager'] }, () => ({ publicKey: pushPublicKey() }));
 
 export const POST = endpoint({ allow: ['person', 'manager'], body: PushSubscriptionSchema }, ({ body, locals }) => {
 	if (!isPushEndpoint(body.endpoint)) return problem(400, 'Invalid subscription');
 	savePushSubscription({ endpoint: body.endpoint, ...body.keys, locale: locals.locale }, locals.personId);
-	return json(getPushChoices(body.endpoint), { status: 201 });
+	return Response.json(getPushChoices(body.endpoint), { status: 201 });
 });
 
 /** What this phone wants to hear about */

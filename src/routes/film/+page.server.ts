@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireLogin } from '$lib/server/auth';
-import { filmSeason, getFilm } from '$lib/server/film';
+import { requireLogin } from '#lib/server/auth.ts';
+import { filmSeason, getFilm } from '#lib/server/film.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireLogin(locals);

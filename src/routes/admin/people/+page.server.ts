@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
-import { requireManager } from '$lib/server/auth';
-import { getActiveMetrics, getActivePeople, getAllMetrics, getAllPeople, getEntriesForSeason, getGoalsForSeason, getInviteToken, getPersonIdsWithPin, getStreaks, getViewedSeason, type Season } from '$lib/server/db';
+import { goalChangeDeadline, goalsLocked, localDateString } from '#lib/seasonRules.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { getActiveMetrics, getActivePeople, getAllMetrics, getAllPeople, getEntriesForSeason, getGoalsForSeason, getInviteToken, getPersonIdsWithPin, getStreaks, getViewedSeason, type Season } from '#lib/server/db/index.ts';
 
 const DAY = 86_400_000;
 

@@ -1,7 +1,7 @@
-import { approveCustomSport, mergeCustomSport } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { SportReviewSchema } from '$lib/server/schemas';
-import { isListedSport, parseSportName } from '$lib/sports';
+import { approveCustomSport, mergeCustomSport } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { SportReviewSchema } from '#lib/server/schemas.ts';
+import { isListedSport, parseSportName } from '#lib/sports.ts';
 
 /** The admin decides about a sport somebody typed in: keep it as a new one, or count it as an existing one. */
 export const POST = endpoint({ allow: ['manager'], body: SportReviewSchema }, ({ body, locals }) => {

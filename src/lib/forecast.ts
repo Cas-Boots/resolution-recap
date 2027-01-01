@@ -1,4 +1,4 @@
-import { daysInYear } from '$lib/seasonRules';
+import { daysInYear } from '#lib/seasonRules.ts';
 
 /** Before this day of the year, comparing the pace with last year says nothing. The forecast does work: it starts from last year. */
 export const PACE_FROM = 14;

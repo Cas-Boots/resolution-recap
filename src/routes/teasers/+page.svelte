@@ -1,8 +1,8 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { callMessages, teaserMessage, type Section } from './messages';
 
 	let { data }: { data: PageData } = $props();

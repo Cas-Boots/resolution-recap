@@ -1,13 +1,13 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji } from '#lib/metrics.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
 	import Printer from '@lucide/svelte/icons/printer';
 
@@ -50,7 +50,7 @@
 		data.monthly.find((m) => m.person_id === person?.id && m.metric_id === metricId && m.month === `${year}-${String(month + 1).padStart(2, '0')}`)?.count ?? 0;
 
 	function select(id: number | null) {
-		void goto(`${base}/export${id ? `?person=${id}` : ''}`, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(resolve(id ? `export?person=${id}` : 'export'), { replace: true, reset: false });
 	}
 
 	function downloadCsv() {

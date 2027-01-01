@@ -1,5 +1,5 @@
-import { getGoalsWithProgress, getRecentEntries, getStreaksSimple, getTodayEntries, getViewedSeason, getWeeklyComparison } from '$lib/server/db';
-import { endpoint } from '$lib/server/endpoint';
+import { getGoalsWithProgress, getRecentEntries, getStreaksSimple, getTodayEntries, getViewedSeason, getWeeklyComparison } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
 
 /** What the dashboard shows below the scores; it comes after the page so that opens quickly. */
 export const GET = endpoint({ allow: ['manager'] }, ({ locals }) => {

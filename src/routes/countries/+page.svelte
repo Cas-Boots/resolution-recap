@@ -1,10 +1,10 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import Plus from '@lucide/svelte/icons/plus';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { getMedal, getRank } from '$lib/ranking';
-	import PageHeader from '$lib/components/PageHeader.svelte';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { getMedal, getRank } from '#lib/ranking.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
 	import CountryMap from './CountryMap.svelte';
 	import ManageCountries from './ManageCountries.svelte';
 	import type { Country, Visited } from './types';

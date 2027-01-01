@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
-	import { callApi } from '$lib/api';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { callApi } from '#lib/api.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricsCard from './MetricsCard.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -34,7 +34,7 @@
 		loading = true;
 		const { ok } = await callApi('seasons', 'POST', { year: newYear, name: `Season ${newYear}` });
 		if (ok) {
-			await invalidateAll();
+			await refreshAll();
 			newYear = data.seasons[0].year + 1;
 		} else error = noConnection();
 		loading = false;
@@ -45,7 +45,7 @@
 		loading = true;
 		error = '';
 		const { ok } = await callApi('seasons', 'PUT', { id: season.id });
-		if (ok) await invalidateAll();
+		if (ok) await refreshAll();
 		else error = noConnection();
 		loading = false;
 	}

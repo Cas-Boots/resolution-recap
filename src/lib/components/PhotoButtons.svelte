@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { compressPhoto, photoDate } from '$lib/photo';
-	import { L } from '$lib/stores/locale.svelte';
+	import { compressPhoto, photoDate } from '#lib/photo.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Camera from './Camera.svelte';
 	import CameraIcon from '@lucide/svelte/icons/camera';
 	import Images from '@lucide/svelte/icons/images';

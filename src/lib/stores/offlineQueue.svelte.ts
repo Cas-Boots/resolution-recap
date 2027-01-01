@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import { base } from '$app/paths';
+import { browser } from '$app/env';
+import { resolve } from '$app/paths';
 
 interface QueuedEntry {
 	id: string;
@@ -146,7 +146,7 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 
 		for (const entry of entries) {
 			try {
-				const res = await fetch(`${base}/api/entries`, {
+				const res = await fetch(resolve('api/entries'), {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
@@ -253,7 +253,7 @@ export async function createEntryWithOfflineFallback(
 	const id = crypto.randomUUID();
 	if (navigator.onLine) {
 		try {
-			const res = await fetch(`${base}/api/entries`, {
+			const res = await fetch(resolve('api/entries'), {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify({ clientId: id, personId, metricId, entryDate, notes, tags, photos, caption })

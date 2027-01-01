@@ -1,11 +1,10 @@
-import { json } from '@sveltejs/kit';
-import { createSeason, getSeasonById, getSeasonByYear, setActiveSeason } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { SeasonCreateSchema, SeasonIdSchema } from '$lib/server/schemas';
+import { createSeason, getSeasonById, getSeasonByYear, setActiveSeason } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { SeasonCreateSchema, SeasonIdSchema } from '#lib/server/schemas.ts';
 
 export const POST = endpoint({ allow: ['manager'], body: SeasonCreateSchema }, ({ body }) => {
 	if (getSeasonByYear(body.year)) return problem(409, 'This season already exists');
-	return json(createSeason(body.year, body.name), { status: 201 });
+	return Response.json(createSeason(body.year, body.name), { status: 201 });
 });
 
 /** Makes a season the active one, for everybody. */

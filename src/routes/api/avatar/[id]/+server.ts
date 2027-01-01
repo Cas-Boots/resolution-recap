@@ -1,9 +1,8 @@
-import { json } from '@sveltejs/kit';
-import { getPerson, setPersonPhoto } from '$lib/server/db';
-import { endpoint, notFound } from '$lib/server/endpoint';
-import { removePhoto, withSavedPhotos } from '$lib/server/photos';
-import { PhotoSchema } from '$lib/server/schemas';
-import { sendPhoto } from '$lib/server/sendPhoto';
+import { getPerson, setPersonPhoto } from '#lib/server/db/index.ts';
+import { endpoint, notFound } from '#lib/server/endpoint.ts';
+import { removePhoto, withSavedPhotos } from '#lib/server/photos.ts';
+import { PhotoSchema } from '#lib/server/schemas.ts';
+import { sendPhoto } from '#lib/server/sendPhoto.ts';
 
 // Everybody sees everybody's profile photo (in the feed), but only a manager can change somebody else's.
 function findToChange(id: string, locals: App.Locals) {
@@ -25,7 +24,7 @@ export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSchema }
 	if (!person) return notFound();
 	withSavedPhotos([body.photo], ([name]) => setPersonPhoto(person.id, name));
 	if (person.photo) removePhoto(person.photo);
-	return json({ success: true }, { status: 201 });
+	return Response.json({ success: true }, { status: 201 });
 });
 
 export const DELETE = endpoint({ allow: ['person', 'manager'] }, ({ params, locals }) => {

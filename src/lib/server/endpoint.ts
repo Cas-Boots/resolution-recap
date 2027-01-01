@@ -1,7 +1,7 @@
-import { json, type RequestEvent, type RequestHandler } from '@sveltejs/kit';
+import { type RequestEvent, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
-import { isAuthorizedBackup } from '$lib/server/backup-auth';
-import { getViewedSeason, isBoardGameKeeper, type Season } from '$lib/server/db';
+import { isAuthorizedBackup } from '#lib/server/backup-auth.ts';
+import { getViewedSeason, isBoardGameKeeper, type Season } from '#lib/server/db/index.ts';
 
 /**
  * Who may call an endpoint: 'person' (somebody in the group, for themselves), 'manager', 'keeper' (who
@@ -32,7 +32,7 @@ type Context<Body, Query, NeedsSeason> = RequestEvent<Params> & {
 export type Endpoint = RequestHandler<Params> & { allow: Access };
 
 /** An answer that says what went wrong. */
-export const problem = (status: number, error: string, details?: object) => json({ error, ...details }, { status });
+export const problem = (status: number, error: string, details?: object) => Response.json({ error, ...details }, { status });
 
 export const notFound = () => problem(404, 'Not found');
 
@@ -69,7 +69,7 @@ export function endpoint<Body extends Schema = undefined, Query extends Schema =
 		if (body?.success === false) return invalid(body.issues);
 
 		const result = await handle(Object.assign(event, { body: body?.output, query: query?.output, season }) as Context<Body, Query, NeedsSeason>);
-		return result instanceof Response ? result : json(result);
+		return result instanceof Response ? result : Response.json(result);
 	};
 	return Object.assign(handler, { allow: options.allow });
 }

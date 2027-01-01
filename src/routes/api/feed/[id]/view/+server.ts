@@ -1,5 +1,5 @@
-import { addView, getFeedEntry } from '$lib/server/db';
-import { endpoint, notFound } from '$lib/server/endpoint';
+import { addView, getFeedEntry } from '#lib/server/db/index.ts';
+import { endpoint, notFound } from '#lib/server/endpoint.ts';
 
 /** Somebody looked at a photo. Only who posted it gets to know. */
 export const POST = endpoint({ allow: ['person'] }, ({ params, locals }) => {

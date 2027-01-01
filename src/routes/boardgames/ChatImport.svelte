@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { L } from '$lib/stores/locale.svelte';
-	import { readChatFile } from '$lib/whatsapp';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { readChatFile } from '#lib/whatsapp.ts';
 
 	/** Gets the text of the chat. Gives a message when there is nothing in it. */
 	let { onread }: { onread: (text: string) => string | null } = $props();

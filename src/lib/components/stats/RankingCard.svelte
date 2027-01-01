@@ -1,12 +1,12 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { base } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
 	import ImageIcon from '@lucide/svelte/icons/image';
-	import { getMedal } from '$lib/ranking';
-	import { isCake, metricEmoji } from '$lib/metrics';
-	import { L } from '$lib/stores/locale.svelte';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import Tally from '$lib/components/Tally.svelte';
+	import { getMedal } from '#lib/ranking.ts';
+	import { isCake, metricEmoji } from '#lib/metrics.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import Tally from '#lib/components/Tally.svelte';
 	import { metricLabel, metricTitle, times, type Metric, type RankRow } from './stats';
 	import { shareRankingImage } from './shareImage';
 
@@ -67,7 +67,7 @@
 			{#each top as row (row.id)}
 				{const first = $derived(row.rank === 1)}
 				<li class={first ? 'bg-gold text-gold-ink' : 'border-t'}>
-					<a href="{base}/person/{row.id}" class="block px-4 {first ? 'py-4' : 'py-3 hover:bg-gray-50'}">
+					<a href={resolve(`person/${row.id}`)} class="block px-4 {first ? 'py-4' : 'py-3 hover:bg-gray-50'}">
 						<span class="flex items-center gap-3">
 							<span class="{first ? 'text-4xl' : 'text-2xl'} w-10 shrink-0 text-center leading-none">
 								<span aria-hidden="true">{getMedal(row.rank)}</span><span class="sr-only">{row.rank}.</span>
@@ -88,7 +88,7 @@
 			{/each}
 			{#each rest as row (row.id)}
 				<li class="border-t">
-					<a href="{base}/person/{row.id}" class="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-gray-50">
+					<a href={resolve(`person/${row.id}`)} class="flex min-h-14 items-center gap-3 px-4 py-2 hover:bg-gray-50">
 						<span class="w-10 shrink-0 text-center font-bold text-gray-600">{row.count > 0 ? row.rank : ''}</span>
 						<span class="min-w-0 flex-1">
 							<span class="block truncate font-semibold"><Avatar name={row.name} emoji={row.emoji} /> {row.name}</span>

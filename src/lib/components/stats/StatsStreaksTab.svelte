@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { base } from '$app/paths';
-	import { metricEmoji } from '$lib/metrics';
-	import { L } from '$lib/stores/locale.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import { metricEmoji } from '#lib/metrics.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
 	import { days, formatDate, joinNames, metricLabel, metricTitle, monthName, weekdayName, type StatsData } from './stats';
 
@@ -121,7 +121,7 @@
 				{#each active as s (s.person_id)}
 					<tr class="border-t">
 						<th scope="row" class="py-1.5 text-left font-semibold">
-							<a href="{base}/person/{s.person_id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
+							<a href={resolve(`person/${s.person_id}`)} class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
 						</th>
 						{#each kinds as kind}
 							{const best = $derived(isRecord(s[kind.best], kind.best))}

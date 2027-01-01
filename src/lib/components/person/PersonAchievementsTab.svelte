@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { AchievementDef, UnlockedAchievement } from '$lib/server/db';
-	import { L } from '$lib/stores/locale.svelte';
+	import type { AchievementDef, UnlockedAchievement } from '#lib/server/db/index.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { achievementText, rarityText } from './achievements';
 	import { day } from './text';
 

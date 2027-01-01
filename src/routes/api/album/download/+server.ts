@@ -1,8 +1,8 @@
-import { getActivePeople, getAlbum } from '$lib/server/db';
-import { endpoint } from '$lib/server/endpoint';
-import { getPhotoSets, getSetPhotoNames } from '$lib/server/photoSets';
-import { readPhoto } from '$lib/server/photos';
-import { zipStream } from '$lib/server/zip';
+import { getActivePeople, getAlbum } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
+import { getPhotoSets, getSetPhotoNames } from '#lib/server/photoSets.ts';
+import { readPhoto } from '#lib/server/photos.ts';
+import { zipStream } from '#lib/server/zip.ts';
 
 // The whole album. Photos are not in the daily backup, so this is also how to keep a copy.
 export const GET = endpoint({ allow: ['person', 'manager'], season: true }, ({ locals, season }) => {

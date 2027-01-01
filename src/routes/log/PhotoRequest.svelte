@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { invalidateAll } from '$app/navigation';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { refreshAll } from '$app/navigation';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	interface Props {
 		request: { id: number };
@@ -21,7 +21,7 @@
 		busy = true;
 		error = '';
 		const res = await callApi(`entries/${request.id}/photo`, 'POST', { photo });
-		if (res.ok) await invalidateAll();
+		if (res.ok) await refreshAll();
 		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
 		busy = false;
 	}

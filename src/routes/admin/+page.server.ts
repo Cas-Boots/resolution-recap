@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getSeasonStatsFiltered, getViewedSeason } from '$lib/server/db';
-import { requireManager } from '$lib/server/auth';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getSeasonStatsFiltered, getViewedSeason } from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
 
 type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
 

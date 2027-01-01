@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { getT, L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
 
 	interface Props {
 		seasons: { id: number; year: number; name: string }[];

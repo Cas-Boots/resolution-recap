@@ -1,5 +1,5 @@
-import { forecastTotal } from '$lib/forecast';
-import { daysInYear } from '$lib/seasonRules';
+import { forecastTotal } from '#lib/forecast.ts';
+import { daysInYear } from '#lib/seasonRules.ts';
 import { db } from './connection';
 import { getPreviousSportingSeason, normalizeName } from './history';
 import { getSeasonById } from './seasons';
@@ -13,7 +13,7 @@ export function getUsualPace(year: number, personName: string): number {
 	return (own ?? scores.reduce((sum, n) => sum + n, 0) / scores.length) / daysInYear(previous.year);
 }
 
-// Forecast from this year's entries and last season, see $lib/forecast
+// Forecast from this year's entries and last season, see src/lib/forecast.ts
 export interface Prediction {
 	person_name: string;
 	person_emoji: string;

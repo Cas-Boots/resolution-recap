@@ -1,9 +1,9 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { env } from '$env/dynamic/private';
+import { AUTH_SECRET } from '$app/env/private';
 import { error, type Cookies } from '@sveltejs/kit';
 
 function getSecret(): string {
-	const secret = env.AUTH_SECRET;
+	const secret = AUTH_SECRET;
 	if (process.env.NODE_ENV === 'production') {
 		if (!secret) throw new Error('AUTH_SECRET env var must be set in production');
 		if (secret.length < 32) throw new Error('AUTH_SECRET must be at least 32 characters');

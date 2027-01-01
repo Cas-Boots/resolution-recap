@@ -154,6 +154,6 @@ The database uses WAL mode for better concurrent access. If you see lock errors:
 - `Dockerfile` - Docker build configuration
 - `docker-compose.yml` - Docker Compose with volume and network config
 - `package.json` - Node.js configuration with build scripts
-- `svelte.config.js` - SvelteKit with Node adapter
+- `vite.config.ts` - SvelteKit with Node adapter
 - `scripts/backup.sh` - Database backup script
 - `scripts/restore.sh` - Database restore script

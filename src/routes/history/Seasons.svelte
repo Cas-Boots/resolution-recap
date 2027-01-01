@@ -1,9 +1,9 @@
 <script lang="ts">
-	import type { HistoricalSeason } from '$lib/server/db';
+	import type { HistoricalSeason } from '#lib/server/db/index.ts';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { num } from '$lib/components/person/text';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { num } from '#lib/components/person/text.ts';
 	import SeasonResult from './SeasonResult.svelte';
 
 	let { seasons }: { seasons: HistoricalSeason[] } = $props();

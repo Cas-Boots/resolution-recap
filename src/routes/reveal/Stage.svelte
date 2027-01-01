@@ -1,8 +1,8 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { onMount } from 'svelte';
-	import Tally from '$lib/components/Tally.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import Tally from '#lib/components/Tally.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Maximize from '@lucide/svelte/icons/maximize';

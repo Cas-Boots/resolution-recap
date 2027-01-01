@@ -1,4 +1,4 @@
-import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
+import { goalChangeDeadline, localDateString } from '#lib/seasonRules.ts';
 import { claimReminder, getActiveSeason, getLastEntryDate, getReminderSubscriptions, getSportingMetric } from './db';
 import { deliver } from './push';
 import { getStandings } from './standings';

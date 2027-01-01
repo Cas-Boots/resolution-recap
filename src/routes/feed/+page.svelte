@@ -1,25 +1,26 @@
 <script lang="ts">
-	import { formatDay } from '$lib/dates';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import NotifyCard from '$lib/components/NotifyCard.svelte';
-	import StoryViewer from '$lib/components/StoryViewer.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { FEED_DAYS } from '$lib/feed';
-	import { postStories, postTitle } from '$lib/posts';
-	import { localDateString } from '$lib/seasonRules';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import NotifyCard from '#lib/components/NotifyCard.svelte';
+	import StoryViewer from '#lib/components/StoryViewer.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { FEED_DAYS } from '#lib/feed.ts';
+	import { postStories, postTitle } from '#lib/posts.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
-	import PostTalk from '$lib/components/PostTalk.svelte';
+	import PostTalk from '#lib/components/PostTalk.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	type Post = PageData['posts'][number];
 
 	onMount(() => {
-		const refresh = () => void (document.hidden || invalidateAll());
+		const refresh = () => void (document.hidden || refreshAll());
 		document.addEventListener('visibilitychange', refresh);
 		return () => document.removeEventListener('visibilitychange', refresh);
 	});
@@ -102,7 +103,7 @@
 		const post = data.posts.find((p) => p.id === id);
 		if (!data.personId || !post || post.own || told.has(id)) return;
 		told.add(id);
-		void fetch(`${base}/api/feed/${id}/view`, { method: 'POST' }).then((res) => res.ok || told.delete(id)).catch(() => told.delete(id));
+		void callApi(`feed/${id}/view`, 'POST').then(({ ok }) => ok || told.delete(id));
 	}
 	/** Scrolling past does not count: half of the photo, or half a screen of it, for a second */
 	const watch = (id: number) => (node: HTMLElement) => {
@@ -170,13 +171,13 @@
 			<p class="text-4xl" aria-hidden="true">📸</p>
 			<h2 class="mt-2 text-xl font-extrabold">{L('Nog geen foto’s', 'No photos yet')}</h2>
 			<p class="mt-1 text-gray-700">{L('Wie zet de eerste neer?', 'Who posts the first one?')}</p>
-			{#if data.personId}<a href="{base}/log?camera" class="btn btn-solid mt-4">{L('Maak foto', 'Take photo')}</a>{/if}
+			{#if data.personId}<a href={resolve('log?camera')} class="btn btn-solid mt-4">{L('Maak foto', 'Take photo')}</a>{/if}
 		</div>
 	{/each}
 </div>
 
 {#if data.personId && !writing}
-	<a href="{base}/log?camera" aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
+	<a href={resolve('log?camera')} aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
 {/if}
 
 <StoryViewer bind:this={viewer} {stories} onseen={markSeen}>

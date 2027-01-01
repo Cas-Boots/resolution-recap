@@ -1,7 +1,7 @@
-import { localDateString } from '$lib/seasonRules';
-import { addBoardGamePlays, getAllPeople, mergeBoardGame, renameBoardGame, setBoardGameMessage, setBoardGamePlaysDeleted, setBoardGamesDistinct, updateBoardGamePlay } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { BoardGameSchema } from '$lib/server/schemas';
+import { localDateString } from '#lib/seasonRules.ts';
+import { addBoardGamePlays, getAllPeople, mergeBoardGame, renameBoardGame, setBoardGameMessage, setBoardGamePlaysDeleted, setBoardGamesDistinct, updateBoardGamePlay } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { BoardGameSchema } from '#lib/server/schemas.ts';
 
 export const POST = endpoint({ allow: ['keeper'], body: BoardGameSchema }, ({ body: input }) => {
 	if (input.action === 'add' || input.action === 'update') {

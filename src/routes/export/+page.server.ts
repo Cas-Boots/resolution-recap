@@ -1,8 +1,8 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
-import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '$lib/server/db';
-import type { StreakData } from '$lib/server/db';
-import { requireManager } from '$lib/server/auth';
+import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '#lib/server/db/index.ts';
+import type { StreakData } from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
 	requireManager(locals);

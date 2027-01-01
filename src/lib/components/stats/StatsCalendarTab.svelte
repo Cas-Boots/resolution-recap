@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { seasonDayOfYear } from '$lib/seasonRules';
-	import { metricEmoji } from '$lib/metrics';
-	import { L } from '$lib/stores/locale.svelte';
+	import { seasonDayOfYear } from '#lib/seasonRules.ts';
+	import { metricEmoji } from '#lib/metrics.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { formatDate, heatClass, metricTitle, monthName, parseDate, times, weekdayName, type StatsData } from './stats';
 
 	let { data }: { data: StatsData } = $props();

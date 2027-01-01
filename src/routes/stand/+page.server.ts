@@ -1,9 +1,9 @@
 import type { PageServerLoad } from './$types';
-import { requireLogin } from '$lib/server/auth';
-import { getViewedSeason } from '$lib/server/db';
-import { filmSeason } from '$lib/server/film';
-import { getYearForecast } from '$lib/server/yearForecast';
-import { getStandings, groupLastYear } from '$lib/server/standings';
+import { requireLogin } from '#lib/server/auth.ts';
+import { getViewedSeason } from '#lib/server/db/index.ts';
+import { filmSeason } from '#lib/server/film.ts';
+import { getYearForecast } from '#lib/server/yearForecast.ts';
+import { getStandings, groupLastYear } from '#lib/server/standings.ts';
 
 // An open competition: everybody sees how everybody is doing
 export const load: PageServerLoad = async ({ locals }) => {

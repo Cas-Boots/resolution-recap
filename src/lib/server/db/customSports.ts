@@ -1,5 +1,5 @@
-import { translations } from '$lib/i18n';
-import { LEGACY_SPORT_DISPLAY, SPORTS, allSports, canonicalSportTag, findSport, parseSportName, type CustomSport } from '$lib/sports';
+import { translations } from '#lib/i18n.ts';
+import { LEGACY_SPORT_DISPLAY, SPORTS, allSports, canonicalSportTag, findSport, parseSportName, type CustomSport } from '#lib/sports.ts';
 import { db } from './connection';
 import { loadCustomSports } from './customSportsCache';
 import { logAudit } from './entries';

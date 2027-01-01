@@ -1,10 +1,10 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import { callApi } from '$lib/api';
-	import { login } from '$lib/login';
-	import { L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { login } from '#lib/login.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	let pin = $state('');
 	let busy = $state(false);
@@ -18,12 +18,12 @@
 		error = '';
 		if (personId === null) {
 			error = (await login(pin.trim())) ?? '';
-			if (!error) await invalidateAll();
+			if (!error) await refreshAll();
 			if (!error && personId === null) error = L('Dit is de reserve-PIN zelf. Vul je eigen PIN in.', 'This is the reserve PIN itself. Enter your own PIN.');
 		}
 		if (!error && personId !== null) {
 			const { ok } = await callApi('people/manager', 'POST', { personId, isManager: true });
-			if (ok) await invalidateAll();
+			if (ok) await refreshAll();
 			else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That failed. Check your internet and try again.');
 		}
 		pin = '';
@@ -49,6 +49,6 @@
 		{#if error}<p id="own-pin-error" role="alert" class="mt-2 font-medium text-danger-700">{error}</p>{/if}
 	</form>
 	{#if personId === null}
-		<p class="mt-3 text-sm text-gray-700">{L('Nog geen eigen PIN? Maak er een bij', 'No PIN of your own yet? Create one under')} <a href="{base}/admin/people" class="font-semibold underline underline-offset-2">{L('Mensen', 'People')}</a>.</p>
+		<p class="mt-3 text-sm text-gray-700">{L('Nog geen eigen PIN? Maak er een bij', 'No PIN of your own yet? Create one under')} <a href={resolve('admin/people')} class="font-semibold underline underline-offset-2">{L('Mensen', 'People')}</a>.</p>
 	{/if}
 </section>

@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import type { EntryWithNames, Metric, Person } from '$lib/server/db';
-	import { base } from '$app/paths';
-	import { invalidateAll } from '$app/navigation';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, isSporting } from '$lib/metrics';
-	import { groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
+	import { callApi } from '#lib/api.ts';
+	import type { EntryWithNames, Metric, Person } from '#lib/server/db/index.ts';
+	import { resolve } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, isSporting } from '#lib/metrics.ts';
+	import { groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
 	import { day, firstTag, num, sport } from './text';
 
 	interface Props {
@@ -63,7 +63,7 @@
 		try {
 			const res = await callApi('entries', method, body);
 			if (!res.ok) throw new Error();
-			await invalidateAll();
+			await refreshAll();
 			dialog?.close();
 		} catch {
 			error = failure;
@@ -125,9 +125,9 @@
 				{const what = $derived(label(entry))}
 				<li class="flex items-center gap-3 py-2">
 					{#if entry.photo}
-						<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener" class="shrink-0">
+						<a href={resolve(`api/entries/${entry.id}/photo`)} target="_blank" rel="noopener" class="shrink-0">
 							<img
-								src="{base}/api/entries/{entry.id}/photo?v={entry.photo.slice(0, 8)}&small"
+								src={resolve(`api/entries/${entry.id}/photo?v=${entry.photo.slice(0, 8)}&small`)}
 								alt={L(`Foto bij ${what.name}, ${day(entry.entry_date)}`, `Photo of ${what.name}, ${day(entry.entry_date)}`)}
 								loading="lazy"
 								class="size-12 rounded-lg object-cover"

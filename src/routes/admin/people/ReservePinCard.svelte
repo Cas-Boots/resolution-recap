@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	let pin = $state('');
 	let busy = $state(false);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { metricTitle, type Metric } from './stats';
 
 	let { metrics, selected = $bindable() }: { metrics: Metric[]; selected: number } = $props();

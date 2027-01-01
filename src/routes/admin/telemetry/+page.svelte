@@ -1,9 +1,9 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -45,7 +45,7 @@
 	async function refresh() {
 		if (refreshing) return;
 		refreshing = true;
-		await invalidateAll();
+		await refreshAll();
 		refreshing = false;
 	}
 
@@ -63,7 +63,7 @@
 >
 	{#snippet actions()}
 		<button type="button" onclick={refresh} disabled={refreshing} class="on-field">{L('Verversen', 'Refresh')}</button>
-		<a href="{base}/admin/export" class="on-field">{L('Terug naar back-up', 'Back to backup')}</a>
+		<a href={resolve('admin/export')} class="on-field">{L('Terug naar back-up', 'Back to backup')}</a>
 	{/snippet}
 </PageHeader>
 

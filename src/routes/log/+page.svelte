@@ -1,29 +1,29 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 	import type { PageData } from './$types';
 	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import {
 		initOfflineSupport,
 		syncPendingEntries
-	} from '$lib/stores/offlineQueue.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { goalChance } from '$lib/forecast';
-	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '$lib/seasonRules';
+	} from '#lib/stores/offlineQueue.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { goalChance } from '#lib/forecast.ts';
+	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '#lib/seasonRules.ts';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tally from '$lib/components/Tally.svelte';
-	import NotifyCard from '$lib/components/NotifyCard.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tally from '#lib/components/Tally.svelte';
+	import NotifyCard from '#lib/components/NotifyCard.svelte';
 	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
-	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
-	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
+	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
+	import PhotoButtons from '#lib/components/PhotoButtons.svelte';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
-	import { MAX_PHOTOS } from '$lib/feed';
+	import { MAX_PHOTOS } from '#lib/feed.ts';
 	import Account from './Account.svelte';
 	import ChangePin from './ChangePin.svelte';
 
@@ -51,7 +51,7 @@
 	const needsGoal = $derived(data.sportingMetricId !== null && data.goal === null);
 	onMount(() => {
 		const cleanup = initOfflineSupport();
-		const onSynced = () => void invalidateAll();
+		const onSynced = () => void refreshAll();
 		window.addEventListener('offline-sync-complete', onSynced);
 		void syncPendingEntries().then((r) => {
 			if (r.synced > 0) onSynced();
@@ -89,7 +89,7 @@
 			const res = await callApi('goals', 'POST', { personId: data.personId, metricId: data.sportingMetricId, seasonId: data.season?.id, target: newGoal });
 			if (!res.ok) error = t.log.saveFailed;
 			else editingGoal = false;
-			if (res.status) await invalidateAll();
+			if (res.status) await refreshAll();
 		} catch {
 			error = t.log.saveFailed;
 		} finally {
@@ -100,7 +100,7 @@
 	async function remove(id: number) {
 		if (!confirm(t.log.confirmDelete)) return;
 		const res = await callApi('entries', 'DELETE', { id });
-		if (res.ok) await invalidateAll();
+		if (res.ok) await refreshAll();
 		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
 	}
 
@@ -115,7 +115,7 @@
 		if (!addTo) return;
 		error = '';
 		const res = await callApi(`entries/${addTo.id}/photo`, 'POST', { photo });
-		if (res.ok) await invalidateAll();
+		if (res.ok) await refreshAll();
 		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
 	}
 
@@ -200,8 +200,8 @@
 						{#each showAll ? data.entries : data.entries.slice(0, 5) as entry (entry.id)}
 							<li class="py-2 flex items-center gap-3">
 								{#if entry.photos.length > 0}
-									<a href="{base}/api/entries/{entry.id}/photo?v={entry.photos[0]}" target="_blank" rel="noopener">
-										<img src="{base}/api/entries/{entry.id}/photo?v={entry.photos[0]}&small" alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
+									<a href={resolve(`api/entries/${entry.id}/photo?v=${entry.photos[0]}`)} target="_blank" rel="noopener">
+										<img src={resolve(`api/entries/${entry.id}/photo?v=${entry.photos[0]}&small`)} alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
 									</a>
 								{/if}
 								<div class="flex-1 min-w-0">

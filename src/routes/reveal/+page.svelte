@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
+	import { callApi } from '#lib/api.ts';
 	import type { PageData } from './$types';
 	import { page } from '$app/state';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Stage from './Stage.svelte';
 	import type { Slide } from './slides';
 

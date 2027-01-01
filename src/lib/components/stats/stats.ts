@@ -1,8 +1,8 @@
-import { formatDay } from '$lib/dates';
-import { getRank } from '$lib/ranking';
-import { translateMetric } from '$lib/i18n';
-import { isCake, metricEmoji } from '$lib/metrics';
-import { getDateLocale, getLocale, L } from '$lib/stores/locale.svelte';
+import { formatDay } from '#lib/dates.ts';
+import { getRank } from '#lib/ranking.ts';
+import { translateMetric } from '#lib/i18n.ts';
+import { isCake, metricEmoji } from '#lib/metrics.ts';
+import { getDateLocale, getLocale, L } from '#lib/stores/locale.svelte.ts';
 import type { PageData } from '../../../routes/stats/$types';
 
 /** Everything /stats loads once there is a season. */

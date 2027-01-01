@@ -1,18 +1,18 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import { redirect } from '@sveltejs/kit';
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear, getUsualPace } from '$lib/server/db';
-import { requireLogin } from '$lib/server/auth';
-import { favouriteSports } from '$lib/sports';
-import { goalChangeDeadline, goalsLocked, localDateString, missesPhoto } from '$lib/seasonRules';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear, getUsualPace } from '#lib/server/db/index.ts';
+import { requireLogin } from '#lib/server/auth.ts';
+import { favouriteSports } from '#lib/sports.ts';
+import { goalChangeDeadline, goalsLocked, localDateString, missesPhoto } from '#lib/seasonRules.ts';
 
 // The participant's own page: only their own data
 export const load: PageServerLoad = async ({ locals }) => {
 	requireLogin(locals);
 	const { personId } = locals;
 	// The reserve PIN is nobody in the group
-	if (personId === undefined) redirect(302, `${base}/admin`);
+	if (personId === undefined) redirect(302, resolve('admin'));
 	const person = getActivePeople().find((p) => p.id === personId)!;
 	const season = getActiveSeason();
 	const metrics = getActiveMetrics();

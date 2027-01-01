@@ -1,7 +1,7 @@
 <script lang="ts">
-	import type { Metric, Person } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
+	import type { Metric, Person } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
 	import DuelBars from './DuelBars.svelte';
 	import { num } from './text';
 

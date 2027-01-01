@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { page } from '$app/state';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 
 	interface Props {
 		name: string;
@@ -16,4 +16,4 @@
 	let failed = $state<string | null>(null);
 </script>
 
-{#if photo && failed !== photo}<img src="{base}/api/avatar/{photo}" alt="" onerror={() => (failed = photo)} style="width: {size}; height: {size}" class="inline-block shrink-0 rounded-full object-cover align-middle" />{:else}<span aria-hidden="true">{emoji || '👤'}</span>{/if}
+{#if photo && failed !== photo}<img src={resolve(`api/avatar/${photo}`)} alt="" onerror={() => (failed = photo)} style="width: {size}; height: {size}" class="inline-block shrink-0 rounded-full object-cover align-middle" />{:else}<span aria-hidden="true">{emoji || '👤'}</span>{/if}

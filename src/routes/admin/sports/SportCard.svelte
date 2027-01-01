@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { invalidateAll } from '$app/navigation';
-	import { groupedSports, parseSportName, sportGroupNl } from '$lib/sports';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { callApi } from '#lib/api.ts';
+	import { refreshAll } from '$app/navigation';
+	import { groupedSports, parseSportName, sportGroupNl } from '#lib/sports.ts';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 
 	interface Props {
@@ -37,7 +37,7 @@
 		const res = await callApi('sports', 'POST', { id: sport.id, ...body });
 		if (res.ok) {
 			ondone(message);
-			await invalidateAll();
+			await refreshAll();
 		} else error = L('Dat is niet gelukt. Probeer het opnieuw.', 'That didn’t work. Try again.');
 		busy = false;
 	}

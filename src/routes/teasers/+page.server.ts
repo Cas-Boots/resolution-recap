@@ -1,4 +1,4 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	getViewedSeason,
@@ -8,9 +8,9 @@ import {
 	getActiveMetrics,
 	getGoalsForSeason,
 	getStreaks
-} from '$lib/server/db';
-import { requireManager } from '$lib/server/auth';
-import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
+} from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { goalChangeDeadline, localDateString } from '#lib/seasonRules.ts';
 
 export interface TeaserMetric {
 	name: string;

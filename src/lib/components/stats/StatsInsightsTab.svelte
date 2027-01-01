@@ -1,7 +1,7 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { base } from '$app/paths';
-	import { L } from '$lib/stores/locale.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import { days, times, weekdayName, type StatsData } from './stats';
 
 	let { data }: { data: StatsData } = $props();
@@ -76,7 +76,7 @@
 				{#each bests as person (person.id)}
 					<tr class="border-t">
 						<th scope="row" class="py-1 text-left font-semibold">
-							<a href="{base}/person/{person.id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</a>
+							<a href={resolve(`person/${person.id}`)} class="flex min-h-9 items-center gap-1.5"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</a>
 						</th>
 						{#each person.values as value, i}
 							<td class="p-0.5 text-center">

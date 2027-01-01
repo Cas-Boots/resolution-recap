@@ -1,20 +1,16 @@
-/// <reference types="@sveltejs/kit" />
-/// <reference no-default-lib="true"/>
-/// <reference lib="esnext" />
-/// <reference lib="webworker" />
-
-import { build, files, version, base } from '$service-worker';
-
-const sw = self as unknown as ServiceWorkerGlobalScope;
+import { version } from '$app/env';
+import { assets, immutable } from '$app/manifest';
+import { asset, resolve } from '$app/paths';
+import { self as sw } from '$app/service-worker';
 
 // Create unique cache names
 const CACHE_PREFIX = 'resolution-recap-cache';
 const CACHE_NAME = `${CACHE_PREFIX}-${version}`;
 /** Files with a hash in their name: they never change, so once in the cache they need no check */
-const isImmutable = (path: string) => path.startsWith(`${base}/_app/immutable/`);
+const isImmutable = (path: string) => path.startsWith(`${resolve('')}_app/immutable/`);
 /** Only needed now and then, and large: fetched when a page asks for it, and kept from then on */
 const ON_DEMAND = /\/world\.[^/]+\.json$|archivo-(latin-ext|vietnamese|extra)-/;
-const PRECACHE = [...build, ...files].filter((path) => !ON_DEMAND.test(path));
+const PRECACHE = [...immutable.map(({ path }) => resolve('') + path), ...assets.map(({ path }) => asset(path))].filter((path) => !ON_DEMAND.test(path));
 
 // Install event - cache static assets
 sw.addEventListener('install', (event) => {
@@ -67,8 +63,8 @@ async function openPage(event: FetchEvent): Promise<Response> {
 		const kept = await caches.match(event.request);
 		if (kept) return kept;
 		// Opening the app starts at /, which only sends people on and so is never kept
-		const isStart = new URL(event.request.url).pathname === `${base}/`;
-		const home = isStart ? await firstKept([`${base}/log`, `${base}/admin`]) : undefined;
+		const isStart = new URL(event.request.url).pathname === resolve('');
+		const home = isStart ? await firstKept([resolve('log'), resolve('admin')]) : undefined;
 		return home ? Response.redirect(home) : offlinePage();
 	}
 }
@@ -99,12 +95,12 @@ sw.addEventListener('fetch', (event) => {
 // From deliver() in push.ts
 sw.addEventListener('push', (event) => {
 	const { title, body, tag, url, silent } = event.data?.json() ?? {};
-	event.waitUntil(sw.registration.showNotification(title ?? 'Recap', { body, tag, silent: !!silent, data: url, icon: `${base}/icon-192.png`, badge: `${base}/icon-192.png` }));
+	event.waitUntil(sw.registration.showNotification(title ?? 'Recap', { body, tag, silent: !!silent, data: url, icon: asset('icon-192.png'), badge: asset('icon-192.png') }));
 });
 
 sw.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const url = new URL(`${base}${event.notification.data ?? '/feed'}`, location.origin).href;
+	const url = new URL(resolve('') + (event.notification.data ?? '/feed').slice(1), location.origin).href;
 	event.waitUntil(
 		sw.clients.matchAll({ type: 'window' }).then(async (windows) => {
 			const open = windows[0];

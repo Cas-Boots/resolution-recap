@@ -1,4 +1,4 @@
-import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
+import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
 
 export interface Standing {
 	name: string;

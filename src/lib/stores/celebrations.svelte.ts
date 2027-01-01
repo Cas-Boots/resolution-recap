@@ -1,6 +1,6 @@
-import { browser } from '$app/environment';
-import { achievementText } from '$lib/components/person/achievements';
-import { L } from '$lib/stores/locale.svelte';
+import { browser } from '$app/env';
+import { achievementText } from '#lib/components/person/achievements.ts';
+import { L } from '#lib/stores/locale.svelte.ts';
 
 export interface AchievementCelebration {
 	key: string;

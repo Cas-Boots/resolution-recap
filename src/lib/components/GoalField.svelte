@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { L } from '$lib/stores/locale.svelte';
-	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
-	import { callApi } from '$lib/api';
+	import { refreshAll } from '$app/navigation';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { MAX_GOAL, parseGoal } from '#lib/seasonRules.ts';
+	import { callApi } from '#lib/api.ts';
 
 	interface Props {
 		personId: number;
@@ -43,7 +43,7 @@
 		saving = false;
 		if (result.ok) {
 			saved = true;
-			await invalidateAll();
+			await refreshAll();
 		} else {
 			error =
 				result.status === 403

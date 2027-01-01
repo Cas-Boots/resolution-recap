@@ -1,4 +1,3 @@
-import { json } from '@sveltejs/kit';
 import {
 	getActiveSeason,
 	getEntriesForPerson,
@@ -7,10 +6,10 @@ import {
 	softDeleteEntries,
 	undeleteEntries,
 	updateEntry
-} from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { checkTag, logEntry } from '$lib/server/logEntry';
-import { EntriesQuery, EntryCreateSchema, EntryDeleteSchema, EntryUpdateSchema } from '$lib/server/schemas';
+} from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { checkTag, logEntry } from '#lib/server/logEntry.ts';
+import { EntriesQuery, EntryCreateSchema, EntryDeleteSchema, EntryUpdateSchema } from '#lib/server/schemas.ts';
 
 export const GET = endpoint({ allow: ['manager'], query: EntriesQuery, season: true }, ({ query, season }) => {
 	const seasonId = query.seasonId ?? season.id;
@@ -22,7 +21,7 @@ export const GET = endpoint({ allow: ['manager'], query: EntriesQuery, season: t
 export const POST = endpoint({ allow: ['person', 'manager'], body: EntryCreateSchema }, ({ locals, body }) => {
 	const result = logEntry(body, locals);
 	if ('error' in result) return problem(result.status, result.error);
-	return json({ ...result.entry, newAchievements: result.newAchievements }, { status: result.isNew ? 201 : 200 });
+	return Response.json({ ...result.entry, newAchievements: result.newAchievements }, { status: result.isNew ? 201 : 200 });
 });
 
 export const PUT = endpoint({ allow: ['manager'], body: EntryUpdateSchema }, ({ locals, body }) => {

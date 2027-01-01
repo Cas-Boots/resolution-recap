@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getActivePeople, getPersonIdsWithPin, isInviteToken } from '$lib/server/db';
+import { getActivePeople, getPersonIdsWithPin, isInviteToken } from '#lib/server/db/index.ts';
 
 // Public page: only show names to someone who has the link
 export const load: PageServerLoad = async ({ params, setHeaders }) => {

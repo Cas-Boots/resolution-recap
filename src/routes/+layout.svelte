@@ -1,12 +1,12 @@
 <script lang="ts">
 	import '../app.css';
-	import { browser } from '$app/environment';
+	import { browser } from '$app/env';
 	import { navigating, page } from '$app/state';
-	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
-	import Navigation from '$lib/components/Navigation.svelte';
-	import PinOverlay from '$lib/components/PinOverlay.svelte';
-	import UpdateBar from '$lib/components/UpdateBar.svelte';
-	import { setServerLocale } from '$lib/stores/locale.svelte';
+	import CelebrationToaster from '#lib/components/CelebrationToaster.svelte';
+	import Navigation from '#lib/components/Navigation.svelte';
+	import PinOverlay from '#lib/components/PinOverlay.svelte';
+	import UpdateBar from '#lib/components/UpdateBar.svelte';
+	import { setServerLocale } from '#lib/stores/locale.svelte.ts';
 
 	interface Props {
 		data: import('./$types').LayoutData;

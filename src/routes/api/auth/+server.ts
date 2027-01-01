@@ -1,7 +1,7 @@
 import * as v from 'valibot';
-import { AUTH_COOKIE, authCookieOptions, checkAuthRateLimit, logIn, resetAuthRateLimit, type Session } from '$lib/server/auth';
-import { findPersonByPin, findReserveKey, getPersonPinFingerprint, getReserveKeyFingerprint } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
+import { AUTH_COOKIE, authCookieOptions, checkAuthRateLimit, logIn, resetAuthRateLimit, type Session } from '#lib/server/auth.ts';
+import { findPersonByPin, findReserveKey, getPersonPinFingerprint, getReserveKeyFingerprint } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
 
 /** The PIN alone tells who somebody is. */
 function findLogin(pin: string): Session | undefined {

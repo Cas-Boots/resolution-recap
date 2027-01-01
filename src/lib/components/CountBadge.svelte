@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { L } from '$lib/stores/locale.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 
 	let { count }: { count: number } = $props();
 </script>

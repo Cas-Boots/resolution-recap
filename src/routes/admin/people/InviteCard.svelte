@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import ShareButton from '$lib/components/ShareButton.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import ShareButton from '#lib/components/ShareButton.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
-	import { callApi } from '$lib/api';
+	import { callApi } from '#lib/api.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -14,7 +14,7 @@
 
 	const active = $derived(data.people.filter((p) => p.is_active));
 	const joined = $derived(active.filter((p) => data.personIdsWithPin.includes(p.id)).length);
-	const url = $derived(data.inviteToken ? `${page.url.origin}${base}/join/${data.inviteToken}` : null);
+	const url = $derived(data.inviteToken ? `${page.url.origin}${resolve(`join/${data.inviteToken}`)}` : null);
 	const message = $derived(
 		[
 			L('Doe mee met Recap! Open de link, tik op je naam en kies je sportdoel.', 'Join Recap! Open the link, tap your name and choose your sporting goal.'),
@@ -34,7 +34,7 @@
 		busy = true;
 		error = '';
 		const { ok } = await callApi('invite', method);
-		if (ok) await invalidateAll();
+		if (ok) await refreshAll();
 		else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That didn’t work. Check your internet and try again.');
 		busy = false;
 	}

@@ -1,7 +1,7 @@
 import * as v from 'valibot';
-import { addView, getActiveSeason, getEntry, getFeedEntry, setOverruled, voteAgainst } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { announceVotedOut } from '$lib/server/push';
+import { addView, getActiveSeason, getEntry, getFeedEntry, setOverruled, voteAgainst } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { announceVotedOut } from '#lib/server/push.ts';
 
 const Vote = v.union([v.object({ against: v.boolean() }), v.object({ overrule: v.boolean() })]);
 

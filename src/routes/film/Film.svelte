@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { formatDay } from '$lib/dates';
+	import { formatDay } from '#lib/dates.ts';
 	import { onMount } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { setStories } from '$lib/photoSets';
-	import { postStories } from '$lib/posts';
-	import { findSport } from '$lib/sports';
-	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { mostAlike, profiles, type Profile } from '$lib/profiles';
-	import { perMonth, topSports } from '$lib/yearStory';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { setStories } from '#lib/photoSets.ts';
+	import { postStories } from '#lib/posts.ts';
+	import { findSport } from '#lib/sports.ts';
+	import { getDateLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { mostAlike, profiles, type Profile } from '#lib/profiles.ts';
+	import { perMonth, topSports } from '#lib/yearStory.ts';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 	import Maximize from '@lucide/svelte/icons/maximize';
 	import Minimize from '@lucide/svelte/icons/minimize';
 	import X from '@lucide/svelte/icons/x';
-	import type { Film } from '$lib/server/film';
+	import type { Film } from '#lib/server/film.ts';
 	import Race from './Race.svelte';
 	import YearGrid from './YearGrid.svelte';
 

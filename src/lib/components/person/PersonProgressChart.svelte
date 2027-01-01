@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { L } from '$lib/stores/locale.svelte';
-	import { daysInYear } from '$lib/seasonRules';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { daysInYear } from '#lib/seasonRules.ts';
 	import { day, monthName, num } from './text';
 
 	interface Props {

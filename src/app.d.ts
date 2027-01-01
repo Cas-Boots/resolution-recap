@@ -10,10 +10,10 @@ declare global {
 			isManager: boolean;
 			usesReserveKey: boolean;
 			/** Every login of this device, to add one to it. For rights, use the fields above */
-			sessions: import('$lib/server/auth').Session[];
+			sessions: import('#lib/server/auth.ts').Session[];
 			/** Season a manager chose to look at instead of the active one */
 			viewSeasonId?: number;
-			locale: import('$lib/i18n').Locale;
+			locale: import('#lib/i18n.ts').Locale;
 		}
 		// interface PageData {}
 		interface PageState {

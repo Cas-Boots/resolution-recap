@@ -1,4 +1,4 @@
-import type { Log } from '$lib/yearStory';
+import type { Log } from '#lib/yearStory.ts';
 
 type Trait = 'weekend' | 'weekday' | 'january' | 'summer' | 'finish' | 'steady' | 'variety' | 'specialist' | 'cake' | 'double' | 'allround';
 

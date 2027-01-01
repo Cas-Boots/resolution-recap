@@ -1,9 +1,9 @@
 import * as v from 'valibot';
-import { MAX_GOAL } from '$lib/seasonRules';
-import { MAX_CAPTION, MAX_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '$lib/feed';
-import { MAX_TIMES, parseGameName } from '$lib/boardGames';
-import { decodePhoto } from '$lib/server/photos';
-import type { ImportData } from '$lib/server/db';
+import { MAX_GOAL } from '#lib/seasonRules.ts';
+import { MAX_CAPTION, MAX_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '#lib/feed.ts';
+import { MAX_TIMES, parseGameName } from '#lib/boardGames.ts';
+import { decodePhoto } from '#lib/server/photos.ts';
+import type { ImportData } from '#lib/server/db/index.ts';
 
 export const Id = v.pipe(v.number(), v.integer());
 /** A number in a URL */

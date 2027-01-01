@@ -1,6 +1,6 @@
-import { isCake } from '$lib/metrics';
-import { localDateString } from '$lib/seasonRules';
-import type { Standing } from '$lib/standings';
+import { isCake } from '#lib/metrics.ts';
+import { localDateString } from '#lib/seasonRules.ts';
+import type { Standing } from '#lib/standings.ts';
 import { getActiveMetrics, getActivePeople, getGoalsForSeason, getSeasonByYear, getSeasonStatsInRange, getSportingMetric, type Season } from './db';
 
 /** Monday of the week of this date, but never before the season starts */

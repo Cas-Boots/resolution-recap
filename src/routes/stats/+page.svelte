@@ -1,22 +1,22 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
 	import Printer from '@lucide/svelte/icons/printer';
-	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
-	import { getT, L } from '$lib/stores/locale.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
-	import { parseDate } from '$lib/components/stats/stats';
-	import EmptyState from '$lib/components/stats/EmptyState.svelte';
-	import StatsOverviewTab from '$lib/components/stats/StatsOverviewTab.svelte';
-	import StatsGoalsTab from '$lib/components/stats/StatsGoalsTab.svelte';
-	import StatsMonthlyTab from '$lib/components/stats/StatsMonthlyTab.svelte';
-	import StatsStreaksTab from '$lib/components/stats/StatsStreaksTab.svelte';
-	import StatsCalendarTab from '$lib/components/stats/StatsCalendarTab.svelte';
-	import StatsInsightsTab from '$lib/components/stats/StatsInsightsTab.svelte';
-	import StatsCompareTab from '$lib/components/stats/StatsCompareTab.svelte';
+	import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
+	import { parseDate } from '#lib/components/stats/stats.ts';
+	import EmptyState from '#lib/components/stats/EmptyState.svelte';
+	import StatsOverviewTab from '#lib/components/stats/StatsOverviewTab.svelte';
+	import StatsGoalsTab from '#lib/components/stats/StatsGoalsTab.svelte';
+	import StatsMonthlyTab from '#lib/components/stats/StatsMonthlyTab.svelte';
+	import StatsStreaksTab from '#lib/components/stats/StatsStreaksTab.svelte';
+	import StatsCalendarTab from '#lib/components/stats/StatsCalendarTab.svelte';
+	import StatsInsightsTab from '#lib/components/stats/StatsInsightsTab.svelte';
+	import StatsCompareTab from '#lib/components/stats/StatsCompareTab.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -39,10 +39,10 @@
 
 	async function selectTab(tab: Tab) {
 		pending = tab;
-		const params = new URLSearchParams(page.url.searchParams);
+		const params = new URLSearchParams(page.url.search);
 		params.set('tab', tab);
 		try {
-			await goto(`${base}/stats?${params}`, { replaceState: true, noScroll: true, keepFocus: true });
+			await goto(resolve(`stats?${params}`), { replace: true, reset: false });
 		} finally {
 			if (pending === tab) pending = null;
 		}

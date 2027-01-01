@@ -1,4 +1,4 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import { db } from './connection';
 import type { Metric } from './types';
 

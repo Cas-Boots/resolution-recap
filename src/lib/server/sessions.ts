@@ -1,23 +1,23 @@
 import type { RequestEvent } from '@sveltejs/kit';
-import { base } from '$app/paths';
+import { resolve } from '$app/paths';
 import { AUTH_COOKIE, authCookieOptions, signSessions, verifySessions, type Session } from './auth';
 import { getPerson, getPersonPinFingerprint, getReserveKeyFingerprint, isBoardGameKeeper } from './db';
 import { VIEW_SEASON_COOKIE } from './viewSeason';
 
 // What somebody who does not manage the group can open; everything else is for managing it
-const PERSON_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/album', '/api/album', '/stand', '/film', '/api/push', '/health', '/ping'];
+const PERSON_PATHS = ['log', 'api/auth', 'api/entries', 'api/goals', 'api/pin', 'api/avatar', 'feed', 'api/feed', 'album', 'api/album', 'stand', 'film', 'api/push', 'health', 'ping'].map((path) => resolve('') + path);
 
 // Only for who keeps the board games
-const KEEPER_PATHS = ['/boardgames', '/api/boardgames'];
+const KEEPER_PATHS = ['boardgames', 'api/boardgames'].map((path) => resolve('') + path);
 
 /**
  * May this login open this address at all? What it may do there, each page and endpoint checks itself;
  * this is a second lock, for when one of them forgets to.
  */
 export function mayOpen(pathname: string, locals: App.Locals): boolean {
-	if (locals.isManager || locals.personId === undefined || pathname === `${base}/`) return true;
+	if (locals.isManager || locals.personId === undefined || pathname === resolve('')) return true;
 	const paths = isBoardGameKeeper(locals) ? [...PERSON_PATHS, ...KEEPER_PATHS] : PERSON_PATHS;
-	return paths.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
+	return paths.some((p) => pathname === p || pathname.startsWith(`${p}/`));
 }
 
 /** A new PIN ends the logins made with the old one. */

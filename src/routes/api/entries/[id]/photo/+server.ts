@@ -1,10 +1,9 @@
-import { json } from '@sveltejs/kit';
-import { MAX_PHOTOS } from '$lib/feed';
-import { addEntryPhoto, getActiveSeason, getEntry, getEntryPhotos, getFeedEntry, removeEntryPhoto } from '$lib/server/db';
-import { endpoint, notFound, problem } from '$lib/server/endpoint';
-import { removePhoto, withSavedPhotos } from '$lib/server/photos';
-import { PhotoSchema } from '$lib/server/schemas';
-import { sendPhoto } from '$lib/server/sendPhoto';
+import { MAX_PHOTOS } from '#lib/feed.ts';
+import { addEntryPhoto, getActiveSeason, getEntry, getEntryPhotos, getFeedEntry, removeEntryPhoto } from '#lib/server/db/index.ts';
+import { endpoint, notFound, problem } from '#lib/server/endpoint.ts';
+import { removePhoto, withSavedPhotos } from '#lib/server/photos.ts';
+import { PhotoSchema } from '#lib/server/schemas.ts';
+import { sendPhoto } from '#lib/server/sendPhoto.ts';
 
 // A manager may change every entry, others only their own.
 function findOwn(id: string, locals: App.Locals) {
@@ -33,7 +32,7 @@ export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSchema }
 	if (getEntryPhotos(entry).length >= MAX_PHOTOS) return problem(409, `At most ${MAX_PHOTOS} photos`);
 
 	withSavedPhotos([body.photo], ([name]) => addEntryPhoto(entry, name, locals.personId));
-	return json({ success: true }, { status: 201 });
+	return Response.json({ success: true }, { status: 201 });
 });
 
 /** Takes the photo `?v=` off. The last one stays, because every entry has a photo. */

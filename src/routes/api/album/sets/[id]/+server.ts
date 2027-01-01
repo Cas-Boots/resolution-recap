@@ -1,6 +1,6 @@
-import { endpoint, notFound } from '$lib/server/endpoint';
-import { deletePhotoSet, getPhotoSet, mayEditSet, updatePhotoSet } from '$lib/server/photoSets';
-import { PhotoSetSchema } from '$lib/server/schemas';
+import { endpoint, notFound } from '#lib/server/endpoint.ts';
+import { deletePhotoSet, getPhotoSet, mayEditSet, updatePhotoSet } from '#lib/server/photoSets.ts';
+import { PhotoSetSchema } from '#lib/server/schemas.ts';
 
 function findOwn(id: string, locals: App.Locals) {
 	const set = getPhotoSet(Number(id));

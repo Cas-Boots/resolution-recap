@@ -1,11 +1,11 @@
 <script lang="ts">
-	import { base } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import Film from '@lucide/svelte/icons/film';
-	import YearForecast from '$lib/components/YearForecast.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '$lib/standings';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import YearForecast from '#lib/components/YearForecast.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '#lib/standings.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
@@ -76,7 +76,7 @@
 </PageHeader>
 
 {#if data.film}
-	<a href="{base}/film" class="card mx-auto mb-4 flex max-w-lg items-center gap-3 p-4 font-bold"><Film size={24} aria-hidden="true" />{L(`Bekijk de film van ${data.film}`, `Watch the film of ${data.film}`)}</a>
+	<a href={resolve('film')} class="card mx-auto mb-4 flex max-w-lg items-center gap-3 p-4 font-bold"><Film size={24} aria-hidden="true" />{L(`Bekijk de film van ${data.film}`, `Watch the film of ${data.film}`)}</a>
 {/if}
 {#if !data.year}
 	<p class="card p-6">{L('Er is nog geen seizoen.', 'There is no season yet.')}</p>
@@ -97,7 +97,7 @@
 				{#each ranked as row (row.name)}
 					{const first = $derived(row.rank === 1)}
 					<li class="border-t {row.own ? 'bg-brand-50' : ''}">
-						<a href="{base}/album?person={encodeURIComponent(row.name)}" class="flex items-center gap-3 px-4 py-3">
+						<a href={resolve(`album?person=${encodeURIComponent(row.name)}`)} class="flex items-center gap-3 px-4 py-3">
 							<span class={['place score', { first }]}>
 								{#if row.rank}<span class="sr-only">{L('Plaats', 'Place')}</span>{row.rank}{:else}<span aria-hidden="true">–</span><span class="sr-only">{L('Nog geen plaats', 'No place yet')}</span>{/if}
 							</span>

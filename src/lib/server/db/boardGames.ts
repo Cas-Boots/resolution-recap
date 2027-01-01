@@ -1,4 +1,4 @@
-import { findCatalogueGame, gameKey } from '$lib/boardGames';
+import { findCatalogueGame, gameKey } from '#lib/boardGames.ts';
 import { db } from './connection';
 import { BOARD_GAME_KEEPER } from './boardGameKeeper';
 import { getSetting } from './settings';

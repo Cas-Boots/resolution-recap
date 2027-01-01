@@ -1,5 +1,5 @@
-import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
-import { LEGACY_SPORT_DISPLAY, SPORTS, SPORT_ALIASES, allSports, canonicalSportTag } from '$lib/sports';
+import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { LEGACY_SPORT_DISPLAY, SPORTS, SPORT_ALIASES, allSports, canonicalSportTag } from '#lib/sports.ts';
 import { ACHIEVEMENTS, getPersonAchievements } from './achievements';
 import { db } from './connection';
 import { getSportingMetric } from './metrics';

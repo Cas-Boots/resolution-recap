@@ -1,12 +1,12 @@
 <script lang="ts">
-	import { invalidateAll } from '$app/navigation';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, isSporting } from '$lib/metrics';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
+	import { refreshAll } from '$app/navigation';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, isSporting } from '#lib/metrics.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { PageData } from './$types';
-	import GoalField from '$lib/components/GoalField.svelte';
-	import { callApi } from '$lib/api';
+	import GoalField from '#lib/components/GoalField.svelte';
+	import { callApi } from '#lib/api.ts';
 
 	let { data }: { data: PageData } = $props();
 
@@ -41,7 +41,7 @@
 		if (ok) {
 			created = { name: '', nameNl: '', emoji: '' };
 			adding = false;
-			await invalidateAll();
+			await refreshAll();
 		} else error = failed();
 		busy = false;
 	}
@@ -58,7 +58,7 @@
 		});
 		if (ok) {
 			editing = null;
-			await invalidateAll();
+			await refreshAll();
 		} else error = failed();
 		busy = false;
 	}

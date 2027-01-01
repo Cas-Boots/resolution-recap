@@ -1,14 +1,14 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
-	import { createEntryWithOfflineFallback } from '$lib/stores/offlineQueue.svelte';
-	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { localDateString } from '$lib/seasonRules';
-	import { isCake, isSporting } from '$lib/metrics';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
-	import SportPicker from '$lib/components/SportPicker.svelte';
+	import { resolve } from '$app/paths';
+	import { createEntryWithOfflineFallback } from '#lib/stores/offlineQueue.svelte.ts';
+	import { getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { isCake, isSporting } from '#lib/metrics.ts';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
+	import SportPicker from '#lib/components/SportPicker.svelte';
 
 	export interface LogResult {
 		id: number | null;
@@ -46,7 +46,7 @@
 			entryDate: localDateString()
 		});
 		// Only a hint, so a failed check must not stand in the way of logging
-		fetch(`${base}/api/entries/check-duplicate?${query}`, { cache: 'no-store' })
+		fetch(resolve(`api/entries/check-duplicate?${query}`), { cache: 'no-store' })
 			.then((res) => (res.ok ? res.json() : null))
 			.then((result) => (duplicate = !!result?.isDuplicate))
 			.catch(() => {});

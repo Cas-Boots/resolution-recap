@@ -1,4 +1,4 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	getViewedSeason,
@@ -9,9 +9,9 @@ import {
 	getMonthlyStats,
 	getStreaks,
 	getCountriesStats
-} from '$lib/server/db';
-import { requireManager } from '$lib/server/auth';
-import { localDateString } from '$lib/seasonRules';
+} from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { localDateString } from '#lib/seasonRules.ts';
 
 interface Player {
 	name: string;

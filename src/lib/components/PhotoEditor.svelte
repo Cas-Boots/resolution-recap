@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { MAX_CAPTION } from '$lib/feed';
-	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
-	import { L } from '$lib/stores/locale.svelte';
+	import { MAX_CAPTION } from '#lib/feed.ts';
+	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '#lib/photoEdit.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Sticker from '@lucide/svelte/icons/sticker';

@@ -1,19 +1,19 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
-	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import PostTalk from '$lib/components/PostTalk.svelte';
-	import StoryViewer from '$lib/components/StoryViewer.svelte';
-	import { groupBy } from '$lib/groupBy';
-	import { postStories, postTitle } from '$lib/posts';
-	import { localDateString } from '$lib/seasonRules';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { setStories } from '$lib/photoSets';
+	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import PostTalk from '#lib/components/PostTalk.svelte';
+	import StoryViewer from '#lib/components/StoryViewer.svelte';
+	import { groupBy } from '#lib/groupBy.ts';
+	import { postStories, postTitle } from '#lib/posts.ts';
+	import { localDateString } from '#lib/seasonRules.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { setStories } from '#lib/photoSets.ts';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import SetForm from './SetForm.svelte';
 	import Download from '@lucide/svelte/icons/download';
@@ -46,7 +46,7 @@
 		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
 		const res = await callApi(`album/sets/${id}/photo?v=${photo}`, 'DELETE');
 		error = res.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
-		if (res.status) await invalidateAll();
+		if (res.status) await refreshAll();
 	}
 
 	const day = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
@@ -80,7 +80,7 @@
 		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
 		const res = await callApi(`entries/${id}/photo?v=${photo}`, 'DELETE');
 		error = res.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
-		if (res.status) await invalidateAll();
+		if (res.status) await refreshAll();
 	}
 </script>
 
@@ -88,7 +88,7 @@
 	{#snippet actions()}
 		{#if data.year}<button type="button" onclick={() => setForm.open()} class="on-field"><ImagePlus size={18} aria-hidden="true" /> {L('Foto’s toevoegen', 'Add photos')}</button>{/if}
 		{#if data.posts.length + data.sets.length > 0}
-			<a href="{base}/api/album/download" download class="on-field"><Download size={18} aria-hidden="true" /> {L('Alles downloaden', 'Download all')}</a>
+			<a href={resolve('api/album/download')} download class="on-field"><Download size={18} aria-hidden="true" /> {L('Alles downloaden', 'Download all')}</a>
 		{/if}
 	{/snippet}
 </PageHeader>

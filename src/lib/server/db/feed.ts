@@ -1,6 +1,6 @@
-import { FEED_DAYS, VOTES_NEEDED } from '$lib/feed';
-import { groupBy } from '$lib/groupBy';
-import { localDateString } from '$lib/seasonRules';
+import { FEED_DAYS, VOTES_NEEDED } from '#lib/feed.ts';
+import { groupBy } from '#lib/groupBy.ts';
+import { localDateString } from '#lib/seasonRules.ts';
 import { db } from './connection';
 import { getEntry } from './entries';
 import type { Entry } from './types';

@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { login } from '$lib/login';
-	import { L, toggleLocale, getT } from '$lib/stores/locale.svelte';
+	import { login } from '#lib/login.ts';
+	import { L, toggleLocale, getT } from '#lib/stores/locale.svelte.ts';
 	import Tally from './Tally.svelte';
 
 	const t = $derived(getT());

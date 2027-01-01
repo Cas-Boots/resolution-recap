@@ -1,6 +1,6 @@
 <script lang="ts">
-	import { getT, L } from '$lib/stores/locale.svelte';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
 	import NewSport from './NewSport.svelte';
 
 	interface Props {

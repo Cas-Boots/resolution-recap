@@ -1,10 +1,9 @@
-import { json } from '@sveltejs/kit';
-import { createPerson, setManager, updatePerson } from '$lib/server/db';
-import { endpoint } from '$lib/server/endpoint';
-import { PersonCreateSchema, PersonUpdateSchema } from '$lib/server/schemas';
+import { createPerson, setManager, updatePerson } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
+import { PersonCreateSchema, PersonUpdateSchema } from '#lib/server/schemas.ts';
 
 export const POST = endpoint({ allow: ['manager'], body: PersonCreateSchema }, ({ body }) =>
-	json(createPerson(body.name, body.emoji), { status: 201 })
+	Response.json(createPerson(body.name, body.emoji), { status: 201 })
 );
 
 export const PUT = endpoint({ allow: ['manager'], body: PersonUpdateSchema }, ({ body }) => {

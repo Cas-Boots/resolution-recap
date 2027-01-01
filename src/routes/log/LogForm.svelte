@@ -1,23 +1,23 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { formatDay } from '$lib/dates';
+	import { callApi } from '#lib/api.ts';
+	import { formatDay } from '#lib/dates.ts';
 	import { onMount, tick, untrack } from 'svelte';
-	import { invalidateAll, replaceState } from '$app/navigation';
+	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { base } from '$app/paths';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji } from '$lib/metrics';
-	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
-	import { sportInText } from '$lib/sportText';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
-	import { MAX_CAPTION, MAX_PHOTOS } from '$lib/feed';
-	import { photoIsDark } from '$lib/photo';
-	import { noEdits, renderPhoto, textOf } from '$lib/photoEdit';
-	import NewSport from '$lib/components/NewSport.svelte';
-	import PhotoEditor from '$lib/components/PhotoEditor.svelte';
-	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
+	import { resolve } from '$app/paths';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake, metricEmoji } from '#lib/metrics.ts';
+	import { localDateString, photoRequired } from '#lib/seasonRules.ts';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '#lib/sports.ts';
+	import { sportInText } from '#lib/sportText.ts';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '#lib/stores/offlineQueue.svelte.ts';
+	import { MAX_CAPTION, MAX_PHOTOS } from '#lib/feed.ts';
+	import { photoIsDark } from '#lib/photo.ts';
+	import { noEdits, renderPhoto, textOf } from '#lib/photoEdit.ts';
+	import NewSport from '#lib/components/NewSport.svelte';
+	import PhotoEditor from '#lib/components/PhotoEditor.svelte';
+	import PhotoButtons from '#lib/components/PhotoButtons.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -234,7 +234,7 @@
 				error = t.log.saveFailed;
 				return;
 			}
-			if (!result.offline) await invalidateAll();
+			if (!result.offline) await refreshAll();
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
 			fromText = false;
@@ -263,7 +263,7 @@
 			else {
 				const res = await callApi('entries', 'DELETE', { id: last.id });
 				if (!res.ok) throw new Error();
-				await invalidateAll();
+				await refreshAll();
 			}
 			({ choice, day } = last);
 			fromText = false;
@@ -281,7 +281,7 @@
 		// From the camera button in the feed or on the home screen icon
 		if (page.url.searchParams.has('camera')) {
 			void tick().then(() => {
-				replaceState(`${base}/log`, {});
+				void goto(resolve('log'), { shallow: true, replace: true });
 				buttons?.openCamera();
 			});
 		}

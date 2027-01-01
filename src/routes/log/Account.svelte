@@ -1,8 +1,8 @@
 <script lang="ts">
-	import { logout } from '$lib/login';
-	import { version } from '$app/environment';
-	import { loadLatest } from '$lib/update';
-	import { getDateLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import { logout } from '#lib/login.ts';
+	import { version } from '$app/env';
+	import { loadLatest } from '#lib/update.ts';
+	import { getDateLocale, getT, L, toggleLocale } from '#lib/stores/locale.svelte.ts';
 
 	const t = $derived(getT());
 	let failed = $state(false);

@@ -1,9 +1,9 @@
 import { generateVAPIDKeys, sendNotification } from 'web-push';
-import { translateMetric } from '$lib/i18n';
-import { localDateString } from '$lib/seasonRules';
-import { canonicalSportTag, findSport } from '$lib/sports';
-import { translations } from '$lib/i18n';
-import { isCake } from '$lib/metrics';
+import { translateMetric } from '#lib/i18n.ts';
+import { localDateString } from '#lib/seasonRules.ts';
+import { canonicalSportTag, findSport } from '#lib/sports.ts';
+import { translations } from '#lib/i18n.ts';
+import { isCake } from '#lib/metrics.ts';
 import { getPhotoSet } from './photoSets';
 import { getAllPeople, getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
 

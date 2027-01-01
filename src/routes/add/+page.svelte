@@ -1,20 +1,20 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import Avatar from '$lib/components/Avatar.svelte';
+	import { callApi } from '#lib/api.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
-	import { invalidateAll } from '$app/navigation';
+	import { refreshAll } from '$app/navigation';
 	import { onMount } from 'svelte';
-	import { base } from '$app/paths';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-	import { createEntryWithOfflineFallback, initOfflineSupport } from '$lib/stores/offlineQueue.svelte';
-	import { pushAchievementCelebrations, type AchievementCelebration } from '$lib/stores/celebrations.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, sportFirst, isSporting } from '$lib/metrics';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
-	import SportPicker from '$lib/components/SportPicker.svelte';
+	import { resolve } from '$app/paths';
+	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+	import { createEntryWithOfflineFallback, initOfflineSupport } from '#lib/stores/offlineQueue.svelte.ts';
+	import { pushAchievementCelebrations, type AchievementCelebration } from '#lib/stores/celebrations.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji, sportFirst, isSporting } from '#lib/metrics.ts';
+	import { canonicalSportTag, findSport } from '#lib/sports.ts';
+	import { localDateString, photoRequired } from '#lib/seasonRules.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import PhotoInput from '#lib/components/PhotoInput.svelte';
+	import SportPicker from '#lib/components/SportPicker.svelte';
 
 	let { data }: { data: PageData } = $props();
 
@@ -66,7 +66,7 @@
 		const query = new URLSearchParams({ personId: String(personId), metricId: String(metricId), entryDate });
 		const abort = new AbortController();
 		// Only a hint, so a failed check must not stand in the way of logging
-		fetch(`${base}/api/entries/check-duplicate?${query}`, { cache: 'no-store', signal: abort.signal })
+		fetch(resolve(`api/entries/check-duplicate?${query}`), { cache: 'no-store', signal: abort.signal })
 			.then((res) => (res.ok ? res.json() : null))
 			.then((result) => {
 				if (!result?.isDuplicate) return;
@@ -81,7 +81,7 @@
 		recentSports = [];
 		if (!personId) return;
 		const abort = new AbortController();
-		fetch(`${base}/api/entries?personId=${personId}&limit=20`, { signal: abort.signal })
+		fetch(resolve(`api/entries?personId=${personId}&limit=20`), { signal: abort.signal })
 			.then((res) => (res.ok ? res.json() : []))
 			.then((entries: { tags?: string | null }[]) => (recentSports = entries.flatMap((e) => (e.tags ? [e.tags] : []))))
 			.catch(() => {});
@@ -118,7 +118,7 @@
 			notes = '';
 			photo = null;
 			scrollTo({ top: 0, behavior: 'smooth' });
-			if (!result.offline) await invalidateAll();
+			if (!result.offline) await refreshAll();
 		} catch {
 			error = t.log.saveFailed;
 		} finally {
@@ -134,7 +134,7 @@
 			return;
 		}
 		added = null;
-		await invalidateAll();
+		await refreshAll();
 	}
 </script>
 

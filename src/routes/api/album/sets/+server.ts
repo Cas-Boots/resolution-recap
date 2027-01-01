@@ -1,9 +1,8 @@
-import { json } from '@sveltejs/kit';
-import { endpoint } from '$lib/server/endpoint';
-import { createPhotoSet } from '$lib/server/photoSets';
-import { PhotoSetSchema } from '$lib/server/schemas';
+import { endpoint } from '#lib/server/endpoint.ts';
+import { createPhotoSet } from '#lib/server/photoSets.ts';
+import { PhotoSetSchema } from '#lib/server/schemas.ts';
 
 /** Starts a set; its photos follow one by one. */
 export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSetSchema, season: true }, ({ body, locals, season }) =>
-	json({ id: createPhotoSet(season.id, locals.personId ?? null, body.title, body.text, body.takenOn) }, { status: 201 })
+	Response.json({ id: createPhotoSet(season.id, locals.personId ?? null, body.title, body.text, body.takenOn) }, { status: 201 })
 );

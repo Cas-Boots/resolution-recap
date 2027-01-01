@@ -1,12 +1,12 @@
 <script lang="ts">
 	import { onMount, untrack } from 'svelte';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { postStories } from '$lib/posts';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { cumulative, highlights, raceAt } from '$lib/yearStory';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { postStories } from '#lib/posts.ts';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { cumulative, highlights, raceAt } from '#lib/yearStory.ts';
 	import Pause from '@lucide/svelte/icons/pause';
 	import Play from '@lucide/svelte/icons/play';
-	import type { Film } from '$lib/server/film';
+	import type { Film } from '#lib/server/film.ts';
 
 	let { film }: { film: Film } = $props();
 

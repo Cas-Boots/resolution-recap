@@ -1,8 +1,8 @@
 import type { PageServerLoad } from './$types';
-import { getFeed, getGroupStreak } from '$lib/server/db';
-import { requireLogin } from '$lib/server/auth';
-import { photoShape } from '$lib/server/photos';
-import { toPosts } from '$lib/server/posts';
+import { getFeed, getGroupStreak } from '#lib/server/db/index.ts';
+import { requireLogin } from '#lib/server/auth.ts';
+import { photoShape } from '#lib/server/photos.ts';
+import { toPosts } from '#lib/server/posts.ts';
 
 // Photos of the last days from everybody
 export const load: PageServerLoad = async ({ locals }) => {

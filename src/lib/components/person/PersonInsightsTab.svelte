@@ -1,6 +1,6 @@
 <script lang="ts">
-	import type { Metric, PersonalBest } from '$lib/server/db';
-	import { L } from '$lib/stores/locale.svelte';
+	import type { Metric, PersonalBest } from '#lib/server/db/index.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import PersonProgressChart from './PersonProgressChart.svelte';
 	import PersonSportMix from './PersonSportMix.svelte';
 	import PersonDayOfWeek from './PersonDayOfWeek.svelte';

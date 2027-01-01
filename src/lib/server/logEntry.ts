@@ -1,5 +1,5 @@
-import { isSporting } from '$lib/metrics';
-import { localDateString, photoRequired } from '$lib/seasonRules';
+import { isSporting } from '#lib/metrics.ts';
+import { localDateString, photoRequired } from '#lib/seasonRules.ts';
 import {
 	ACHIEVEMENTS,
 	checkAndUnlockAchievements,
@@ -13,9 +13,9 @@ import {
 	resolveSportTag,
 	type AchievementDef,
 	type Entry
-} from '$lib/server/db';
-import { withSavedPhotos } from '$lib/server/photos';
-import { announceEntry } from '$lib/server/push';
+} from '#lib/server/db/index.ts';
+import { withSavedPhotos } from '#lib/server/photos.ts';
+import { announceEntry } from '#lib/server/push.ts';
 
 interface Refusal {
 	status: number;

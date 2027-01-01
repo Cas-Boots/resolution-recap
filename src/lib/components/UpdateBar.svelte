@@ -1,8 +1,8 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import { updated } from '$app/state';
-	import { L } from '$lib/stores/locale.svelte';
-	import { loadLatest, watchForUpdates } from '$lib/update';
+	import { L } from '#lib/stores/locale.svelte.ts';
+	import { loadLatest, watchForUpdates } from '#lib/update.ts';
 
 	let busy = $state(false);
 

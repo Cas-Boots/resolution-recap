@@ -1,11 +1,11 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { AllTimeStats, LegacyBadge } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
-	import { getMedal } from '$lib/ranking';
-	import { num, unit } from '$lib/components/person/text';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { AllTimeStats, LegacyBadge } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { metricEmoji } from '#lib/metrics.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import { num, unit } from '#lib/components/person/text.ts';
 
 	let { people }: { people: (AllTimeStats & { badges: LegacyBadge[] })[] } = $props();
 

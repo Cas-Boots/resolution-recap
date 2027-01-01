@@ -1,7 +1,7 @@
-import { formatDay } from '$lib/dates';
-import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
-import { canonicalSportTag, findSport, LEGACY_SPORT_DISPLAY } from '$lib/sports';
-import { isCake, isSporting } from '$lib/metrics';
+import { formatDay } from '#lib/dates.ts';
+import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
+import { canonicalSportTag, findSport, LEGACY_SPORT_DISPLAY } from '#lib/sports.ts';
+import { isCake, isSporting } from '#lib/metrics.ts';
 
 // Call these from markup or $derived: they follow the chosen language.
 

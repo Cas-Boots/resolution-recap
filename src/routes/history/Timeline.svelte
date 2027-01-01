@@ -1,11 +1,11 @@
 <script lang="ts">
-	import Avatar from '$lib/components/Avatar.svelte';
-	import type { HistoricalSeason } from '$lib/server/db';
-	import { getLocale, L } from '$lib/stores/locale.svelte';
-	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji } from '$lib/metrics';
-	import { getMedal } from '$lib/ranking';
-	import { num } from '$lib/components/person/text';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import type { HistoricalSeason } from '#lib/server/db/index.ts';
+	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { translateMetric } from '#lib/i18n.ts';
+	import { isCake, metricEmoji } from '#lib/metrics.ts';
+	import { getMedal } from '#lib/ranking.ts';
+	import { num } from '#lib/components/person/text.ts';
 
 	let { seasons }: { seasons: HistoricalSeason[] } = $props();
 

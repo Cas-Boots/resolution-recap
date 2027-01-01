@@ -1,5 +1,5 @@
-import { base } from '$app/paths';
-import { L } from '$lib/stores/locale.svelte';
+import { resolve } from '$app/paths';
+import { L } from '#lib/stores/locale.svelte.ts';
 import CalendarDays from '@lucide/svelte/icons/calendar-days';
 import ChartNoAxesColumn from '@lucide/svelte/icons/chart-no-axes-column';
 import Dumbbell from '@lucide/svelte/icons/dumbbell';
@@ -32,41 +32,41 @@ export interface Me {
 export function mainLinks(me: Me): { href: string; label: string }[] {
 	return [
 		// The reserve PIN is nobody in the group, so it has nothing to log for itself
-		me.personId === null ? { href: `${base}/admin`, label: L('Beheer', 'Manage') } : { href: `${base}/log`, label: L('Loggen', 'Log') },
-		{ href: `${base}/feed`, label: 'Feed' },
-		{ href: `${base}/stand`, label: L('Stand', 'Standings') },
-		{ href: `${base}/album`, label: 'Album' },
-		...(me.keepsBoardGames ? [{ href: `${base}/boardgames`, label: L('Spellen', 'Games') }] : [])
+		me.personId === null ? { href: resolve('admin'), label: L('Beheer', 'Manage') } : { href: resolve('log'), label: L('Loggen', 'Log') },
+		{ href: resolve('feed'), label: 'Feed' },
+		{ href: resolve('stand'), label: L('Stand', 'Standings') },
+		{ href: resolve('album'), label: 'Album' },
+		...(me.keepsBoardGames ? [{ href: resolve('boardgames'), label: L('Spellen', 'Games') }] : [])
 	];
 }
 
 /** Everything for managing the group. A new page for that goes in here, and under /admin. */
 export function manageLinks(): MenuLink[] {
 	return [
-		{ href: `${base}/admin`, label: L('Overzicht', 'Overview'), icon: House },
-		{ href: `${base}/admin/entries`, label: L('Logs', 'Entries'), icon: List },
-		{ href: `${base}/admin/people`, label: L('Mensen', 'People'), icon: Users },
-		{ href: `${base}/admin/seasons`, label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
-		{ href: `${base}/admin/sports`, label: L('Sporten', 'Sports'), icon: Dumbbell },
-		{ href: `${base}/admin/export`, label: L('Back-up', 'Backup'), icon: ShieldCheck }
+		{ href: resolve('admin'), label: L('Overzicht', 'Overview'), icon: House },
+		{ href: resolve('admin/entries'), label: L('Logs', 'Entries'), icon: List },
+		{ href: resolve('admin/people'), label: L('Mensen', 'People'), icon: Users },
+		{ href: resolve('admin/seasons'), label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
+		{ href: resolve('admin/sports'), label: L('Sporten', 'Sports'), icon: Dumbbell },
+		{ href: resolve('admin/export'), label: L('Back-up', 'Backup'), icon: ShieldCheck }
 	];
 }
 
 /** What only managers can look at, among others to prepare New Year's Eve. */
 export function insightLinks(): MenuLink[] {
 	return [
-		{ href: `${base}/add`, label: L('Voor iemand loggen', 'Log for someone'), icon: Plus },
-		{ href: `${base}/stats`, label: L('Statistieken', 'Statistics'), icon: ChartNoAxesColumn },
-		{ href: `${base}/history`, label: L('Historie', 'History'), icon: History },
-		{ href: `${base}/countries`, label: L('Landen', 'Countries'), icon: MapIcon },
-		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
-		{ href: `${base}/film`, label: L('Jaarfilm', 'Year film'), icon: Film },
-		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
-		{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown }
+		{ href: resolve('add'), label: L('Voor iemand loggen', 'Log for someone'), icon: Plus },
+		{ href: resolve('stats'), label: L('Statistieken', 'Statistics'), icon: ChartNoAxesColumn },
+		{ href: resolve('history'), label: L('Historie', 'History'), icon: History },
+		{ href: resolve('countries'), label: L('Landen', 'Countries'), icon: MapIcon },
+		{ href: resolve('teasers'), label: 'Teasers', icon: MessageCircle },
+		{ href: resolve('film'), label: L('Jaarfilm', 'Year film'), icon: Film },
+		{ href: resolve('reveal'), label: L('Onthulling', 'Reveal'), icon: PartyPopper },
+		{ href: resolve('export'), label: L('Exporteren', 'Export'), icon: FileDown }
 	];
 }
 
 /** Is this link for the page that is open, or for the page above it? */
 export function isOpen(href: string, pathname: string): boolean {
-	return pathname === href || (href !== `${base}/admin` && pathname.startsWith(`${href}/`));
+	return pathname === href || (href !== resolve('admin') && pathname.startsWith(`${href}/`));
 }

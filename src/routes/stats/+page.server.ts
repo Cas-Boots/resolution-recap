@@ -1,4 +1,4 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	getActiveMetrics,
@@ -17,9 +17,9 @@ import {
 	getStreaks,
 	getStreakWarnings,
 	getViewedSeason
-} from '$lib/server/db';
-import { requireManager } from '$lib/server/auth';
-import { localDateString } from '$lib/seasonRules';
+} from '#lib/server/db/index.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { localDateString } from '#lib/seasonRules.ts';
 
 const TABS = ['overview', 'goals', 'monthly', 'streaks', 'calendar', 'insights', 'compare'] as const;
 type Tab = (typeof TABS)[number];

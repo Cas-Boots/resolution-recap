@@ -1,9 +1,9 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { resolve } from '$app/paths';
 	import { page } from '$app/state';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { getDateLocale, L } from '$lib/stores/locale.svelte';
-	import { perMonth } from '$lib/yearStory';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
+	import { perMonth } from '#lib/yearStory.ts';
 	import type { PageData } from './$types';
 	import Film from './Film.svelte';
 
@@ -36,7 +36,7 @@
 			{#if !page.data.me?.isManager}{L('Hij verschijnt hier op 1 januari, na oud en nieuw.', 'It appears here on 1 January, after New Year’s Eve.')}
 			{:else}{L('Zodra iemand sport, maakt de app hem vanzelf. Een ander jaar kies je met de knop rechtsboven.', 'As soon as somebody works out, the app makes it by itself. Choose another year with the button at the top.')}{/if}
 		</p>
-		{#if !page.data.me?.isManager}<a href="{base}/album" class="btn btn-solid mt-3">{L('Naar het album', 'To the album')}</a>{/if}
+		{#if !page.data.me?.isManager}<a href={resolve('album')} class="btn btn-solid mt-3">{L('Naar het album', 'To the album')}</a>{/if}
 	</div>
 {:else}
 	<div class="space-y-5">

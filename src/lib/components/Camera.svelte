@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { tick } from 'svelte';
-	import { shrink } from '$lib/photo';
-	import { L } from '$lib/stores/locale.svelte';
+	import { shrink } from '#lib/photo.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import CameraIcon from '@lucide/svelte/icons/camera';
 	import Images from '@lucide/svelte/icons/images';
 	import SwitchCamera from '@lucide/svelte/icons/switch-camera';

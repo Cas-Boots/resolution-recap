@@ -2,9 +2,9 @@
 	import type { PageData } from './$types';
 	import { goto } from '$app/navigation';
 	import { page } from '$app/state';
-	import { getT, L } from '$lib/stores/locale.svelte';
-	import PageHeader from '$lib/components/PageHeader.svelte';
-	import Tabs from '$lib/components/Tabs.svelte';
+	import { getT, L } from '#lib/stores/locale.svelte.ts';
+	import PageHeader from '#lib/components/PageHeader.svelte';
+	import Tabs from '#lib/components/Tabs.svelte';
 	import Seasons from './Seasons.svelte';
 	import AllTime from './AllTime.svelte';
 	import Outlook from './Outlook.svelte';
@@ -27,9 +27,9 @@
 	]);
 
 	function select(tab: Tab) {
-		const url = new URL(page.url);
+		const url = new URL(page.url.href);
 		url.searchParams.set('tab', tab);
-		void goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+		void goto(url, { replace: true, reset: false });
 	}
 </script>
 

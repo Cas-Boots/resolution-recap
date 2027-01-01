@@ -1,4 +1,4 @@
-import { isSporting } from '$lib/metrics';
+import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
 	ACHIEVEMENTS,
@@ -17,12 +17,12 @@ import {
 	getStreakWarnings,
 	getViewedSeason,
 	getYearOverYearComparison
-} from '$lib/server/db';
-import type { StreakData } from '$lib/server/db';
-import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
-import { getPlayerStats } from '$lib/leveling';
-import { requireManager } from '$lib/server/auth';
-import { getYearForecast } from '$lib/server/yearForecast';
+} from '#lib/server/db/index.ts';
+import type { StreakData } from '#lib/server/db/index.ts';
+import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { getPlayerStats } from '#lib/leveling.ts';
+import { requireManager } from '#lib/server/auth.ts';
+import { getYearForecast } from '#lib/server/yearForecast.ts';
 
 /** Monday-based calendar weeks up to this day, counted the way getConsistencyScores counts active weeks. */
 function calendarWeeks(year: number, dayOfYear: number): number {

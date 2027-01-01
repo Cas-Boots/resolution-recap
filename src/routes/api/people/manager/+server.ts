@@ -1,7 +1,7 @@
-import { AUTH_COOKIE, authCookieOptions, signSessions } from '$lib/server/auth';
-import { getActivePeople, getPersonIdsWithPin, setManager } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { ManagerSchema } from '$lib/server/schemas';
+import { AUTH_COOKIE, authCookieOptions, signSessions } from '#lib/server/auth.ts';
+import { getActivePeople, getPersonIdsWithPin, setManager } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { ManagerSchema } from '#lib/server/schemas.ts';
 
 /** Makes somebody a manager of the group, or not anymore. Only with their own PIN, as that is what they log in with. */
 export const POST = endpoint({ allow: ['manager'], body: ManagerSchema }, ({ body, locals, cookies }) => {

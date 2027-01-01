@@ -1,8 +1,8 @@
 import * as v from 'valibot';
-import { isEasyPin } from '$lib/seasonRules';
-import { checkAuthRateLimit, logIn } from '$lib/server/auth';
-import { getPersonPinFingerprint, setPersonPin } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
+import { isEasyPin } from '#lib/seasonRules.ts';
+import { checkAuthRateLimit, logIn } from '#lib/server/auth.ts';
+import { getPersonPinFingerprint, setPersonPin } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
 
 const NewPin = v.object({ newPin: v.pipe(v.string(), v.regex(/^\d{6}$/, 'PIN must be 6 digits')) });
 

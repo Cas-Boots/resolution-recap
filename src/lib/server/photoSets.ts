@@ -1,4 +1,4 @@
-import { MAX_SET_PHOTOS } from '$lib/feed';
+import { MAX_SET_PHOTOS } from '#lib/feed.ts';
 import { db } from './db';
 import { removePhoto } from './photos';
 

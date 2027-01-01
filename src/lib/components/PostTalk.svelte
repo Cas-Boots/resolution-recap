@@ -1,13 +1,13 @@
 <script lang="ts">
-	import { callApi } from '$lib/api';
-	import { invalidateAll } from '$app/navigation';
+	import { callApi } from '#lib/api.ts';
+	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { MAX_REPLY, REACTIONS, VOTES_NEEDED } from '$lib/feed';
-	import { L } from '$lib/stores/locale.svelte';
+	import { MAX_REPLY, REACTIONS, VOTES_NEEDED } from '#lib/feed.ts';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import Eye from '@lucide/svelte/icons/eye';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
 	import X from '@lucide/svelte/icons/x';
-	import type { Post } from '$lib/server/posts';
+	import type { Post } from '#lib/server/posts.ts';
 
 	interface Props {
 		post: Post;
@@ -32,7 +32,7 @@
 		const res = await callApi(`feed/${post.id}/${path}`, method, body);
 		if (!res.ok) error = L('Dat is niet verstuurd. Probeer het opnieuw.', 'That was not sent. Try again.');
 		// Without a connection that would replace the page with an error
-		if (res.status) await invalidateAll();
+		if (res.status) await refreshAll();
 		return res.ok;
 	}
 

@@ -1,4 +1,4 @@
-import { daysInYear } from '$lib/seasonRules';
+import { daysInYear } from '#lib/seasonRules.ts';
 import { db } from './connection';
 import { getActiveSeason, getAllSeasons } from './seasons';
 

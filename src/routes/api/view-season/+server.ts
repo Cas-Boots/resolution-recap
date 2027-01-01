@@ -1,8 +1,8 @@
 import * as v from 'valibot';
-import { getActiveSeason, getSeasonById } from '$lib/server/db';
-import { endpoint, problem } from '$lib/server/endpoint';
-import { Id } from '$lib/server/schemas';
-import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
+import { getActiveSeason, getSeasonById } from '#lib/server/db/index.ts';
+import { endpoint, problem } from '#lib/server/endpoint.ts';
+import { Id } from '#lib/server/schemas.ts';
+import { VIEW_SEASON_COOKIE } from '#lib/server/viewSeason.ts';
 
 /** Choose which season to look at. This does not change the active season for anyone. */
 export const POST = endpoint({ allow: ['manager'], body: v.object({ seasonId: Id }) }, ({ body, cookies }) => {

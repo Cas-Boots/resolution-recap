@@ -1,6 +1,6 @@
 import type { PageServerLoad } from './$types';
-import { requireManager } from '$lib/server/auth';
-import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
+import { requireManager } from '#lib/server/auth.ts';
+import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
 import {
 	getHistoricalSeasons,
 	getAllTimeLeaderboard,
@@ -9,7 +9,7 @@ import {
 	getPersonalRecords,
 	getPredictions,
 	getViewedSeason
-} from '$lib/server/db';
+} from '#lib/server/db/index.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireManager(locals);

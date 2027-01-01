@@ -1,5 +1,5 @@
-import { backupDatabase } from '$lib/server/db';
-import { endpoint } from '$lib/server/endpoint';
+import { backupDatabase } from '#lib/server/db/index.ts';
+import { endpoint } from '#lib/server/endpoint.ts';
 
 /** The whole database, gzipped. scripts/verify-backup.py compares the row counts in the header. */
 export const GET = endpoint({ allow: ['manager', 'backup'] }, async () => {

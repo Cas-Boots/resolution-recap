@@ -1,7 +1,7 @@
 <script lang="ts">
-	import { MAX_GAME_NAME, parseGameName, type GameOption } from '$lib/boardGames';
-	import Avatar from '$lib/components/Avatar.svelte';
-	import { L } from '$lib/stores/locale.svelte';
+	import { MAX_GAME_NAME, parseGameName, type GameOption } from '#lib/boardGames.ts';
+	import Avatar from '#lib/components/Avatar.svelte';
+	import { L } from '#lib/stores/locale.svelte.ts';
 	import GamePicker from './GamePicker.svelte';
 	import { send } from './send';
 

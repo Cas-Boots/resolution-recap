@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
-import { getViewedSeason, getActivePeople, getActiveMetrics } from '$lib/server/db';
-import { localDateString } from '$lib/seasonRules';
-import { requireManager } from '$lib/server/auth';
+import { getViewedSeason, getActivePeople, getActiveMetrics } from '#lib/server/db/index.ts';
+import { localDateString } from '#lib/seasonRules.ts';
+import { requireManager } from '#lib/server/auth.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
 	requireManager(locals);

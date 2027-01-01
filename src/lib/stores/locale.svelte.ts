@@ -1,5 +1,5 @@
-import { browser } from '$app/environment';
-import { type Locale, translations } from '$lib/i18n';
+import { browser } from '$app/env';
+import { type Locale, translations } from '#lib/i18n.ts';
 
 // The server writes the locale into <html lang>, so the first client render matches it
 function getInitialLocale(): Locale {
