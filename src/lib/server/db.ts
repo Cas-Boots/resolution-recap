@@ -177,6 +177,18 @@ function initializeSchema(database: DatabaseType) {
 			emoji TEXT NOT NULL,
 			PRIMARY KEY (entry_id, person_id)
 		);
+		CREATE TABLE IF NOT EXISTS feed_replies (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			entry_id INTEGER NOT NULL,
+			person_id INTEGER NOT NULL,
+			text TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		CREATE TABLE IF NOT EXISTS feed_views (
+			entry_id INTEGER NOT NULL,
+			person_id INTEGER NOT NULL,
+			PRIMARY KEY (entry_id, person_id)
+		);
 		CREATE TABLE IF NOT EXISTS push_subscriptions (
 			endpoint TEXT PRIMARY KEY,
 			person_id INTEGER,
@@ -1041,12 +1053,28 @@ const FEED_QUERY = `
 		AND (e.proof_status IS NULL OR e.proof_status != 'rejected') AND e.created_at >= datetime('now', '-${FEED_DAYS} days')
 `;
 
-export function getFeed(): (FeedEntry & { reactions: { person_id: number; name: string; emoji: string }[] })[] {
+export interface FeedReply {
+	id: number;
+	person_id: number;
+	name: string;
+	text: string;
+}
+
+export function getFeed(): (FeedEntry & { reactions: { person_id: number; name: string; emoji: string }[]; replies: FeedReply[]; seenBy: string[] })[] {
 	const entries = db.prepare(`${FEED_QUERY} ORDER BY e.id DESC LIMIT 100`).all() as FeedEntry[];
 	const reactions = db.prepare(`
 		SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id ORDER BY p.name
 	`).all() as { entry_id: number; person_id: number; name: string; emoji: string }[];
-	return entries.map((e) => ({ ...e, reactions: reactions.filter((r) => r.entry_id === e.id).map(({ person_id, name, emoji }) => ({ person_id, name, emoji })) }));
+	const replies = db.prepare(`
+		SELECT r.entry_id, r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id ORDER BY r.id
+	`).all() as (FeedReply & { entry_id: number })[];
+	const views = db.prepare('SELECT v.entry_id, p.name FROM feed_views v JOIN people p ON p.id = v.person_id ORDER BY p.name').all() as { entry_id: number; name: string }[];
+	return entries.map((e) => ({
+		...e,
+		reactions: reactions.filter((r) => r.entry_id === e.id).map(({ person_id, name, emoji }) => ({ person_id, name, emoji })),
+		replies: replies.filter((r) => r.entry_id === e.id).map(({ id, person_id, name, text }) => ({ id, person_id, name, text })),
+		seenBy: views.filter((v) => v.entry_id === e.id).map((v) => v.name)
+	}));
 }
 
 /** The entry if the group may see it now */
@@ -1057,6 +1085,50 @@ export function getFeedEntry(id: number): FeedEntry | undefined {
 /** Id of the newest photo somebody else posted, for the dot in the menu */
 export function getLatestFeedId(personId?: number): number {
 	return (db.prepare(`SELECT MAX(id) AS id FROM (${FEED_QUERY} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;
+}
+
+/**
+ * Days in a row that somebody in the group posted a photo. For the group as a whole, because a
+ * streak per person would give away the standings. Today does not break it until the day is over.
+ */
+export function getGroupStreak(): { days: number; today: boolean } {
+	const times = db.prepare(`
+		SELECT e.created_at FROM entries e JOIN people p ON p.id = e.person_id
+		WHERE e.shared = 1 AND e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1 AND (e.proof_status IS NULL OR e.proof_status != 'rejected')
+	`).pluck().all() as string[];
+	const posted = new Set(times.map((time) => localDateString(new Date(`${time.replace(' ', 'T')}Z`))));
+	const day = new Date();
+	day.setHours(12, 0, 0, 0);
+	const today = posted.has(localDateString(day));
+	let days = today ? 1 : 0;
+	for (;;) {
+		day.setDate(day.getDate() - 1);
+		if (!posted.has(localDateString(day))) return { days, today };
+		days++;
+	}
+}
+
+export function getFeedReplies(entryId: number): FeedReply[] {
+	return db.prepare('SELECT r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id WHERE r.entry_id = ? ORDER BY r.id').all(entryId) as FeedReply[];
+}
+
+export function countReplies(entryId: number, personId: number): number {
+	return db.prepare('SELECT COUNT(*) FROM feed_replies WHERE entry_id = ? AND person_id = ?').pluck().get(entryId, personId) as number;
+}
+
+/** Returns the id. Words disappear together with the photo they belong to. */
+export function addReply(entryId: number, personId: number, text: string): number {
+	db.prepare(`DELETE FROM feed_replies WHERE created_at < datetime('now', '-${FEED_DAYS * 2} days')`).run();
+	return Number(db.prepare('INSERT INTO feed_replies (entry_id, person_id, text) VALUES (?, ?, ?)').run(entryId, personId, text).lastInsertRowid);
+}
+
+/** With a person: only if it is theirs */
+export function removeReply(entryId: number, replyId: number, personId?: number): boolean {
+	return db.prepare('DELETE FROM feed_replies WHERE id = ? AND entry_id = ? AND (? IS NULL OR person_id = ?)').run(replyId, entryId, personId ?? null, personId ?? null).changes > 0;
+}
+
+export function addView(entryId: number, personId: number): void {
+	db.prepare('INSERT OR IGNORE INTO feed_views (entry_id, person_id) VALUES (?, ?)').run(entryId, personId);
 }
 
 export function getFeedReactions(entryId: number): { person_id: number; name: string; emoji: string }[] {
@@ -1302,7 +1374,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		if (mode === 'replace') {
 			// Clear existing data (in reverse order of dependencies)
 			db.exec('DELETE FROM entry_audit');
-			db.exec('DELETE FROM feed_reactions');
+			db.exec('DELETE FROM feed_reactions; DELETE FROM feed_replies; DELETE FROM feed_views');
 			db.exec('DELETE FROM entries');
 			db.exec('DELETE FROM goals');
 			db.exec('DELETE FROM achievements');

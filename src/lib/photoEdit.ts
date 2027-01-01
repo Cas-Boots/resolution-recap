@@ -9,7 +9,7 @@ export interface Item {
 	/** emoji: large and bare; the others are text */
 	/** As typed, without the wrapping */
 	text: string;
-	look: 'emoji' | 'plain' | 'box' | 'bar';
+	look: 'emoji' | 'plain' | 'neon' | 'box' | 'bar';
 	color: string;
 	/** Centre, 0 to 1 */
 	x: number;
@@ -21,6 +21,8 @@ export interface Item {
 
 export interface Stroke {
 	color: string;
+	/** Share of the photo's width */
+	size: number;
 	points: [number, number][];
 }
 
@@ -41,7 +43,9 @@ export const inkOn = (color: string) => (color === '#ffffff' || color === '#f5c4
 export const TEXT_SIZE = 0.075;
 export const EMOJI_SIZE = 0.2;
 export const LINE_HEIGHT = 1.25;
-export const STROKE_SIZE = 0.014;
+export const STROKES = [0.007, 0.014, 0.035];
+/** Glow around neon text, in text sizes */
+export const GLOW = 0.35;
 export const FONT = '"Archivo Variable", system-ui, sans-serif';
 
 /** Rows of [red, green, blue, constant]. Not ctx.filter, because Safari on iPhone does not have that. */
@@ -95,8 +99,8 @@ export function drawStrokes(canvas: HTMLCanvasElement, strokes: Stroke[]): void 
 	const context = canvas.getContext('2d')!;
 	const { width, height } = canvas;
 	context.lineCap = context.lineJoin = 'round';
-	context.lineWidth = STROKE_SIZE * width;
-	for (const { color, points } of strokes) {
+	for (const { color, size, points } of strokes) {
+		context.lineWidth = size * width;
 		context.strokeStyle = color;
 		context.beginPath();
 		context.moveTo(points[0][0] * width, points[0][1] * height);
@@ -159,8 +163,15 @@ function drawItem(context: CanvasRenderingContext2D, item: Item, width: number, 
 		context.shadowColor = item.color === '#101a15' ? 'rgb(255 255 255 / 0.7)' : 'rgb(0 0 0 / 0.7)';
 		context.shadowBlur = size * 0.2;
 	}
-	context.fillStyle = item.look === 'box' ? inkOn(item.color) : item.color;
-	item.lines.forEach((text, i) => context.fillText(text, 0, (i - (item.lines.length - 1) / 2) * line));
+	const write = () => item.lines.forEach((text, i) => context.fillText(text, 0, (i - (item.lines.length - 1) / 2) * line));
+	context.fillStyle = item.look === 'box' ? inkOn(item.color) : item.look === 'neon' ? '#ffffff' : item.color;
+	if (item.look === 'neon') {
+		context.shadowColor = item.color;
+		context.shadowBlur = size * GLOW;
+		write(); // the glow twice, so it is bright
+		write();
+	}
+	write();
 	context.restore();
 }
 

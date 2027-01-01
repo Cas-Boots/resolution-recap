@@ -4,11 +4,12 @@ import { localDateString } from '$lib/seasonRules';
 import { canonicalSportTag, findSport } from '$lib/sports';
 import { translations } from '$lib/i18n';
 import { isCake } from '$lib/metrics';
-import { getFeedEntry, getFeedReactions, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
+import { getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
 
 // Long enough to undo an entry before everybody hears about it
 const DELAY_MS = 30_000;
 const REACTION_DELAY_MS = 8_000;
+const REPLY_DELAY_MS = 3_000;
 
 // The only places browsers hand out push addresses for. Without this list a participant
 // could make the server send requests to any address.
@@ -82,6 +83,25 @@ export function announceReaction(entryId: number, personId: number): void {
 			body: nl ? 'Op jouw foto in de feed.' : 'To your photo in the feed.'
 		})).catch((e) => console.error('Push failed:', (e as Error).message));
 	}, REACTION_DELAY_MS).unref();
+}
+
+/** Tells who posted the photo, and everybody who already said something about it. */
+export function announceReply(entryId: number, replyId: number): void {
+	setTimeout(() => {
+		const entry = getFeedEntry(entryId);
+		const replies = getFeedReplies(entryId);
+		const reply = replies.find((r) => r.id === replyId);
+		if (!entry || !reply) return; // taken back
+		const listeners = new Set([entry.person_id, ...replies.map((r) => r.person_id)]);
+		listeners.delete(reply.person_id);
+		for (const personId of listeners) {
+			const own = personId === entry.person_id;
+			void deliver(getPushSubscriptionsOf(personId), `reply-${replyId}`, (nl) => ({
+				title: own ? (nl ? `${reply.name} bij jouw foto` : `${reply.name} on your photo`) : nl ? `${reply.name} bij de foto van ${entry.person_name}` : `${reply.name} on ${entry.person_name}’s photo`,
+				body: reply.text
+			})).catch((e) => console.error('Push failed:', (e as Error).message));
+		}
+	}, REPLY_DELAY_MS).unref();
 }
 
 async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }): Promise<void> {

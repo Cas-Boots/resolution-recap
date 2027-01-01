@@ -1,8 +1,9 @@
 <script lang="ts">
 	import { tick } from 'svelte';
 	import { MAX_CAPTION } from '$lib/feed';
-	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, inkOn, LINE_HEIGHT, loadPhoto, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
+	import { COLORS, drawPhoto, drawStrokes, EMOJI_SIZE, FILTERS, GLOW, inkOn, LINE_HEIGHT, loadPhoto, renderPhoto, STROKES, TEXT_SIZE, wrapText, type Edits, type Item } from '$lib/photoEdit';
 	import { L } from '$lib/stores/locale.svelte';
+	import Download from '@lucide/svelte/icons/download';
 	import Pencil from '@lucide/svelte/icons/pencil';
 	import Sticker from '@lucide/svelte/icons/sticker';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -68,9 +69,42 @@
 		edits.items = edits.items.filter((i) => i.id !== id);
 	}
 
+	let ownEmoji = $state('');
+	function addOwnEmoji(event: SubmitEvent) {
+		event.preventDefault();
+		// The first whole character, so a flag or a family stays in one piece
+		const first = 'Segmenter' in Intl ? [...new Intl.Segmenter().segment(ownEmoji.trim())][0]?.segment : [...ownEmoji.trim()][0];
+		ownEmoji = '';
+		if (!first) return;
+		add(first, 'emoji', '#ffffff', 0.35);
+		mode = 'view';
+	}
+
+	// --- Keep a copy ---
+	let saving = $state(false);
+	async function keep() {
+		if (saving) return;
+		saving = true;
+		try {
+			const blob = await (await fetch(`data:image/jpeg;base64,${await renderPhoto(photo, edits)}`)).blob();
+			const file = new File([blob], 'recap.jpg', { type: 'image/jpeg' });
+			// On a phone the share sheet has "Save photo"; a download would end up between the files
+			if (matchMedia('(pointer: coarse)').matches && navigator.canShare?.({ files: [file] })) await navigator.share({ files: [file] });
+			else {
+				const url = URL.createObjectURL(blob);
+				Object.assign(document.createElement('a'), { href: url, download: 'recap.jpg' }).click();
+				setTimeout(() => URL.revokeObjectURL(url), 10_000);
+			}
+		} catch {
+			// Closing the share sheet ends up here too
+		}
+		saving = false;
+	}
+
 	// --- Text ---
 	let color = $state(COLORS[0]);
-	let look = $state<'plain' | 'box' | 'bar'>('bar');
+	let look = $state<'plain' | 'neon' | 'box' | 'bar'>('bar');
+	let brush = $state(STROKES[1]);
 	let text = $state('');
 	let editingId = $state<number | null>(null);
 	let textarea: HTMLTextAreaElement | undefined = $state();
@@ -85,6 +119,10 @@
 		mode = 'text';
 		await tick();
 		textarea?.focus();
+	}
+	function pickLook(value: typeof look) {
+		look = value;
+		if (value === 'neon' && (color === COLORS[0] || color === COLORS[1])) color = COLORS[4]; // white and black do not glow
 	}
 	function saveText() {
 		const lines = text.trim() ? wrapText(text) : [];
@@ -126,7 +164,7 @@
 			moved = false;
 			const id = mode === 'view' ? (event.target as Element).closest<HTMLElement>('[data-item]')?.dataset.item : undefined;
 			active = id ? Number(id) : null;
-			if (mode === 'draw') edits.strokes.push({ color, points: [place(event)] });
+			if (mode === 'draw') edits.strokes.push({ color, size: brush, points: [place(event)] });
 		}
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
 		frame!.setPointerCapture(event.pointerId);
@@ -224,7 +262,7 @@
 				onkeydown={(e) => keyed(e, item)}
 				onclick={(e) => e.detail === 0 && item.look !== 'emoji' && openText(item)}
 				aria-label={L(`${item.lines.join(' ')}. Verplaatsen met de pijltjes, groter of kleiner met plus en min, weg met Delete.`, `${item.lines.join(' ')}. Move with the arrow keys, resize with plus and minus, remove with Delete.`)}
-				style="left: {item.x * 100}%; top: {item.y * 100}%; font-size: {(item.look === 'emoji' ? EMOJI_SIZE : TEXT_SIZE) * width * item.scale}px; line-height: {LINE_HEIGHT}; transform: translate(-50%, -50%) rotate({item.angle}deg); color: {item.look === 'box' ? inkOn(item.color) : item.color}; --fill: {item.color}; --glow: {item.color === '#101a15' ? 'rgb(255 255 255 / 0.7)' : 'rgb(0 0 0 / 0.7)'}"
+				style="left: {item.x * 100}%; top: {item.y * 100}%; font-size: {(item.look === 'emoji' ? EMOJI_SIZE : TEXT_SIZE) * width * item.scale}px; line-height: {LINE_HEIGHT}; transform: translate(-50%, -50%) rotate({item.angle}deg); color: {item.look === 'box' ? inkOn(item.color) : item.look === 'neon' ? '#ffffff' : item.color}; --fill: {item.color}; --glow-size: {GLOW}em; --glow: {item.color === '#101a15' ? 'rgb(255 255 255 / 0.7)' : 'rgb(0 0 0 / 0.7)'}"
 			>{#each item.lines as line}<span>{line || ' '}</span>{/each}</button>
 		{/each}
 		{#if active !== null && moved}
@@ -237,6 +275,7 @@
 			<button type="button" onclick={() => openText()} class="tool"><Type size={24} aria-hidden="true" /><span>{L('Tekst', 'Text')}</span></button>
 			<button type="button" onclick={() => (mode = 'stickers')} class="tool"><Sticker size={24} aria-hidden="true" /><span>{L('Stickers', 'Stickers')}</span></button>
 			<button type="button" onclick={() => { mode = 'draw'; if (color === COLORS[0]) color = COLORS[3]; }} class="tool"><Pencil size={24} aria-hidden="true" /><span>{L('Tekenen', 'Draw')}</span></button>
+			<button type="button" onclick={keep} disabled={saving} class="tool"><Download size={24} aria-hidden="true" /><span>{L('Bewaren', 'Keep')}</span></button>
 		</div>
 		<div class="filters scrollbar-hide" role="group" aria-label={L('Filter', 'Filter')}>
 			{#each FILTERS as filter, i}
@@ -251,13 +290,20 @@
 			<button type="button" disabled={edits.strokes.length === 0} onclick={() => edits.strokes.pop()} class="tool"><Undo2 size={24} aria-hidden="true" /><span>{L('Terug', 'Undo')}</span></button>
 			<button type="button" onclick={() => (mode = 'view')} class="btn btn-solid">{L('Klaar', 'Done')}</button>
 		</div>
-		<div class="draw-colors">{@render palette()}</div>
+		<div class="draw-colors space-y-3">
+			<div class="flex justify-center gap-2" role="group" aria-label={L('Dikte', 'Thickness')}>
+				{#each STROKES as size, i}
+					<button type="button" class="brush" aria-pressed={brush === size} aria-label={L(['Dun', 'Gewoon', 'Dik'][i], ['Thin', 'Normal', 'Thick'][i])} onclick={() => (brush = size)}><i style="width: {[6, 12, 22][i]}px; height: {[6, 12, 22][i]}px; background: {color}"></i></button>
+				{/each}
+			</div>
+			{@render palette()}
+		</div>
 	{:else if mode === 'text'}
 		<div class="panel">
 			<div class="flex justify-between gap-2">
 				<div class="flex gap-1" role="group" aria-label={L('Stijl', 'Style')}>
-					{#each [['bar', L('Balk', 'Bar')], ['box', L('Vak', 'Box')], ['plain', L('Los', 'Plain')]] as const as [value, name]}
-						<button type="button" class="style" aria-pressed={look === value} onclick={() => (look = value)}>{name}</button>
+					{#each [['bar', L('Balk', 'Bar')], ['box', L('Vak', 'Box')], ['plain', L('Los', 'Plain')], ['neon', 'Neon']] as const as [value, name]}
+						<button type="button" class="style" aria-pressed={look === value} onclick={() => pickLook(value)}>{name}</button>
 					{/each}
 				</div>
 				<button type="button" onclick={saveText} class="btn btn-solid">{L('Klaar', 'Done')}</button>
@@ -270,7 +316,7 @@
 				aria-label={L('Tekst op de foto', 'Text on the photo')}
 				placeholder={L('Typ iets…', 'Type something…')}
 				class={look}
-				style="--fill: {color}; --ink: {look === 'box' ? inkOn(color) : color}"
+				style="--fill: {color}; --ink: {look === 'box' ? inkOn(color) : look === 'neon' ? '#ffffff' : color}; --glow-size: {GLOW}em"
 			></textarea>
 			{@render palette()}
 			{#if editingId !== null}
@@ -288,6 +334,10 @@
 					<button type="button" class="phrase" style="background: {COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]]}; color: {inkOn(COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]])}" onclick={() => { add(phrase, 'box', COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]], 0.2); mode = 'view'; }}>{phrase}</button>
 				{/each}
 			</div>
+			<form onsubmit={addOwnEmoji} class="flex gap-2">
+				<input type="text" bind:value={ownEmoji} autocomplete="off" enterkeyhint="done" placeholder={L('Andere emoji van je toetsenbord', 'Another emoji from your keyboard')} aria-label={L('Andere emoji', 'Another emoji')} class="own min-w-0 flex-1" />
+				{#if ownEmoji.trim()}<button type="submit" class="btn btn-solid">{L('Plak', 'Stick')}</button>{/if}
+			</form>
 			<div class="grid grid-cols-6 gap-1 overflow-y-auto sm:grid-cols-8">
 				{#each EMOJI as emoji}
 					<button type="button" class="min-h-13 rounded-lg text-3xl hover:bg-white/15" onclick={() => { add(emoji, 'emoji', '#ffffff', 0.35); mode = 'view'; }}>{emoji}</button>
@@ -333,6 +383,9 @@
 	}
 	.item.plain {
 		text-shadow: 0 0 0.2em var(--glow);
+	}
+	.item.neon {
+		text-shadow: 0 0 calc(var(--glow-size) * 0.5) var(--fill), 0 0 var(--glow-size) var(--fill), 0 0 var(--glow-size) var(--fill);
 	}
 	.item.box {
 		padding: 0.15em 0.45em;
@@ -417,6 +470,22 @@
 		position: absolute;
 		inset: auto 0 1rem;
 	}
+	.brush {
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+		border: 3px solid transparent;
+		border-radius: 50%;
+		background: rgb(0 0 0 / 0.5);
+	}
+	.brush i {
+		border-radius: 50%;
+		outline: 1px solid rgb(255 255 255 / 0.5);
+	}
+	.brush[aria-pressed='true'] {
+		border-color: var(--color-gold);
+	}
 	.swatch {
 		width: 2.5rem;
 		height: 2.5rem;
@@ -468,8 +537,24 @@
 	textarea.bar {
 		background: rgb(0 0 0 / 0.55) !important;
 	}
+	textarea.neon {
+		background: rgb(0 0 0 / 0.5) !important;
+		text-shadow: 0 0 var(--glow-size) var(--fill), 0 0 var(--glow-size) var(--fill);
+	}
 	textarea.plain {
 		background: rgb(255 255 255 / 0.18) !important;
+	}
+	.own {
+		min-height: 2.75rem;
+		padding-inline: 0.75rem;
+		border: 1px solid rgb(255 255 255 / 0.4) !important;
+		border-radius: 0.5rem;
+		background: transparent !important;
+		color: #fff !important;
+		font-size: 1rem;
+	}
+	.own::placeholder {
+		color: rgb(255 255 255 / 0.75);
 	}
 	.phrase {
 		min-height: 2.75rem;

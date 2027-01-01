@@ -29,6 +29,8 @@
 	let index = $state(0);
 	let open = $state(false);
 	let held = $state(false);
+	/** Somebody is writing a reply */
+	let writing = $state(false);
 	let loaded = $state(false);
 	/** With reduced motion nothing moves on by itself */
 	let calm = $state(false);
@@ -44,7 +46,7 @@
 		calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		ids = queue;
 		index = 0;
-		loaded = held = false;
+		loaded = held = writing = false;
 		open = true;
 		dialog.showModal();
 	}
@@ -81,13 +83,13 @@
 	}
 </script>
 
-<svelte:window onkeydown={(e) => open && (e.key === 'ArrowRight' ? go(1) : e.key === 'ArrowLeft' && go(-1))} />
+<svelte:window onkeydown={(e) => open && !writing && (e.key === 'ArrowRight' ? go(1) : e.key === 'ArrowLeft' && go(-1))} />
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-label={L('Foto’s bekijken', 'View photos')} class="story">
 	{#if open && story}
 		<div class="bars" aria-hidden="true">
 			{#each same as s, i (s.id)}
-				<span><i class:done={i < place} class:now={i === place && loaded} style="animation-duration: {SECONDS}s; animation-play-state: {held ? 'paused' : 'running'}" onanimationend={() => !calm && go(1)}></i></span>
+				<span><i class:done={i < place} class:now={i === place && loaded} style="animation-duration: {SECONDS}s; animation-play-state: {held || writing ? 'paused' : 'running'}" onanimationend={() => !calm && go(1)}></i></span>
 			{/each}
 		</div>
 		<header class="flex items-center gap-3 px-3 py-2">
@@ -108,7 +110,7 @@
 			<button type="button" onclick={() => go(-1)}>{L('Vorige foto', 'Previous photo')}</button>
 			<button type="button" onclick={() => go(1)}>{L('Volgende foto', 'Next photo')}</button>
 		</div>
-		<footer class="px-3 pt-2">{@render reactions(story)}</footer>
+		<footer class="px-3 pt-2" onfocusin={(e) => (writing = e.target instanceof HTMLInputElement)} onfocusout={() => (writing = false)}>{#key story.id}{@render reactions(story)}{/key}</footer>
 	{/if}
 </dialog>
 

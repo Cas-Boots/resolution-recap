@@ -95,9 +95,10 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 ### Feed and Notifications
 
-- Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react. The standings must stay a surprise, so never show totals or older entries there. `getFeedEntry()` decides what is visible (also for `/api/entries/<id>/photo`): not when deleted, rejected or older, and not for entries from before the feed existed (`entries.shared = 0`).
+- Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react. The standings must stay a surprise, so never show totals, a streak per person or older entries there; the streak is for the whole group. `getFeedEntry()` decides what is visible (also for `/api/entries/<id>/photo`): not when deleted, rejected or older, and not for entries from before the feed existed (`entries.shared = 0`).
+- Under a photo people can reply (`feed_replies`); who looked at it (`feed_views`) is only shown to who posted it. `/log?camera` opens the camera right away; the sport is then chosen under the photo.
 - `Camera.svelte` is our own full-screen camera; `PhotoButtons` opens it and falls back to the phone's camera app. `PhotoEditor.svelte` puts filters, text, stickers and drawings on it; `photoEdit.ts` draws them into the JPEG when it is posted (pixel by pixel, because Safari has no `ctx.filter`). Keep the sizes there shared between screen and canvas. `entries.caption` is the same text again, for the notification and alt text; `entries.notes` is private to the tracker.
-- `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet, and to the poster when somebody reacts. The VAPID keys are made once and kept in `settings`. iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
+- `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet, to the poster when somebody reacts, and to everybody in the conversation on a reply. The VAPID keys are made once and kept in `settings`. iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
 
 ### Offline Queue
 

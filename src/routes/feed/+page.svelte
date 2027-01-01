@@ -6,19 +6,20 @@
 	import NotifyCard from '$lib/components/NotifyCard.svelte';
 	import StoryViewer from '$lib/components/StoryViewer.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
-	import { FEED_DAYS, REACTIONS } from '$lib/feed';
+	import { FEED_DAYS } from '$lib/feed';
 	import { translateMetric } from '$lib/i18n';
 	import { metricEmoji } from '$lib/metrics';
 	import { localDateString } from '$lib/seasonRules';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import Camera from '@lucide/svelte/icons/camera';
+	import PostTalk from './PostTalk.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	type Post = PageData['posts'][number];
 
 	const t = $derived(getT());
-	let error = $state('');
 
 	onMount(() => {
 		const refresh = () => void (document.hidden || invalidateAll());
@@ -44,6 +45,7 @@
 		}
 	});
 	function markSeen(id: number) {
+		tellSeen(id);
 		if (seen.includes(id)) return;
 		seen = [...seen, id].filter((i) => data.posts.some((p) => p.id === i)); // forget what left the feed
 		try {
@@ -92,38 +94,56 @@
 		return L('van ', 'from ') + new Date(`${post.entryDate}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 	}
 
-	const mine = (post: Post) => post.reactions.find((r) => r.person_id === data.personId)?.emoji;
-
-	async function react(post: Post, emoji: string) {
-		error = '';
-		const res = await fetch(`${base}/api/feed/${post.id}/reaction`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ emoji: mine(post) === emoji ? null : emoji })
-		}).catch(() => null);
-		if (!res?.ok) error = L('Je reactie is niet verstuurd. Probeer het opnieuw.', 'Your reaction was not sent. Try again.');
-		await invalidateAll();
+	// --- "Seen by" for who posted it ---
+	/** Writing a reply: the camera button would be in the way */
+	let writing = $state(false);
+	let doneWriting: ReturnType<typeof setTimeout>;
+	function focused(event: FocusEvent) {
+		if (!(event.target as Element).closest('form')) return;
+		clearTimeout(doneWriting);
+		writing = true;
+	}
+	/** Not at once: the camera button would land under the finger that taps "send" */
+	function blurred() {
+		clearTimeout(doneWriting);
+		doneWriting = setTimeout(() => (writing = false), 500);
+	}
+	const told = new Set<number>();
+	function tellSeen(id: number) {
+		const post = data.posts.find((p) => p.id === id);
+		if (!data.personId || !post || post.own || told.has(id)) return;
+		told.add(id);
+		void fetch(`${base}/api/feed/${id}/view`, { method: 'POST' }).then((res) => res.ok || told.delete(id)).catch(() => told.delete(id));
+	}
+	/** Scrolling past does not count: half of the photo, or half a screen of it, for a second */
+	function watch(node: HTMLElement, id: number) {
+		let timer: ReturnType<typeof setTimeout>;
+		const observer = new IntersectionObserver(
+			([entry]) => {
+				clearTimeout(timer);
+				const enough = entry.intersectionRatio >= 0.5 || entry.intersectionRect.height >= innerHeight / 2;
+				if (enough) timer = setTimeout(() => tellSeen(id), 1000);
+			},
+			{ threshold: [0.1, 0.2, 0.3, 0.4, 0.5] }
+		);
+		observer.observe(node);
+		return { destroy: () => (clearTimeout(timer), observer.disconnect()) };
 	}
 </script>
 
-{#snippet reactionsOf(post: Post)}
-	{#if data.personId && !post.own}
-		<div class="flex gap-2" role="group" aria-label={L(`Reageer op ${post.person.name}`, `React to ${post.person.name}`)}>
-			{#each REACTIONS as emoji}
-				<button type="button" aria-pressed={mine(post) === emoji} onclick={() => react(post, emoji)} class="reaction">{emoji}</button>
-			{/each}
-		</div>
-	{/if}
-	{#if post.reactions.length > 0}
-		<p class="flex flex-wrap gap-x-3 {data.personId && !post.own ? 'mt-2' : ''}">
-			{#each post.reactions as r (r.person_id)}<span>{r.emoji} {r.name}</span>{/each}
+<PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen.`, `Everybody’s photos from the last ${FEED_DAYS} days.`)} seasonMenu={false}>
+	{#if data.streak.days > 1}
+		<p class="mt-3 flex items-center gap-3">
+			<span class="text-4xl" aria-hidden="true">🔥</span>
+			<span class="leading-snug">
+				<strong class="block text-lg">{L(`Al ${data.streak.days} dagen op rij een foto`, `A photo ${data.streak.days} days in a row`)}</strong>
+				{data.streak.today ? L('Samen houden jullie de reeks vast.', 'Together you keep the streak going.') : L('Vandaag nog geen. Wie redt de reeks?', 'None today yet. Who saves the streak?')}
+			</span>
 		</p>
 	{/if}
-{/snippet}
+</PageHeader>
 
-<PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen.`, `Everybody’s photos from the last ${FEED_DAYS} days.`)} seasonMenu={false} />
-
-<div class="mx-auto max-w-lg space-y-5">
+<div class="mx-auto max-w-lg space-y-5 {data.personId ? 'pb-24' : ''}" onfocusin={focused} onfocusout={blurred}>
 	{#if people.length > 0}
 		<section aria-label={L('Verhalen', 'Stories')} class="stories scrollbar-hide">
 			{#each people as p (p.name)}
@@ -135,7 +155,6 @@
 		</section>
 	{/if}
 	<NotifyCard />
-	{#if error}<p role="alert" class="rounded-lg bg-danger-50 p-3 text-danger-700">{error}</p>{/if}
 
 	{#each data.posts as post (post.id)}
 		<article class="card overflow-hidden">
@@ -147,25 +166,29 @@
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
-			<button type="button" onclick={() => viewer.play([post.id])} class="block w-full bg-[#0c1712]">
+			<button type="button" use:watch={post.id} onclick={() => viewer.play([post.id])} class="block w-full bg-[#0c1712]">
 				<img src={src(post)} alt={alt(post)} loading="lazy" class="photo" />
 			</button>
-			{#if (data.personId && !post.own) || post.reactions.length > 0}<footer class="p-3">{@render reactionsOf(post)}</footer>{/if}
+			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3"><PostTalk {post} personId={data.personId} /></footer>{/if}
 		</article>
 	{:else}
 		<div class="card p-6 text-center">
 			<p class="text-4xl" aria-hidden="true">📸</p>
 			<h2 class="mt-2 text-xl font-extrabold">{L('Nog geen foto’s', 'No photos yet')}</h2>
 			<p class="mt-1 text-gray-700">{L('Wie zet de eerste neer?', 'Who posts the first one?')}</p>
-			{#if data.personId}<a href="{base}/log" class="btn btn-solid mt-4">{L('Loggen', 'Log')}</a>{/if}
+			{#if data.personId}<a href="{base}/log?camera" class="btn btn-solid mt-4">{L('Maak foto', 'Take photo')}</a>{/if}
 		</div>
 	{/each}
 </div>
 
+{#if data.personId && !writing}
+	<a href="{base}/log?camera" aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
+{/if}
+
 <StoryViewer bind:this={viewer} {stories} onseen={markSeen}>
 	{#snippet reactions(story)}
 		{@const post = data.posts.find((p) => p.id === story.id)}
-		{#if post}{@render reactionsOf(post)}{/if}
+		{#if post}<PostTalk {post} personId={data.personId} dark />{/if}
 	{/snippet}
 </StoryViewer>
 
@@ -204,19 +227,21 @@
 	.circle.fresh {
 		border-color: var(--color-solid);
 	}
-	.reaction {
-		flex: 1;
-		min-height: 2.75rem;
-		border: 2px solid var(--color-gray-200);
-		border-radius: 0.75rem;
-		font-size: 1.375rem;
-		line-height: 1;
+	.shoot {
+		position: fixed;
+		z-index: 30;
+		inset: auto max(1rem, calc(50vw - 16rem)) max(1.25rem, env(safe-area-inset-bottom)) auto;
+		display: grid;
+		place-items: center;
+		width: 4.25rem;
+		height: 4.25rem;
+		border: 5px solid #fff;
+		border-radius: 50%;
+		background: var(--color-solid);
+		color: #fff;
+		box-shadow: 0 2px 14px rgb(0 0 0 / 0.45);
 	}
-	.reaction:active {
-		transform: scale(0.94);
-	}
-	.reaction[aria-pressed='true'] {
-		border-color: var(--color-solid);
-		background: var(--color-brand-100);
+	.shoot:active {
+		transform: scale(0.93);
 	}
 </style>

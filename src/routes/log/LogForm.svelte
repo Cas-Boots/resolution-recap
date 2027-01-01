@@ -1,6 +1,7 @@
 <script lang="ts">
-	import { onMount } from 'svelte';
-	import { invalidateAll } from '$app/navigation';
+	import { onMount, tick } from 'svelte';
+	import { invalidateAll, replaceState } from '$app/navigation';
+	import { page } from '$app/state';
 	import { base } from '$app/paths';
 	import { translateMetric } from '$lib/i18n';
 	import { isCake, metricEmoji } from '$lib/metrics';
@@ -120,7 +121,14 @@
 	let dark = $state(false);
 	let viewer: HTMLDialogElement | undefined = $state();
 
-	function onphoto(chosen: string, takenOn: string | null) {
+	/** The photo came first: choose what it shows right under it */
+	let chooseHere = $state(false);
+	let takenAt = $state('');
+	let buttons: PhotoButtons | undefined = $state();
+
+	function onphoto(chosen: string, takenOn: string | null, live = false) {
+		if (!viewer?.open) chooseHere = !choice;
+		takenAt = live ? new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
 		photo = thumbnail = chosen;
 		edits = noEdits();
 		error = '';
@@ -212,6 +220,13 @@
 	}
 
 	onMount(() => {
+		// From the camera button in the feed or on the home screen icon
+		if (page.url.searchParams.has('camera')) {
+			void tick().then(() => {
+				replaceState(`${base}/log`, {});
+				buttons?.openCamera();
+			});
+		}
 		// Phones may close the page while the camera is open: keep what was already chosen
 		try {
 			const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null');
@@ -251,6 +266,26 @@
 	});
 </script>
 
+{#snippet otherSelect()}
+	<select
+		aria-label={L('Andere sport', 'Other sport')}
+		value={otherSport && isListedSport(choice!.sport) ? choice!.sport : ''}
+		onchange={(e) => {
+			if (e.currentTarget.value !== '+new') return choose(data.sportingMetricId!, e.currentTarget.value);
+			e.currentTarget.value = '';
+			newSport.open();
+		}}
+	>
+		<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
+		<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
+		{#each groupedSports() as group}
+			<optgroup label={L(sportGroupNl(group.label), group.label)}>
+				{#each group.sports as s}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
+			</optgroup>
+		{/each}
+	</select>
+{/snippet}
+
 <section class="card">
 	<div class="p-4 pb-5 sm:p-6">
 		<h2 id="what" class="text-xl font-extrabold">{L('Wat heb je gedaan?', 'What did you do?')}</h2>
@@ -271,23 +306,7 @@
 						<Plus size={28} aria-hidden="true" />
 						<span class="name" aria-hidden="true">{L('Andere sport', 'Other sport')}</span>
 					{/if}
-					<select
-						aria-label={L('Andere sport', 'Other sport')}
-						value={otherSport && isListedSport(choice!.sport) ? choice!.sport : ''}
-						onchange={(e) => {
-							if (e.currentTarget.value !== '+new') return choose(data.sportingMetricId!, e.currentTarget.value);
-							e.currentTarget.value = '';
-							newSport.open();
-						}}
-					>
-						<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
-						<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
-						{#each groupedSports() as group}
-							<optgroup label={L(sportGroupNl(group.label), group.label)}>
-								{#each group.sports as s}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
-							</optgroup>
-						{/each}
-					</select>
+					{@render otherSelect()}
 				</div>
 			{/if}
 			{#each others as metric (metric.id)}
@@ -365,7 +384,7 @@
 					<span class="text-gray-700">{proofTip}</span>
 				</p>
 			{/if}
-			<PhotoButtons {onphoto} {onfail} primary />
+			<PhotoButtons bind:this={buttons} {onphoto} {onfail} primary />
 		{:else}
 			<div class="flex gap-3">
 				{#if photo}
@@ -394,10 +413,26 @@
 	</div>
 	<div class="stage">
 		{#if photo}
-			{#key photo}<PhotoEditor {photo} bind:this={editor} bind:edits labels={choice ? [`${choiceEmoji} ${choiceName}`, `📅 ${dayName}`] : []} />{/key}
+			{#key photo}<PhotoEditor {photo} bind:this={editor} bind:edits labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(takenAt ? [`🕒 ${takenAt}`] : []), `📅 ${dayName}`]} />{/key}
 		{/if}
 	</div>
 	<div class="foot">
+		{#if chooseHere}
+			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
+				{#each sports as s (s.value)}
+					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>{s.emoji} {shortName(s)}</button>
+				{/each}
+				{#each others as metric (metric.id)}
+					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}>{metricEmoji(metric.name, metric.emoji)} {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
+				{/each}
+				{#if data.sportingMetricId !== null}
+					<div class="pick-other" class:on={otherSport}>
+						<span aria-hidden="true">{otherSport ? `${otherSport.emoji} ${choiceName}` : L('Andere sport', 'Other sport')}</span>
+						{@render otherSelect()}
+					</div>
+				{/if}
+			</div>
+		{/if}
 		{#if dark}
 			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
@@ -407,8 +442,8 @@
 		<div class="mt-2 flex gap-2">
 			<PhotoButtons {onphoto} {onfail} again />
 			<!-- svelte-ignore a11y_autofocus -->
-			<button type="button" autofocus disabled={busy} onclick={() => (choice ? save() : viewer?.close())} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
-				<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Gebruik deze foto', 'Use this photo')}</span>
+			<button type="button" autofocus disabled={busy || !choice} onclick={save} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
+				<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Tik aan wat je deed', 'Tap what you did')}</span>
 			</button>
 		</div>
 	</div>
@@ -486,6 +521,7 @@
 		}
 	}
 	.tile select,
+	.pick-other select,
 	.day input {
 		position: absolute;
 		inset: 0;
@@ -524,6 +560,35 @@
 		display: grid;
 		flex: 1;
 		min-height: 0;
+	}
+	.picks {
+		display: flex;
+		gap: 0.4rem;
+		margin: 0 -0.75rem 0.5rem;
+		padding: 0.25rem 0.75rem;
+		overflow-x: auto;
+	}
+	.picks > * {
+		position: relative;
+		display: flex;
+		flex: none;
+		align-items: center;
+		min-height: 2.75rem;
+		padding-inline: 0.85rem;
+		border: 2px solid rgb(255 255 255 / 0.4);
+		border-radius: 1.5rem;
+		font-weight: 600;
+		white-space: nowrap;
+	}
+	.picks [aria-pressed='true'],
+	.picks .on {
+		border-color: #fff;
+		background: #fff;
+		color: #101a15;
+	}
+	.pick-other:focus-within {
+		outline: 3px solid var(--color-gold);
+		outline-offset: 2px;
 	}
 	.foot {
 		padding: 0.6rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));

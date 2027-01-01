@@ -6,8 +6,8 @@
 	import Images from '@lucide/svelte/icons/images';
 
 	interface Props {
-		/** Gets a base64 JPEG and the day it was taken, if the photo says so */
-		onphoto: (photo: string, takenOn: string | null) => void;
+		/** Gets a base64 JPEG and the day it was taken, if the photo says so. `live`: taken just now in the app */
+		onphoto: (photo: string, takenOn: string | null, live?: boolean) => void;
 		onfail: () => void;
 		/** Solid camera button: taking a photo is the next step */
 		primary?: boolean;
@@ -21,7 +21,7 @@
 	let native: HTMLInputElement;
 	let gallery: HTMLInputElement;
 
-	function openCamera() {
+	export function openCamera() {
 		// Missing in old browsers and without https
 		if ('mediaDevices' in navigator) camera.open();
 		else native.click();
@@ -57,7 +57,7 @@
 		<input bind:this={gallery} type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 </div>
-<Camera bind:this={camera} onphoto={(photo) => onphoto(photo, null)} {onfail} ongallery={() => gallery.click()} onnative={() => native.click()} />
+<Camera bind:this={camera} onphoto={(photo) => onphoto(photo, null, true)} {onfail} ongallery={() => gallery.click()} onnative={() => native.click()} />
 
 <style>
 	.pick {

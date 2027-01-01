@@ -6,3 +6,5 @@ export const FEED_DAYS = 7;
 export const REACTIONS = ['🔥', '💪', '👏', '😂'] as const;
 
 export const MAX_CAPTION = 80;
+
+export const MAX_REPLY = 200;
