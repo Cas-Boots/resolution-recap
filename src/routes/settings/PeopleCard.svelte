@@ -205,10 +205,13 @@
 							</a>
 							<ShareButton text={pinMessage(person, newPin.pin)} variant="copy" />
 						</div>
-						<div class="border-t pt-3">
-							<p class="text-sm text-gray-700">{L('Ben je dit zelf? Bewaar de PIN en log er hier meteen mee in. Je blijft ook tracker.', 'Is this you? Keep the PIN and log in with it here right away. You stay tracker too.')}</p>
-							<button type="button" disabled={busy} onclick={() => newPin && useHere(person, newPin.pin)} class="btn btn-quiet mt-2">{L('Dit ben ik', 'This is me')}</button>
-						</div>
+						<!-- Not for who keeps the board games: those are a surprise for the tracker too -->
+						{#if person.id !== data.boardGameKeeperId}
+							<div class="border-t pt-3">
+								<p class="text-sm text-gray-700">{L('Ben je dit zelf? Bewaar de PIN en log er hier meteen mee in. Je blijft ook tracker.', 'Is this you? Keep the PIN and log in with it here right away. You stay tracker too.')}</p>
+								<button type="button" disabled={busy} onclick={() => newPin && useHere(person, newPin.pin)} class="btn btn-quiet mt-2">{L('Dit ben ik', 'This is me')}</button>
+							</div>
+						{/if}
 					</div>
 				{/if}
 
