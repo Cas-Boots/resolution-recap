@@ -25,14 +25,17 @@ export const GET = endpoint({ allow: ['person', 'manager'] }, ({ params, locals,
 	return name ? sendPhoto(name, request, url) : notFound();
 });
 
-/** Adds one more photo to an entry. */
+/** Adds one more photo to an entry and returns what goes in `?v=`. */
 export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSchema }, ({ params, locals, body }) => {
 	const entry = findToChange(params.id, locals);
 	if (!entry) return notFound();
 	if (getEntryPhotos(entry).length >= MAX_PHOTOS) return problem(409, `At most ${MAX_PHOTOS} photos`);
 
-	withSavedPhotos([body.photo], ([name]) => addEntryPhoto(entry, name, locals.personId));
-	return Response.json({ success: true }, { status: 201 });
+	const photo = withSavedPhotos([body.photo], ([name]) => {
+		addEntryPhoto(entry, name, locals.personId);
+		return name.slice(0, 8);
+	});
+	return Response.json({ photo }, { status: 201 });
 });
 
 /** Takes the photo `?v=` off. The last one stays, because every entry has a photo. */

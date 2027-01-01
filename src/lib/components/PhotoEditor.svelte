@@ -58,6 +58,10 @@
 		if (image) drawPhoto(canvas, image, filter);
 	};
 
+	/** Just added or touched: this one has a button to take it off */
+	let selected = $state<number | null>(null);
+	const chosen = $derived(edits.items.find((i) => i.id === selected));
+
 	// --- Adding ---
 	let nextId = Math.max(0, ...edits.items.map((i) => i.id)) + 1;
 
@@ -68,6 +72,7 @@
 	function addSticker({ tag, name, src }: Props['stickers'][number]) {
 		add(name, 'emoji', '#ffffff', 0.35);
 		Object.assign(edits.items.at(-1)!, { sticker: { tag, src }, scale: 1.6 });
+		selected = edits.items.at(-1)!.id;
 		mode = 'view';
 	}
 	function remove(id: number) {
@@ -86,6 +91,7 @@
 		ownEmoji = '';
 		if (!first) return;
 		add(first, 'emoji', '#ffffff', 0.35);
+		selected = edits.items.at(-1)!.id;
 		mode = 'view';
 	}
 
@@ -119,6 +125,7 @@
 	let textarea: HTMLTextAreaElement | undefined = $state();
 
 	async function openText(item?: Item) {
+		selected = null;
 		editingId = item?.id ?? null;
 		text = item?.text ?? '';
 		if (item && item.look !== 'emoji') {
@@ -154,6 +161,7 @@
 	let moved = $state(false);
 	let overTrash = $state(false);
 	let down = { x: 0, y: 0 };
+	let wasSelected = false;
 	let pinch: { distance: number; angle: number; scale: number; itemAngle: number } | null = null;
 
 	function between() {
@@ -173,6 +181,8 @@
 			moved = false;
 			const id = mode === 'view' ? (event.target as Element).closest<HTMLElement>('[data-item]')?.dataset.item : undefined;
 			active = id ? Number(id) : null;
+			wasSelected = selected !== null;
+			selected = active;
 			if (mode === 'draw') edits.strokes.push({ color, size: brush, points: [place(event)] });
 		}
 		pointers.set(event.pointerId, { x: event.clientX, y: event.clientY });
@@ -212,8 +222,8 @@
 		if (item && overTrash) remove(item.id);
 		else if (mode === 'view' && !cancelled && !moved) {
 			// Tap: on text to change it, on an empty spot for new text
-			if (!item) void openText();
-			else if (item.look !== 'emoji') void openText(item);
+			if (!item && !wasSelected) void openText(); // with something selected, the first tap next to it only lets go
+			else if (item && item.look !== 'emoji') void openText(item);
 		} else if (mode === 'view' && !cancelled && !item) {
 			const dx = event.clientX - down.x;
 			if (Math.abs(dx) > 50 && Math.abs(dx) > Math.abs(event.clientY - down.y)) edits.filter = (edits.filter + (dx < 0 ? 1 : FILTERS.length - 1)) % FILTERS.length;
@@ -267,7 +277,8 @@
 			<button
 				type="button"
 				data-item={item.id}
-				class={[`item ${item.look}`, { sticker: item.sticker }]}
+				class={[`item ${item.look}`, { sticker: item.sticker, selected: item.id === selected }]}
+				onfocus={() => (selected = item.id)}
 				onkeydown={(e) => keyed(e, item)}
 				onclick={(e) => e.detail === 0 && item.look !== 'emoji' && openText(item)}
 				aria-label={L(`${item.lines.join(' ')}. Verplaatsen met de pijltjes, groter of kleiner met plus en min, weg met Delete.`, `${item.lines.join(' ')}. Move with the arrow keys, resize with plus and minus, remove with Delete.`)}
@@ -286,17 +297,25 @@
 			<button type="button" onclick={() => { mode = 'draw'; if (color === COLORS[0]) color = COLORS[3]; }} class="tool"><Pencil size={24} aria-hidden="true" /><span>{L('Tekenen', 'Draw')}</span></button>
 			<button type="button" onclick={keep} disabled={saving} class="tool"><Download size={24} aria-hidden="true" /><span>{L('Bewaren', 'Keep')}</span></button>
 		</div>
-		<div class="filters scrollbar-hide" role="group" aria-label={L('Filter', 'Filter')}>
-			{#each FILTERS as filter, i}
-				<button type="button" aria-pressed={edits.filter === i} onclick={() => (edits.filter = i)}>
-					<canvas {@attach preview(i)} width="96" height="96" aria-hidden="true"></canvas>
-					<span>{L(filter.nl, filter.en)}</span>
-				</button>
-			{/each}
-		</div>
+		{#if chosen}
+			<div class="take-off">
+				<button type="button" onclick={() => remove(chosen.id)} class="btn btn-danger"><Trash2 size={20} aria-hidden="true" />{chosen.look === 'emoji' ? L('Sticker weghalen', 'Remove sticker') : L('Tekst weghalen', 'Remove text')}</button>
+				<button type="button" onclick={() => (selected = null)} class="btn btn-quiet">{L('Klaar', 'Done')}</button>
+			</div>
+		{:else}
+			<div class="filters scrollbar-hide" role="group" aria-label={L('Filter', 'Filter')}>
+				{#each FILTERS as filter, i}
+					<button type="button" aria-pressed={edits.filter === i} onclick={() => (edits.filter = i)}>
+						<canvas {@attach preview(i)} width="96" height="96" aria-hidden="true"></canvas>
+						<span>{L(filter.nl, filter.en)}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
 	{:else if mode === 'draw'}
 		<div class="draw-top">
 			<button type="button" disabled={edits.strokes.length === 0} onclick={() => edits.strokes.pop()} class="tool"><Undo2 size={24} aria-hidden="true" /><span>{L('Terug', 'Undo')}</span></button>
+			{#if edits.strokes.length > 1}<button type="button" onclick={() => (edits.strokes = [])} class="tool"><Trash2 size={24} aria-hidden="true" /><span>{L('Alles wissen', 'Clear all')}</span></button>{/if}
 			<button type="button" onclick={() => (mode = 'view')} class="btn btn-solid">{L('Klaar', 'Done')}</button>
 		</div>
 		<div class="draw-colors space-y-3">
@@ -340,7 +359,7 @@
 			</div>
 			<div class="flex flex-wrap gap-2">
 				{#each phrases as phrase, i}
-					<button type="button" class="phrase" style="background: {COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]]}; color: {inkOn(COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]])}" onclick={() => { add(phrase, 'box', COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]], 0.2); mode = 'view'; }}>{phrase}</button>
+					<button type="button" class="phrase" style="background: {COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]]}; color: {inkOn(COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]])}" onclick={() => { add(phrase, 'box', COLORS[[2, 0, 6, 4, 5, 3, 1][i % 7]], 0.2); selected = edits.items.at(-1)!.id; mode = 'view'; }}>{phrase}</button>
 				{/each}
 			</div>
 			<div class="grid grid-cols-4 gap-1 sm:grid-cols-6" role="group" aria-label={L('Sporten', 'Sports')}>
@@ -357,7 +376,7 @@
 			</form>
 			<div class="grid grid-cols-6 gap-1 sm:grid-cols-8">
 				{#each EMOJI as emoji}
-					<button type="button" class="min-h-13 rounded-lg text-3xl hover:bg-white/15" onclick={() => { add(emoji, 'emoji', '#ffffff', 0.35); mode = 'view'; }}>{emoji}</button>
+					<button type="button" class="min-h-13 rounded-lg text-3xl hover:bg-white/15" onclick={() => { add(emoji, 'emoji', '#ffffff', 0.35); selected = edits.items.at(-1)!.id; mode = 'view'; }}>{emoji}</button>
 				{/each}
 			</div>
 		</div>
@@ -404,6 +423,17 @@
 		height: 1em;
 		filter: drop-shadow(0 0 var(--shadow) rgb(0 0 0 / 0.45));
 		pointer-events: none;
+	}
+	.item.selected {
+		outline: 2px dashed #fff;
+		outline-offset: 4px;
+	}
+	.take-off {
+		position: absolute;
+		inset: auto 0 1rem;
+		display: flex;
+		justify-content: center;
+		gap: 0.5rem;
 	}
 	.item.plain {
 		text-shadow: 0 0 0.2em var(--glow);

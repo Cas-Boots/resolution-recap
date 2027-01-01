@@ -15,7 +15,7 @@
 	import { canonicalSportTag, findSport } from '#lib/sports.ts';
 	import { goalChance } from '#lib/forecast.ts';
 	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '#lib/seasonRules.ts';
-	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import Pencil from '@lucide/svelte/icons/pencil';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Tally from '#lib/components/Tally.svelte';
 	import InstallCard from '#lib/components/InstallCard.svelte';
@@ -23,7 +23,7 @@
 	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
 	import AvatarEditor from '#lib/components/AvatarEditor.svelte';
-	import PhotoButtons from '#lib/components/PhotoButtons.svelte';
+	import EntrySheet from '#lib/components/EntrySheet.svelte';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import { MAX_PHOTOS } from '#lib/feed.ts';
 	import Account from './Account.svelte';
@@ -99,27 +99,10 @@
 		}
 	}
 
-	async function remove(id: number) {
-		if (!confirm(t.log.confirmDelete)) return;
-		const res = await callApi('entries', 'DELETE', { id });
-		if (res.ok) await refreshAll();
-		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
-	}
-
-	// --- More photos for something that is already logged ---
-	let adder: PhotoButtons | undefined = $state();
-	let addTo = $state<PageData['entries'][number] | null>(null);
-	function addPhotos(entry: PageData['entries'][number]) {
-		addTo = entry;
-		adder?.openCamera();
-	}
-	async function sendPhoto(photo: string) {
-		if (!addTo) return;
-		error = '';
-		const res = await callApi(`entries/${addTo.id}/photo`, 'POST', { photo });
-		if (res.ok) await refreshAll();
-		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
-	}
+	let sheet: EntrySheet;
+	type Entry = PageData['entries'][number];
+	const entryTitle = (entry: Entry) => (entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id));
+	const openEntry = (entry: Entry, camera = false) => sheet.open({ id: entry.id, photos: entry.photos, title: entryTitle(entry), day: formatDate(entry.entry_date) }, camera);
 
 	const left = $derived(data.goal === null ? 0 : data.goal - data.sportingCount);
 	const progress = $derived(
@@ -204,19 +187,19 @@
 						{#each showAll ? data.entries : data.entries.slice(0, 5) as entry (entry.id)}
 							<li class="py-2 flex items-center gap-3">
 								{#if entry.photos.length > 0}
-									<a href={resolve(`api/entries/${entry.id}/photo?v=${entry.photos[0]}`)} target="_blank" rel="noopener">
-										<img src={resolve(`api/entries/${entry.id}/photo?v=${entry.photos[0]}&small`)} alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
-									</a>
+									<button type="button" onclick={() => openEntry(entry)} aria-label={L(`Foto’s van ${formatDate(entry.entry_date)} bekijken of wijzigen`, `View or change the photos of ${formatDate(entry.entry_date)}`)} class="shrink-0">
+										<img src={resolve(`api/entries/${entry.id}/photo?v=${entry.photos[0]}&small`)} alt="" loading="lazy" class="w-14 h-14 object-cover rounded" />
+									</button>
 								{/if}
 								<div class="flex-1 min-w-0">
-									<p class="font-medium truncate"><ActivityIcon sport={entry.metric_id === data.sportingMetricId ? entry.tags : null} metric={data.metrics.find((m) => m.id === entry.metric_id)} /> {entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</p>
+									<p class="font-medium truncate"><ActivityIcon sport={entry.metric_id === data.sportingMetricId ? entry.tags : null} metric={data.metrics.find((m) => m.id === entry.metric_id)} /> {entryTitle(entry)}</p>
 									<p class="text-gray-600">{formatDate(entry.entry_date)}{entry.photos.length > 1 ? L(`, ${entry.photos.length} foto’s`, `, ${entry.photos.length} photos`) : ''}</p>
 									{#if entry.votedOut}<p class="font-semibold text-danger-700">{L('Telt niet mee: de groep stemde tegen', 'Does not count: the group voted against')}</p>{/if}
 								</div>
 								{#if entry.photos.length < MAX_PHOTOS}
 									<button
 										type="button"
-										onclick={() => addPhotos(entry)}
+										onclick={() => openEntry(entry, true)}
 										aria-label={L(`Foto toevoegen aan ${formatDate(entry.entry_date)}`, `Add a photo to ${formatDate(entry.entry_date)}`)}
 										class="grid place-items-center w-11 h-11 rounded-lg hover:bg-gray-100"
 									>
@@ -225,11 +208,11 @@
 								{/if}
 								<button
 									type="button"
-									onclick={() => remove(entry.id)}
-									aria-label={L(`Log van ${formatDate(entry.entry_date)} verwijderen`, `Delete entry of ${formatDate(entry.entry_date)}`)}
-									class="grid place-items-center w-11 h-11 rounded-lg text-danger-700 hover:bg-danger-50"
+									onclick={() => openEntry(entry)}
+									aria-label={L(`Log van ${formatDate(entry.entry_date)} wijzigen of verwijderen`, `Change or delete entry of ${formatDate(entry.entry_date)}`)}
+									class="grid place-items-center w-11 h-11 rounded-lg hover:bg-gray-100"
 								>
-									<Trash2 size={20} aria-hidden="true" />
+									<Pencil size={20} aria-hidden="true" />
 								</button>
 							</li>
 						{/each}
@@ -265,4 +248,4 @@
 	<InstallCard />
 	<Account />
 </div>
-<PhotoButtons bind:this={adder} onphoto={(photo) => void sendPhoto(photo)} onfail={() => (error = t.log.photoFailed)} hidden max={MAX_PHOTOS - (addTo?.photos.length ?? 0)} />
+<EntrySheet bind:this={sheet} />
