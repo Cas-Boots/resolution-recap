@@ -1,4 +1,5 @@
 import { translations } from '$lib/i18n';
+import { FEED_DAYS } from '$lib/feed';
 import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, findSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
 import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
@@ -162,6 +163,29 @@ function initializeSchema(database: DatabaseType) {
 	if (!hasColumn(database, 'entries', 'proof_note')) {
 		database.exec(`ALTER TABLE entries ADD COLUMN proof_note TEXT DEFAULT NULL`);
 	}
+	if (!hasColumn(database, 'entries', 'caption')) {
+		database.exec(`ALTER TABLE entries ADD COLUMN caption TEXT DEFAULT NULL`);
+	}
+	if (!hasColumn(database, 'entries', 'shared')) {
+		database.exec(`ALTER TABLE entries ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`);
+	}
+	// No foreign keys: an import replaces people and entries one by one, which would empty these tables
+	database.exec(`
+		CREATE TABLE IF NOT EXISTS feed_reactions (
+			entry_id INTEGER NOT NULL,
+			person_id INTEGER NOT NULL,
+			emoji TEXT NOT NULL,
+			PRIMARY KEY (entry_id, person_id)
+		);
+		CREATE TABLE IF NOT EXISTS push_subscriptions (
+			endpoint TEXT PRIMARY KEY,
+			person_id INTEGER,
+			p256dh TEXT NOT NULL,
+			auth TEXT NOT NULL,
+			locale TEXT NOT NULL DEFAULT 'nl',
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+	`);
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS entry_audit (
@@ -528,6 +552,10 @@ export interface Entry {
 	photo: string | null;
 	proof_status: ProofStatus | null;
 	proof_note: string | null;
+	/** The text that was put on the photo, for the notification and the alt text */
+	caption: string | null;
+	/** 1 when the photo may appear in the feed. Photos from before the feed existed stay private. */
+	shared: number;
 	deleted_at: string | null;
 	created_at: string;
 }
@@ -997,6 +1025,67 @@ export function countProofToReview(seasonId: number): number {
 	return row.count;
 }
 
+// The feed: everybody sees each other's photos for a few days
+export interface FeedEntry extends Entry {
+	person_name: string;
+	person_emoji: string;
+	metric_name: string;
+	metric_name_nl: string | null;
+	metric_emoji: string;
+}
+
+const FEED_QUERY = `
+	SELECT e.*, p.name AS person_name, p.emoji AS person_emoji, m.name AS metric_name, m.name_nl AS metric_name_nl, m.emoji AS metric_emoji
+	FROM entries e JOIN people p ON p.id = e.person_id JOIN metrics m ON m.id = e.metric_id
+	WHERE e.shared = 1 AND e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1
+		AND (e.proof_status IS NULL OR e.proof_status != 'rejected') AND e.created_at >= datetime('now', '-${FEED_DAYS} days')
+`;
+
+export function getFeed(): (FeedEntry & { reactions: { person_id: number; name: string; emoji: string }[] })[] {
+	const entries = db.prepare(`${FEED_QUERY} ORDER BY e.id DESC LIMIT 100`).all() as FeedEntry[];
+	const reactions = db.prepare(`
+		SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id ORDER BY p.name
+	`).all() as { entry_id: number; person_id: number; name: string; emoji: string }[];
+	return entries.map((e) => ({ ...e, reactions: reactions.filter((r) => r.entry_id === e.id).map(({ person_id, name, emoji }) => ({ person_id, name, emoji })) }));
+}
+
+/** The entry if the group may see it now */
+export function getFeedEntry(id: number): FeedEntry | undefined {
+	return db.prepare(`${FEED_QUERY} AND e.id = ?`).get(id) as FeedEntry | undefined;
+}
+
+/** Id of the newest photo somebody else posted, for the dot in the menu */
+export function getLatestFeedId(personId?: number): number {
+	return (db.prepare(`SELECT MAX(id) AS id FROM (${FEED_QUERY} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;
+}
+
+export function setReaction(entryId: number, personId: number, emoji: string | null): void {
+	if (emoji) db.prepare('INSERT OR REPLACE INTO feed_reactions (entry_id, person_id, emoji) VALUES (?, ?, ?)').run(entryId, personId, emoji);
+	else db.prepare('DELETE FROM feed_reactions WHERE entry_id = ? AND person_id = ?').run(entryId, personId);
+}
+
+export interface PushSubscriptionRow {
+	endpoint: string;
+	p256dh: string;
+	auth: string;
+	locale: string;
+}
+
+/** One per phone or browser. Whoever logs in there last gets the notifications. */
+export function savePushSubscription(sub: PushSubscriptionRow, personId?: number): void {
+	db.prepare('INSERT OR REPLACE INTO push_subscriptions (endpoint, person_id, p256dh, auth, locale) VALUES (?, ?, ?, ?, ?)')
+		.run(sub.endpoint, personId ?? null, sub.p256dh, sub.auth, sub.locale);
+}
+
+export function removePushSubscription(endpoint: string): void {
+	db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
+}
+
+/** Everybody's subscriptions except those of the person it is about */
+export function getPushSubscriptions(exceptPersonId: number): PushSubscriptionRow[] {
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
+}
+
 /** The tracker's verdict. Only entries that have a photo can get one. */
 export function setProofStatus(ids: number[], status: ProofStatus, note: string | null): void {
 	const update = db.prepare('UPDATE entries SET proof_status = ?, proof_note = ? WHERE id = ? AND photo IS NOT NULL AND deleted_at IS NULL');
@@ -1011,11 +1100,11 @@ export function replaceEntryPhoto(entry: Entry, photo: string, byPersonId?: numb
 	logAudit(entry.id, 'update', 'tracker', { photo: entry.photo }, { photo }, byPersonId);
 }
 
-export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photo?: string, byPersonId?: number): Entry {
+export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photo?: string, byPersonId?: number, caption?: string): Entry {
 	const result = db.prepare(`
-		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, proof_status)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, photo && !byPersonId ? 'ok' : null); // the tracker has seen a photo they add themselves
+		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, proof_status, caption, shared)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, photo && !byPersonId ? 'ok' : null, caption || null, photo ? 1 : 0); // the tracker has seen a photo they add themselves
 	
 	const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(result.lastInsertRowid) as Entry;
 	
@@ -1184,7 +1273,7 @@ export interface ImportData {
 	seasons?: Array<{ id: number; year: number; name: string; is_active: number; created_at: string }>;
 	people?: Array<{ id: number; name: string; emoji: string; photo?: string | null; is_active: number; created_at: string }>;
 	metrics?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
-	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; proof_status?: string | null; proof_note?: string | null; created_at: string }>;
+	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; proof_status?: string | null; proof_note?: string | null; caption?: string | null; shared?: number; created_at: string }>;
 	entry_audit?: Array<{ id: number; entry_id: number; action: string; old_values: string | null; new_values: string | null; performed_at: string; performed_by: string; performed_by_person_id?: number | null }>;
 	goals?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; target: number; created_at: string; updated_at: string }>;
 	achievements?: Array<{ id: number; season_id: number; person_id: number; achievement_key: string; unlocked_at: string }>;
@@ -1204,6 +1293,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		if (mode === 'replace') {
 			// Clear existing data (in reverse order of dependencies)
 			db.exec('DELETE FROM entry_audit');
+			db.exec('DELETE FROM feed_reactions');
 			db.exec('DELETE FROM entries');
 			db.exec('DELETE FROM goals');
 			db.exec('DELETE FROM achievements');
@@ -1265,12 +1355,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// Import entries
 		if (data.entries && data.entries.length > 0) {
 			const insertEntry = db.prepare(`
-				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, photo, proof_status, proof_note, created_at)
-				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+				INSERT OR REPLACE INTO entries (id, season_id, person_id, metric_id, entry_date, notes, deleted_at, tags, photo, proof_status, proof_note, caption, shared, created_at)
+				VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 			`);
 			for (const entry of data.entries) {
 				try {
-					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.photo ?? null, entry.proof_status ?? null, entry.proof_note ?? null, entry.created_at);
+					insertEntry.run(entry.id, entry.season_id, entry.person_id, entry.metric_id, entry.entry_date, entry.notes, entry.deleted_at, entry.tags, entry.photo ?? null, entry.proof_status ?? null, entry.proof_note ?? null, entry.caption ?? null, entry.shared ?? 0, entry.created_at);
 					imported.entries = (imported.entries || 0) + 1;
 				} catch (e) {
 					errors.push(`Entry ${entry.id}: ${(e as Error).message}`);
@@ -1510,6 +1600,7 @@ export function generatePersonPin(personId: number): string {
 	do {
 		pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
 	} while (validatePin(pin) || findPersonByPin(pin));
+	removePushSubscriptionsOf(personId);
 	setSetting(personPinKey(personId), hashPin(pin));
 	return pin;
 }
@@ -1522,7 +1613,13 @@ export function setPersonPin(personId: number, pin: string): boolean {
 	return true;
 }
 
+// The old login ends, so its phones should not keep getting photos either
+function removePushSubscriptionsOf(personId: number): void {
+	db.prepare('DELETE FROM push_subscriptions WHERE person_id = ?').run(personId);
+}
+
 export function removePersonPin(personId: number): void {
+	removePushSubscriptionsOf(personId);
 	db.prepare('DELETE FROM settings WHERE key = ?').run(personPinKey(personId));
 }
 

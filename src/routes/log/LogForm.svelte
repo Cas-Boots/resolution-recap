@@ -8,8 +8,11 @@
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
+	import { FEED_DAYS, MAX_CAPTION } from '$lib/feed';
 	import { photoIsDark } from '$lib/photo';
+	import { noEdits, renderPhoto, textOf } from '$lib/photoEdit';
 	import NewSport from '$lib/components/NewSport.svelte';
+	import PhotoEditor from '$lib/components/PhotoEditor.svelte';
 	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
@@ -46,6 +49,12 @@
 		const metric = data.metrics.find((m) => m.id === choice!.metricId);
 		if (!metric) return '';
 		return isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl);
+	});
+
+	const choiceEmoji = $derived.by(() => {
+		if (choice?.sport) return findSport(choice.sport)?.emoji ?? '🏅';
+		const metric = data.metrics.find((m) => m.id === choice?.metricId);
+		return metric ? metricEmoji(metric.name, metric.emoji) : '';
 	});
 
 	function choose(metricId: number, sport = '') {
@@ -103,12 +112,17 @@
 	);
 
 	// --- Photo ---
+	/** As taken; what was put on it stays apart until it is posted */
 	let photo = $state<string | null>(null);
+	let edits = $state(noEdits());
+	let editor: PhotoEditor | undefined = $state();
+	let thumbnail = $state<string | null>(null);
 	let dark = $state(false);
 	let viewer: HTMLDialogElement | undefined = $state();
 
 	function onphoto(chosen: string, takenOn: string | null) {
-		photo = chosen;
+		photo = thumbnail = chosen;
+		edits = noEdits();
 		error = '';
 		done = null;
 		dark = false;
@@ -119,6 +133,10 @@
 			day = takenOn;
 			dayFromPhoto = true;
 		}
+	}
+	function makeThumbnail() {
+		editor?.finish();
+		if (photo) void renderPhoto(photo, edits).then((made) => (thumbnail = made)).catch(() => (thumbnail = photo));
 	}
 	const proofTip = $derived.by(() => {
 		const metric = data.metrics.find((m) => m.id === choice?.metricId);
@@ -131,7 +149,7 @@
 	};
 
 	// --- Save and undo ---
-	type Done = { choice: Choice; day: string; photo: string | null; name: string; id: number | null; queueId: string | null };
+	type Done = { choice: Choice; day: string; photo: string | null; edits: ReturnType<typeof noEdits>; name: string; id: number | null; queueId: string | null };
 	let done = $state.raw<Done | null>(null);
 	let busy = $state(false);
 	let error = $state('');
@@ -140,9 +158,11 @@
 		if (!choice || busy || (needsPhoto && !photo)) return;
 		busy = true;
 		error = '';
-		const saved = { choice, day, photo, name: choiceName };
+		editor?.finish();
+		const saved = { choice, day, photo, edits: $state.snapshot(edits), name: choiceName };
 		try {
-			const result = await createEntryWithOfflineFallback(data.personId, choice.metricId, day, undefined, choice.sport || undefined, photo ?? undefined);
+			const posted = photo ? await renderPhoto(photo, edits) : undefined;
+			const result = await createEntryWithOfflineFallback(data.personId, choice.metricId, day, undefined, choice.sport || undefined, posted, textOf(edits, MAX_CAPTION) || undefined);
 			if (!result.success) {
 				error = t.log.saveFailed;
 				return;
@@ -151,6 +171,7 @@
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
 			photo = null;
+			edits = noEdits();
 			day = maxDay;
 			dayChosen = dayFromPhoto = false;
 			navigator.vibrate?.(30);
@@ -180,7 +201,8 @@
 				if (!res.ok) throw new Error();
 				await invalidateAll();
 			}
-			({ choice, day, photo } = last);
+			({ choice, day, photo, edits } = last);
+			makeThumbnail();
 			dayChosen = true;
 			done = null;
 		} catch {
@@ -348,7 +370,7 @@
 			<div class="flex gap-3">
 				{#if photo}
 					<button type="button" onclick={() => viewer?.showModal()} aria-label={L('Foto bekijken of vervangen', 'View or replace photo')} class="shrink-0 rounded-lg">
-						<img src="data:image/jpeg;base64,{photo}" alt="" class="h-14 w-14 rounded-lg object-cover" />
+						<img src="data:image/jpeg;base64,{thumbnail}" alt="" class="h-14 w-14 rounded-lg object-cover" />
 					</button>
 				{/if}
 				<button type="button" onclick={save} disabled={!choice || busy} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
@@ -365,26 +387,30 @@
 	</div>
 </section>
 
-<dialog bind:this={viewer} aria-labelledby="proof-title" class="proof bg-surface text-gray-800">
-	<div class="flex items-center gap-2 py-2 pl-4 pr-2">
+<dialog bind:this={viewer} onclose={makeThumbnail} aria-labelledby="proof-title" class="proof">
+	<div class="flex items-center gap-2 py-1 pl-4 pr-1">
 		<h2 id="proof-title" class="min-w-0 flex-1 truncate text-lg font-extrabold">{choice ? `${choiceName}, ${dayName.toLowerCase()}` : L('Je bewijsfoto', 'Your photo proof')}</h2>
-		<button type="button" onclick={() => viewer?.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-gray-100"><X size={24} aria-hidden="true" /></button>
+		<button type="button" onclick={() => viewer?.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/15"><X size={24} aria-hidden="true" /></button>
 	</div>
 	<div class="stage">
-		{#if photo}<img src="data:image/jpeg;base64,{photo}" alt={L('Je bewijsfoto', 'Your photo proof')} />{/if}
+		{#if photo}
+			{#key photo}<PhotoEditor {photo} bind:this={editor} bind:edits labels={choice ? [`${choiceEmoji} ${choiceName}`, `📅 ${dayName}`] : []} />{/key}
+		{/if}
 	</div>
-	<div class="safe-area-bottom space-y-3 p-4">
+	<div class="foot">
 		{#if dark}
-			<p role="status" class="font-semibold text-danger-700">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
+			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
 			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
-			<p class="text-gray-700">{L('Is goed te zien wat je deed?', 'Can you see clearly what you did?')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
+			<p>{L(`Iedereen ziet deze foto ${FEED_DAYS} dagen in de feed.`, `Everybody sees this photo in the feed for ${FEED_DAYS} days.`)}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
 		{/if}
-		<!-- svelte-ignore a11y_autofocus -->
-		<button type="button" autofocus disabled={busy} onclick={() => (choice ? save() : viewer?.close())} class="btn btn-solid h-14 w-full text-lg">
-			<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Gebruik deze foto', 'Use this photo')}</span>
-		</button>
-		<PhotoButtons {onphoto} {onfail} again />
+		<div class="mt-2 flex gap-2">
+			<PhotoButtons {onphoto} {onfail} again />
+			<!-- svelte-ignore a11y_autofocus -->
+			<button type="button" autofocus disabled={busy} onclick={() => (choice ? save() : viewer?.close())} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
+				<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Gebruik deze foto', 'Use this photo')}</span>
+			</button>
+		</div>
 	</div>
 </dialog>
 
@@ -478,8 +504,12 @@
 	.proof {
 		width: min(34rem, 100%);
 		max-width: none;
+		height: min(52rem, 100dvh);
 		max-height: 100dvh;
 		margin: auto;
+		padding-top: env(safe-area-inset-top);
+		background: #0c1712;
+		color: #fff;
 	}
 	.proof[open] {
 		display: flex;
@@ -490,24 +520,17 @@
 	}
 	/* The whole photo, as large as the screen allows */
 	.stage {
+		position: relative;
 		display: grid;
 		flex: 1;
 		min-height: 0;
-		background: #0c1712;
 	}
-	.stage img {
-		width: 100%;
-		height: 100%;
-		min-height: 0;
-		max-height: 70dvh;
-		object-fit: contain;
+	.foot {
+		padding: 0.6rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
 	}
 	@media (max-width: 639px) {
 		.proof {
 			height: 100dvh;
-		}
-		.stage img {
-			max-height: none;
 		}
 	}
 	@media (min-width: 640px) {

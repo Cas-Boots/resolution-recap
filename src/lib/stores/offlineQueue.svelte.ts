@@ -9,6 +9,7 @@ interface QueuedEntry {
 	notes?: string;
 	tags?: string;
 	photo?: string;
+	caption?: string;
 	timestamp: number;
 	attempts?: number;
 }
@@ -153,7 +154,8 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 						entryDate: entry.entryDate,
 						notes: entry.notes,
 						tags: entry.tags,
-						photo: entry.photo
+						photo: entry.photo,
+						caption: entry.caption
 					})
 				});
 
@@ -240,7 +242,8 @@ export async function createEntryWithOfflineFallback(
 	entryDate: string,
 	notes?: string,
 	tags?: string,
-	photo?: string
+	photo?: string,
+	caption?: string
 ): Promise<{ success: boolean; offline: boolean; data?: unknown; queueId?: string }> {
 	if (!browser) return { success: false, offline: false };
 
@@ -249,7 +252,7 @@ export async function createEntryWithOfflineFallback(
 			const res = await fetch(`${base}/api/entries`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photo })
+				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photo, caption })
 			});
 			if (res.ok) {
 				const data = await res.json();
@@ -263,6 +266,6 @@ export async function createEntryWithOfflineFallback(
 		}
 	}
 
-	const queueId = await queueEntry({ personId, metricId, entryDate, notes, tags, photo });
+	const queueId = await queueEntry({ personId, metricId, entryDate, notes, tags, photo, caption });
 	return { success: true, offline: true, queueId };
 }

@@ -123,8 +123,9 @@
 	{/if}
 {/snippet}
 
-<PageHeader title={L('Bewijs', 'Proof')} subtitle={L('Kloppen de foto’s van iedereen? Alleen de tracker ziet ze allemaal.', 'Do everyone’s photos add up? Only the tracker sees them all.')}>
+<PageHeader title={L('Bewijs', 'Proof')} subtitle={L('Kloppen de foto’s van iedereen? De groep ziet ze alleen de eerste dagen, in de feed.', 'Do everyone’s photos add up? The group only sees them the first days, in the feed.')}>
 	{#snippet actions()}
+		<a href="{base}/feed" class="on-field">Feed</a>
 		{#if total > 0}
 			<a href="{base}/api/proof/download" download class="on-field"><Download size={18} aria-hidden="true" /> {L('Download', 'Download')}</a>
 		{/if}

@@ -14,6 +14,7 @@
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
+	import NotifyCard from '$lib/components/NotifyCard.svelte';
 	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
@@ -164,6 +165,7 @@
 				/>
 			{/each}
 			<LogForm {data} year={data.season.year} />
+			<NotifyCard inviting />
 
 			<section class="card p-4 sm:p-6">
 				<h2 class="text-lg font-bold">{L('Jouw logs', 'Your entries')}</h2>

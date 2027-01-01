@@ -153,6 +153,25 @@ sw.addEventListener('fetch', (event) => {
 	);
 });
 
+// Somebody posted a photo in the feed
+sw.addEventListener('push', (event) => {
+	const { title, body, tag } = event.data?.json() ?? {};
+	event.waitUntil(sw.registration.showNotification(title ?? 'Recap', { body, tag, icon: `${base}/icon-192.png`, badge: `${base}/icon-192.png` }));
+});
+
+sw.addEventListener('notificationclick', (event) => {
+	event.notification.close();
+	const url = new URL(`${base}/feed`, location.origin).href;
+	event.waitUntil(
+		sw.clients.matchAll({ type: 'window' }).then(async (windows) => {
+			const open = windows[0];
+			if (!open) return sw.clients.openWindow(url);
+			await open.focus();
+			return open.navigate(url).catch(() => sw.clients.openWindow(url));
+		})
+	);
+});
+
 // Listen for messages from the client
 sw.addEventListener('message', (event) => {
 	if (event.data !== null && typeof event.data === 'object' && event.data.type === 'SKIP_WAITING') {

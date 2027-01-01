@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { compressPhoto, photoDate } from '$lib/photo';
 	import { L } from '$lib/stores/locale.svelte';
-	import Camera from '@lucide/svelte/icons/camera';
+	import Camera from './Camera.svelte';
+	import CameraIcon from '@lucide/svelte/icons/camera';
 	import Images from '@lucide/svelte/icons/images';
 
 	interface Props {
@@ -16,6 +17,15 @@
 	let { onphoto, onfail, primary = false, again = false }: Props = $props();
 
 	let busy = $state(false);
+	let camera: Camera;
+	let native: HTMLInputElement;
+	let gallery: HTMLInputElement;
+
+	function openCamera() {
+		// Missing in old browsers and without https
+		if ('mediaDevices' in navigator) camera.open();
+		else native.click();
+	}
 
 	async function pick(event: Event & { currentTarget: HTMLInputElement }) {
 		const input = event.currentTarget;
@@ -34,19 +44,20 @@
 	}
 </script>
 
-<!-- Two buttons, because newer Android versions leave the camera out when a field accepts any image -->
+<!-- The camera is our own screen; the field with `capture` opens the phone's camera app when that fails -->
 <div class="flex gap-2" aria-busy={busy}>
-	<label class="pick btn {primary ? 'btn-solid' : 'btn-quiet'} flex-[3]">
-		<Camera size={22} aria-hidden="true" class="shrink-0" />
-		{busy ? L('Even wachten…', 'One moment…') : again ? L('Opnieuw', 'Retake') : L('Maak foto', 'Take photo')}
-		<input type="file" accept="image/*" capture="environment" class="sr-only" onchange={pick} disabled={busy} />
-	</label>
+	<button type="button" onclick={openCamera} disabled={busy} class="pick btn {primary ? 'btn-solid' : 'btn-quiet'} flex-[3]">
+		<CameraIcon size={22} aria-hidden="true" class="shrink-0" />
+		<span class:sr-only={again}>{busy ? L('Even wachten…', 'One moment…') : again ? L('Opnieuw', 'Retake') : L('Maak foto', 'Take photo')}</span>
+	</button>
+	<input bind:this={native} type="file" accept="image/*" capture="environment" class="hidden" onchange={pick} disabled={busy} />
 	<label class="pick btn btn-quiet flex-[2]">
 		<Images size={22} aria-hidden="true" class="shrink-0" />
-		{again ? L('Andere foto', 'Other photo') : L('Kies foto', 'Choose photo')}
-		<input type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
+		<span class:sr-only={again}>{again ? L('Andere foto', 'Other photo') : L('Kies foto', 'Choose photo')}</span>
+		<input bind:this={gallery} type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 </div>
+<Camera bind:this={camera} onphoto={(photo) => onphoto(photo, null)} {onfail} ongallery={() => gallery.click()} onnative={() => native.click()} />
 
 <style>
 	.pick {

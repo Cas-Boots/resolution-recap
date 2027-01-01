@@ -54,7 +54,7 @@ Copy `.env.example`. Required variables:
 
 `src/lib/server/auth.ts` implements PIN-based role auth:
 - Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person, only `/log` with their own entries and goal).
-- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data.
+- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data, except the feed.
 - The invite link `/join/<token>` (made in Settings, stored as `invite_token`) lets anyone who has it claim an active person without a PIN; that logs them in and shows their generated PIN once. Participants can choose another 6-digit PIN on `/log` (`POST /api/pin`); PINs are unique because the PIN alone decides who logs in. It is the only page shown without a login.
 - `POST /api/auth` validates a PIN against env vars, calls `signRole()` to produce an HMAC-SHA256 signed token, and sets an `auth_role` httpOnly cookie (1 year, renewed on every visit).
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
@@ -81,7 +81,7 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 ### Photos
 
-`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. `entries.proof_status` is the tracker's verdict (NULL = not reviewed, `ok`, `rejected` with `proof_note`). A rejected or missing photo can be replaced through `POST /api/entries/<id>/photo`; the entry keeps counting. `/proof` shows all photos to the tracker only, because participants may not see each other's entries. The daily backup does **not** include these files; the tracker can download them as a zip on `/proof`. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
+`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. `entries.proof_status` is the tracker's verdict (NULL = not reviewed, `ok`, `rejected` with `proof_note`). A rejected or missing photo can be replaced through `POST /api/entries/<id>/photo`; the entry keeps counting. `/proof` shows all photos to the tracker only; participants see each other's for a few days in the feed. The daily backup does **not** include these files; the tracker can download them as a zip on `/proof`. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
 
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
@@ -92,6 +92,12 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 ### Log Screen
 
 `/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large, because it is the proof; the entry can be logged from there. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Use `PhotoButtons` for picking proof photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
+
+### Feed and Notifications
+
+- Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react. The standings must stay a surprise, so never show totals or older entries there. `getFeedEntry()` decides what is visible (also for `/api/entries/<id>/photo`): not when deleted, rejected or older, and not for entries from before the feed existed (`entries.shared = 0`).
+- `Camera.svelte` is our own full-screen camera; `PhotoButtons` opens it and falls back to the phone's camera app. `PhotoEditor.svelte` puts filters, text, stickers and drawings on it; `photoEdit.ts` draws them into the JPEG when it is posted (pixel by pixel, because Safari has no `ctx.filter`). Keep the sizes there shared between screen and canvas. `entries.caption` is the same text again, for the notification and alt text; `entries.notes` is private to the tracker.
+- `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet. The VAPID keys are made once and kept in `settings`. iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
 
 ### Offline Queue
 

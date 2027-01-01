@@ -3,6 +3,7 @@
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import { getLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import { disablePush } from '$lib/push';
 	import House from '@lucide/svelte/icons/house';
 	import Plus from '@lucide/svelte/icons/plus';
 	import Trophy from '@lucide/svelte/icons/trophy';
@@ -93,6 +94,7 @@
 
 	async function handleLogout() {
 		sheet?.close();
+		await disablePush().catch(() => {});
 		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
 		if (res.ok) onLogout();
 	}

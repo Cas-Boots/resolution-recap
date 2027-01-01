@@ -1,0 +1,81 @@
+import { generateVAPIDKeys, sendNotification } from 'web-push';
+import { translateMetric } from '$lib/i18n';
+import { localDateString } from '$lib/seasonRules';
+import { canonicalSportTag, findSport } from '$lib/sports';
+import { translations } from '$lib/i18n';
+import { isCake } from '$lib/metrics';
+import { getFeedEntry, getPushSubscriptions, getSetting, removePushSubscription, setSetting } from './db';
+
+// Long enough to undo an entry before everybody hears about it
+const DELAY_MS = 30_000;
+
+// The only places browsers hand out push addresses for. Without this list a participant
+// could make the server send requests to any address.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+
+export function isPushEndpoint(endpoint: string): boolean {
+	try {
+		const url = new URL(endpoint);
+		return url.protocol === 'https:' && !url.port && PUSH_HOSTS.some((host) => host.test(url.hostname));
+	} catch {
+		return false;
+	}
+}
+
+/** The key pair that identifies this app to the push services; made once and kept in the database. */
+function vapidKeys(): { publicKey: string; privateKey: string } {
+	const stored = getSetting('vapid_keys');
+	if (stored) return JSON.parse(stored);
+	const keys = generateVAPIDKeys();
+	setSetting('vapid_keys', JSON.stringify(keys));
+	return keys;
+}
+
+export function pushPublicKey(): string {
+	return vapidKeys().publicKey;
+}
+
+/** Tells everybody else about a new photo in the feed. Does not hold up the request. */
+export function announceEntry(id: number): void {
+	setTimeout(() => void send(id).catch((e) => console.error('Push failed:', (e as Error).message)), DELAY_MS).unref();
+}
+
+async function send(id: number): Promise<void> {
+	const entry = getFeedEntry(id);
+	if (!entry) return; // undone in the meantime
+	// Catching up on last week is no news
+	const yesterday = new Date();
+	yesterday.setDate(yesterday.getDate() - 1);
+	if (entry.entry_date < localDateString(yesterday)) return;
+
+	const origin = process.env.ORIGIN ?? '';
+	const { publicKey, privateKey } = vapidKeys();
+	const vapidDetails = { subject: origin.startsWith('https://') ? origin : 'mailto:noreply@example.com', publicKey, privateKey };
+
+	const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
+	await Promise.all(
+		getPushSubscriptions(entry.person_id).map(async (sub) => {
+			const nl = sub.locale !== 'en';
+			const what = sport
+				? `${sport.emoji} ${translations[nl ? 'nl' : 'en'].sports[sport.translationKey] ?? sport.englishLabel}`
+				: translateMetric(entry.metric_name, nl ? 'nl' : 'en', entry.metric_name_nl);
+			const title = sport
+				? nl ? `${entry.person_name} heeft gesport!` : `${entry.person_name} worked out!`
+				: isCake(entry.metric_name)
+					? nl ? `${entry.person_name} heeft taart gegeten!` : `${entry.person_name} had cake!`
+					: entry.person_name;
+			const body = entry.caption ? `${sport ? `${what}: ` : ''}${entry.caption}` : sport ? what : nl ? 'Bekijk de foto.' : 'See the photo.';
+			try {
+				await sendNotification(
+					{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+					JSON.stringify({ title, body, tag: `entry-${id}` }),
+					{ vapidDetails, TTL: 12 * 3600, timeout: 10_000 }
+				);
+			} catch (e) {
+				const status = (e as { statusCode?: number }).statusCode;
+				if (status === 404 || status === 410) removePushSubscription(sub.endpoint); // switched off on that phone
+				else console.error('Push not delivered:', status ?? (e as Error).message);
+			}
+		})
+	);
+}

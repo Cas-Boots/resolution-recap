@@ -2,7 +2,8 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
-	import { getT, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { disablePush } from '$lib/push';
+	import { getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
 	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
@@ -50,7 +51,25 @@
 
 	const t = $derived(getT());
 
+	// A dot on "Feed" until the newest photo of somebody else has been seen on this phone
+	const SEEN = 'feed-seen';
+	let feedSeen = $state(Infinity);
+	$effect(() => {
+		const latest = Math.max(data.latestFeedId, ...(page.data.posts ?? []).map((p: { id: number }) => p.id));
+		try {
+			if (page.route.id === '/feed') localStorage.setItem(SEEN, String(latest));
+			feedSeen = Number(localStorage.getItem(SEEN) ?? 0);
+		} catch {
+			// Private mode: no dot then
+		}
+	});
+	const participantLinks = $derived([
+		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
+		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen }
+	]);
+
 	async function logoutParticipant() {
+		await disablePush().catch(() => {});
 		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
 		if (res.ok) handleLogout();
 	}
@@ -112,9 +131,20 @@
 		{#if role === 'participant'}
 			<header class="bg-field text-white border-b border-white/25">
 				<div class="max-w-4xl mx-auto px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
-					<span class="font-extrabold text-lg flex-1">Recap</span>
-					<button onclick={toggleLocale} class="min-h-11 px-3 text-sm font-semibold">{t.log.switchLanguage}</button>
-					<button onclick={logoutParticipant} class="min-h-11 px-3 text-sm font-semibold">{t.log.logout}</button>
+					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-4">
+						{#each participantLinks as link}
+							<a
+								href={link.href}
+								aria-current={page.url.pathname === link.href ? 'page' : undefined}
+								class="relative flex min-h-12 items-center border-b-4 text-lg {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
+							>
+								{link.label}
+								{#if link.dot}<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>{/if}
+							</a>
+						{/each}
+					</nav>
+					<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold">{t.log.switchLanguage}</button>
+					<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
 				</div>
 			</header>
 		{:else}
