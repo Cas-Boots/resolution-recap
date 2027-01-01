@@ -1,129 +1,61 @@
 <script lang="ts">
 	import type { Metric, Person } from '$lib/server/db';
-	import { getLocale } from '$lib/stores/locale.svelte';
+	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-
-	const locale = $derived(getLocale());
-
-	interface Comparison {
-		personId: number;
-		personName: string;
-		personEmoji: string;
-		metrics: Record<string, number>;
-		total: number;
-	}
+	import DuelBars from './DuelBars.svelte';
+	import { num } from './text';
 
 	interface Props {
-		comparisons: Comparison[];
+		comparisons: { personId: number; personName: string; personEmoji: string; metrics: Record<string, number> }[];
 		metrics: Metric[];
 		person: Person;
-		totalEntries: number;
 		metricTotals: Record<string, number>;
+		sportName: string;
+		finished: boolean;
 	}
 
-	let { comparisons, metrics, person, totalEntries, metricTotals }: Props = $props();
+	let { comparisons, metrics, person, metricTotals, sportName, finished }: Props = $props();
 
-	function getTranslatedMetricName(metric: string | { name: string; name_nl?: string | null }): string {
-		if (typeof metric === 'string') {
-			return translateMetric(metric, locale);
-		}
-		return translateMetric(metric.name, locale, metric.name_nl);
-	}
+	const gap = (other: Props['comparisons'][number]) => (metricTotals[sportName] ?? 0) - (other.metrics[sportName] ?? 0);
 
-	let compareWith = $state<number | null>(null);
+	let picked = $state<number | null>(null);
+	// Start with whoever is closest in sport: that is the race that matters
+	const closest = $derived([...comparisons].sort((a, b) => Math.abs(gap(a)) - Math.abs(gap(b)))[0]);
+	const other = $derived(comparisons.find((c) => c.personId === picked) ?? closest);
 
-	const comparisonData = $derived.by(() => {
-		if (!compareWith || !comparisons) return null;
-		return comparisons.find(c => c.personId === compareWith);
+	const verdict = $derived.by(() => {
+		if (!other) return '';
+		const difference = gap(other);
+		if (difference === 0) return L(`${person.name} en ${other.personName} sportten even vaak.`, `${person.name} and ${other.personName} did the same number of workouts.`);
+		const [ahead, behind] = difference > 0 ? [person.name, other.personName] : [other.personName, person.name];
+		const n = num(Math.abs(difference));
+		return finished
+			? L(`${ahead} sportte ${n} keer vaker dan ${behind}.`, `${ahead} did ${n} more ${n === '1' ? 'workout' : 'workouts'} than ${behind}.`)
+			: L(`${ahead} ligt ${n} keer sporten voor op ${behind}.`, `${ahead} is ${n} ${n === '1' ? 'workout' : 'workouts'} ahead of ${behind}.`);
 	});
 </script>
 
-<!-- Head-to-Head Comparison -->
-<div class="bg-surface rounded-xl p-4">
-	<h2 class="font-semibold text-gray-800 mb-4">⚔️ Head-to-Head Comparison</h2>
-
-	<div class="mb-4">
-		<p class="text-sm text-gray-600 mb-2">Compare with:</p>
-		<div class="flex flex-wrap gap-2">
-			{#each comparisons as other}
-				<button
-					onclick={() => compareWith = other.personId}
-					class="px-4 py-2 rounded-lg transition-colors {compareWith === other.personId ? 'bg-solid text-white' : 'bg-gray-100 hover:bg-gray-200'}"
-				>
-					{other.personEmoji} {other.personName}
+<section class="card p-4 sm:p-5">
+	<h2 class="text-lg font-bold text-gray-900">{person.name} {L('naast', 'next to')}</h2>
+	{#if other}
+		<div class="mt-3 flex flex-wrap gap-2">
+			{#each comparisons as c (c.personId)}
+				<button type="button" class="chip" aria-pressed={c.personId === other.personId} onclick={() => (picked = c.personId)}>
+					{c.personEmoji} {c.personName}
 				</button>
 			{/each}
 		</div>
-	</div>
-
-	{#if compareWith && comparisonData}
-		<div class="space-y-4">
-			<!-- Total comparison -->
-			<div class="p-4 bg-gray-50 rounded-lg">
-				<div class="text-center text-sm text-gray-600 mb-2">Total Entries</div>
-				<div class="flex items-center justify-between">
-					<div class="text-center flex-1">
-						<div class="text-3xl mb-1">{person.emoji}</div>
-						<div class="text-2xl font-bold text-brand-600">{totalEntries}</div>
-					</div>
-					<div class="text-2xl font-bold text-gray-400">vs</div>
-					<div class="text-center flex-1">
-						<div class="text-3xl mb-1">{comparisonData.personEmoji}</div>
-						<div class="text-2xl font-bold text-brand-600">{comparisonData.total}</div>
-					</div>
-				</div>
-				{#if true}
-					{@const diff = totalEntries - comparisonData.total}
-					<div class="text-center mt-2 text-sm {diff > 0 ? 'text-brand-600' : diff < 0 ? 'text-danger-500' : 'text-gray-500'}">
-						{#if diff > 0}
-							{person.name} is ahead by {diff}
-						{:else if diff < 0}
-							{comparisonData.personName} is ahead by {Math.abs(diff)}
-						{:else}
-							It's a tie!
-						{/if}
-					</div>
-				{/if}
-			</div>
-
-			<!-- Per-metric comparison -->
-			{#each metrics as metric}
-				{@const myCount = metricTotals[metric.name] || 0}
-				{@const theirCount = comparisonData.metrics[metric.name] || 0}
-				{@const maxOfTwo = Math.max(myCount, theirCount, 1)}
-				<div class="p-4 bg-gray-50 rounded-lg">
-					<div class="flex items-center gap-2 mb-3">
-						<span class="text-xl">{metric.emoji}</span>
-						<span class="font-medium">{getTranslatedMetricName(metric)}</span>
-					</div>
-					<div class="space-y-2">
-						<div class="flex items-center gap-2">
-							<span class="w-20 text-sm">{person.name}</span>
-							<div class="flex-1 h-6 bg-gray-200 rounded overflow-hidden">
-								<div
-									class="h-full bg-solid"
-									style="width: {(myCount / maxOfTwo) * 100}%"
-								></div>
-							</div>
-							<span class="w-8 text-right font-medium">{myCount}</span>
-						</div>
-						<div class="flex items-center gap-2">
-							<span class="w-20 text-sm">{comparisonData.personName}</span>
-							<div class="flex-1 h-6 bg-gray-200 rounded overflow-hidden">
-								<div
-									class="h-full bg-cake"
-									style="width: {(theirCount / maxOfTwo) * 100}%"
-								></div>
-							</div>
-							<span class="w-8 text-right font-medium">{theirCount}</span>
-						</div>
-					</div>
-				</div>
+		<p class="mt-5 text-lg text-gray-900" aria-live="polite">{verdict}</p>
+		<div class="mt-4 space-y-5">
+			{#each metrics as metric (metric.id)}
+				<DuelBars
+					title={translateMetric(metric.name, getLocale(), metric.name_nl)}
+					a={{ name: person.name, emoji: person.emoji, score: metricTotals[metric.name] ?? 0 }}
+					b={{ name: other.personName, emoji: other.personEmoji, score: other.metrics[metric.name] ?? 0 }}
+				/>
 			{/each}
 		</div>
 	{:else}
-		<div class="text-center text-gray-500 py-8">
-			Select someone to compare with
-		</div>
+		<p class="mt-2 text-gray-700">{L('Er is nog niemand anders om mee te vergelijken.', 'There is nobody else to compare with yet.')}</p>
 	{/if}
-</div>
+</section>

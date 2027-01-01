@@ -427,7 +427,7 @@ export const translations: Record<Locale, Translations> = {
 			stats: 'Statistieken',
 			add: 'Toevoegen',
 			settings: 'Instellingen',
-			history: 'Geschiedenis',
+			history: 'Historie',
 			countries: 'Landen',
 		},
 		
@@ -537,7 +537,7 @@ export const translations: Record<Locale, Translations> = {
 			iceSkating: 'Schaatsen op ijs',
 			roadSkating: 'Skeeleren',
 			snowboarding: 'Snowboarden',
-			sledding: 'Rodeling',
+			sledding: 'Rodelen',
 			physio: 'Fysio',
 			boxing: 'Boksen',
 			martialArts: 'Vechtsporten',
@@ -553,7 +553,7 @@ export const translations: Record<Locale, Translations> = {
 			squash: 'Squash',
 			tableTennis: 'Tafeltennis',
 			korfball: 'Korfbal',
-			paddleboarding: 'Padelboarden',
+			paddleboarding: 'Suppen',
 			other: 'Anders',
 		},
 		

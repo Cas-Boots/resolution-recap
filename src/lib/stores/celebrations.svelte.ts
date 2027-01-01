@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { achievementText } from '$lib/components/person/achievements';
 import { L } from '$lib/stores/locale.svelte';
 
 export interface AchievementCelebration {
@@ -85,7 +86,7 @@ export function pushAchievementCelebrations(personId: number, personName: string
 			{
 				type: 'achievement',
 				title: L('Prestatie behaald', 'Achievement unlocked'),
-				message: `${personName}: ${achievement.name}`,
+				message: `${personName}: ${achievementText({ description: '', ...achievement }).name}`,
 				emoji: achievement.emoji
 			},
 			`achievement:${personId}:${achievement.key}`

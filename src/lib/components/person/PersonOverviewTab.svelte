@@ -1,302 +1,199 @@
 <script lang="ts">
 	import type { PlayerStats } from '$lib/leveling';
-	import type { Metric, GoalWithNames, StreakData, EntryWithNames, ConsistencyData, Prediction, YearOverYearComparison } from '$lib/server/db';
-	import { getLocale } from '$lib/stores/locale.svelte';
+	import type { GoalWithNames, Metric, Prediction, StreakData, YearOverYearComparison } from '$lib/server/db';
+	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-
-	const locale = $derived(getLocale());
-	import PersonInsightCard from './PersonInsightCard.svelte';
+	import { isCake, metricEmoji } from '$lib/metrics';
+	import PersonSportMix from './PersonSportMix.svelte';
+	import { days, num, weeks } from './text';
 
 	interface Props {
-		playerStats: PlayerStats | undefined;
+		name: string;
+		finished: boolean;
+		dayOfYear: number;
+		playerStats: PlayerStats;
 		metrics: Metric[];
+		sportId: number | null;
 		goals: GoalWithNames[];
 		streaks: Record<number, StreakData | undefined>;
-		entries: EntryWithNames[];
-		consistency: ConsistencyData | null;
+		consistency: { active: number; total: number } | null;
 		prediction: Prediction | null;
 		yearOverYear: YearOverYearComparison | null;
-		streakWarnings: { person_id: number; metric_name: string; metric_emoji: string; current_streak: number }[];
+		streakWarnings: { metric_name: string; current_streak: number }[];
 		sportCounts: { tag: string; count: number }[];
 		metricTotals: Record<string, number>;
-		totalEntries: number;
-		role: 'tracker' | 'admin';
-		onSwitchToInsights: () => void;
+		onShowInsights: () => void;
 	}
 
 	let {
+		name,
+		finished,
+		dayOfYear,
 		playerStats,
 		metrics,
+		sportId,
 		goals,
 		streaks,
-		entries,
 		consistency,
 		prediction,
 		yearOverYear,
 		streakWarnings,
 		sportCounts,
 		metricTotals,
-		totalEntries,
-		role,
-		onSwitchToInsights
+		onShowInsights
 	}: Props = $props();
 
-	function getTranslatedMetricName(metric: string | { name: string; name_nl?: string | null }): string {
-		if (typeof metric === 'string') return translateMetric(metric, locale);
-		return translateMetric(metric.name, locale, metric.name_nl);
-	}
+	const metricName = (metric: Metric) => translateMetric(metric.name, getLocale(), metric.name_nl);
+	const level = $derived(playerStats.level);
 
-	// Derive the sporting metric id
-	const sportingMetricId = $derived(
-		metrics.find((m) => m.name.toLowerCase() === 'sporting')?.id ?? null
-	);
-
-	// Insight cards — build list conditionally
-	interface InsightCardDef {
-		icon: string;
-		title: string;
-		value: string;
-		sub: string;
-		severity: 'good' | 'warning' | 'neutral';
-	}
-
-	const insightCards = $derived.by((): InsightCardDef[] => {
-		const cards: InsightCardDef[] = [];
-
-		if (prediction) {
-			cards.push({
-				icon: '🎯',
-				title: 'Pace',
-				value: prediction.projected_final.toString(),
-				sub: 'projected total',
-				severity: prediction.confidence === 'high' ? 'good' : 'neutral'
-			});
-		}
-
-		if (yearOverYear && yearOverYear.difference !== null) {
-			cards.push({
-				icon: yearOverYear.difference >= 0 ? '📈' : '📉',
-				title: `vs ${yearOverYear.previous_year}`,
-				value: `${yearOverYear.difference >= 0 ? '+' : ''}${yearOverYear.difference}`,
-				sub: 'vs same point last year',
-				severity: yearOverYear.difference >= 0 ? 'good' : 'warning'
-			});
-		}
-
-		if (consistency) {
-			cards.push({
-				icon: '🎯',
-				title: 'Consistency',
-				value: `${consistency.consistency_percentage}%`,
-				sub: `${consistency.active_weeks} of ${consistency.total_weeks} weeks`,
-				severity:
-					consistency.consistency_percentage >= 60
-						? 'good'
-						: consistency.consistency_percentage >= 40
-							? 'warning'
-							: 'neutral'
-			});
-		}
-
-		if (streakWarnings.length > 0) {
-			cards.push({
-				icon: '⚠️',
-				title: 'Streak at Risk',
-				value: `${streakWarnings[0].current_streak} days`,
-				sub: `${streakWarnings[0].metric_emoji} ${streakWarnings[0].metric_name}`,
-				severity: 'warning'
-			});
-		}
-
-		return cards;
+	// In the first two weeks the pace says nothing yet
+	const early = $derived(!finished && dayOfYear < 14);
+	const versus = $derived.by(() => {
+		if (!yearOverYear || yearOverYear.difference === null || early) return null;
+		const { difference, previous_year: year, previous_score: score } = yearOverYear;
+		const n = num(Math.abs(difference));
+		const note = L(`toen ${num(score ?? 0)} keer`, `${num(score ?? 0)} back then`);
+		if (difference === 0) return { label: L(`Vergeleken met ${year}`, `Compared with ${year}`), value: L('gelijk', 'level'), note };
+		return {
+			label: finished ? L(`Vergeleken met ${year}`, `Compared with ${year}`) : L(`Tempo tegenover ${year}`, `Pace against ${year}`),
+			value: finished
+				? `${n} ${difference > 0 ? L('meer', 'more') : L('minder', 'fewer')}`
+				: `${n} ${difference > 0 ? L('voor', 'ahead') : L('achter', 'behind')}`,
+			note: finished ? note : L(`toen ${num(score ?? 0)} in het hele jaar`, `${num(score ?? 0)} that whole year`)
+		};
 	});
 
-	// Top 3 sport counts for preview
-	const topSportCounts = $derived([...sportCounts].sort((a, b) => b.count - a.count).slice(0, 3));
+	// Sport and its goal are already in the header
+	const otherMetrics = $derived(
+		metrics
+			.filter((m) => m.id !== sportId)
+			.map((metric) => ({ metric, count: metricTotals[metric.name] ?? 0, goal: goals.find((g) => g.metric_id === metric.id)?.target ?? null }))
+	);
+
+	const streakRows = $derived(metrics.flatMap((metric) => (streaks[metric.id]?.total_entries ? [{ metric, streak: streaks[metric.id]! }] : [])));
+
+	const xpParts = $derived([
+		{ label: L('Loggen', 'Logging'), value: playerStats.xp.entries },
+		{ label: L('Prestaties', 'Achievements'), value: playerStats.xp.achievements },
+		{ label: L('Actieve weken', 'Active weeks'), value: playerStats.xp.consistency },
+		{ label: L('Doelen', 'Goals'), value: playerStats.xp.goals },
+		{ label: L('Verschillende sporten', 'Different sports'), value: playerStats.xp.variety },
+		{ label: L('Reeksen', 'Streaks'), value: playerStats.xp.streaks }
+	]);
 </script>
 
-<div class="space-y-4">
-	<!-- Section 1: Level / XP Card -->
-	{#if playerStats}
-		<div class="bg-solid rounded-xl p-4 text-white">
-			<div class="flex items-center gap-4">
-				<div class="text-4xl">{playerStats.level.emoji}</div>
-				<div class="flex-1">
-					<div class="flex items-center gap-2">
-						<span class="text-lg font-bold">Level {playerStats.level.level}</span>
-						<span class="text-brand-200">•</span>
-						<span class="text-brand-200">{playerStats.level.name}</span>
-					</div>
-					<div class="mt-2">
-						<div class="flex justify-between text-sm mb-1">
-							<span>{playerStats.xp.total.toLocaleString()} XP</span>
-							{#if playerStats.xpToNextLevel > 0}
-								<span class="text-brand-200">{playerStats.xpToNextLevel.toLocaleString()} to next level</span>
-							{:else}
-								<span class="text-gold-300">Max Level!</span>
-							{/if}
-						</div>
-						<div class="w-full bg-solid/50 rounded-full h-2.5">
-							<div
-								class="bg-solid h-2.5 rounded-full transition-all duration-500"
-								style="width: {playerStats.progress}%"
-							></div>
-						</div>
-					</div>
-				</div>
-			</div>
-			<!-- XP Breakdown toggle -->
-			<details class="mt-3">
-				<summary class="text-sm text-brand-200 cursor-pointer hover:text-white">View XP breakdown</summary>
-				<div class="grid grid-cols-3 gap-2 mt-2 text-sm">
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.entries}</div>
-						<div class="text-brand-200 text-xs">Entries</div>
-					</div>
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.streaks}</div>
-						<div class="text-brand-200 text-xs">Streaks</div>
-					</div>
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.achievements}</div>
-						<div class="text-brand-200 text-xs">Badges</div>
-					</div>
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.goals}</div>
-						<div class="text-brand-200 text-xs">Goals</div>
-					</div>
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.variety}</div>
-						<div class="text-brand-200 text-xs">Variety</div>
-					</div>
-					<div class="bg-solid/30 rounded p-2 text-center">
-						<div class="font-bold">{playerStats.xp.consistency}</div>
-						<div class="text-brand-200 text-xs">Consistency</div>
-					</div>
-				</div>
-			</details>
-		</div>
-	{/if}
+{#if !finished}
+	{#each streakWarnings as warning}
+		<p class="rounded-lg bg-danger-50 p-4 text-danger-800">
+			{L(
+				`De reeks van ${days(warning.current_streak)} loopt vandaag af als ${name} niets logt.`,
+				`The ${warning.current_streak}-day streak ends today unless ${name} logs something.`
+			)}
+		</p>
+	{/each}
+{/if}
 
-	<!-- Section 2: Insight cards row -->
-	{#if insightCards.length > 0}
-		<div class="grid grid-cols-2 sm:grid-cols-4 gap-3">
-			{#each insightCards as card}
-				<PersonInsightCard
-					icon={card.icon}
-					title={card.title}
-					value={card.value}
-					sub={card.sub}
-					severity={card.severity}
-				/>
+<div class="grid grid-cols-1 gap-5 md:grid-cols-2">
+	<section class="card p-4 sm:p-5">
+		<h2 class="mb-1 text-lg font-bold text-gray-900">{finished ? L('Zo liep het jaar', 'How the year went') : L('Hoe het nu gaat', 'How it is going')}</h2>
+		<dl class="divide-y divide-gray-200">
+			{#if !finished && prediction && !early}
+				{@render row(L('Prognose eindstand', 'Forecast total'), num(prediction.projected_final), L('bij dit tempo', 'at this pace'))}
+			{/if}
+			{#if versus}{@render row(versus.label, versus.value, versus.note)}{/if}
+			{#if consistency}
+				{@render row(L('Weken met een log', 'Weeks with a log'), `${consistency.active} ${L('van de', 'of')} ${consistency.total}`)}
+			{/if}
+			{#each otherMetrics as { metric, count, goal }}
+				{@render row(
+					`${metricEmoji(metric.name, metric.emoji)} ${metricName(metric)}`,
+					num(count),
+					goal ? L(`doel ${goal}`, `goal ${goal}`) : undefined,
+					isCake(metric.name)
+				)}
 			{/each}
-		</div>
-	{/if}
+		</dl>
+	</section>
 
-	<!-- Section 3: Summary tiles -->
-	<div class="grid grid-cols-2 gap-4">
-		<div class="bg-surface rounded-xl p-4 text-center">
-			<div class="text-3xl font-bold text-brand-600 ">{totalEntries}</div>
-			<div class="text-sm text-gray-500 ">Total Entries</div>
-		</div>
-		{#each metrics as metric}
-			<div class="bg-surface rounded-xl p-4 text-center">
-				<div class="text-xl mb-1">{metric.emoji}</div>
-				<div class="text-2xl font-bold text-gray-800 ">{metricTotals[metric.name] || 0}</div>
-				<div class="text-sm text-gray-500 ">{getTranslatedMetricName(metric)}</div>
+	<section class="card p-4 sm:p-5">
+		<div class="flex items-center gap-4">
+			<span class="text-4xl">{level.emoji}</span>
+			<div>
+				<h2 class="text-lg font-bold text-gray-900">{L(level.nameNl, level.name)}</h2>
+				<p class="text-sm text-gray-700">Level {level.level}, {num(playerStats.xp.total)} XP</p>
 			</div>
-		{/each}
-	</div>
-
-	<!-- Section 4: Streaks & records (REVAMPED) -->
-	<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
-		<h2 class="font-semibold text-gray-800 mb-3">🔥 Streaks &amp; Records</h2>
-		<div class="space-y-3">
-			{#each metrics as metric}
-				{@const streak = streaks[metric.id]}
-				{#if streak && streak.total_entries > 0}
-					<div class="p-3 bg-gold-50 rounded-lg">
-						<div class="flex items-center justify-between mb-2">
-							<span class="font-medium text-gray-800 ">
-								{metric.emoji} {getTranslatedMetricName(metric)}
-							</span>
-							<span class="text-sm text-gray-600 ">{streak.total_entries} entries</span>
-						</div>
-						<div class="space-y-1 text-sm text-gray-700 ">
-							<div>
-								🔥 Daily: <span class="font-semibold">{streak.current_daily_streak}</span> now
-								/ <span class="font-semibold">{streak.longest_daily_streak}</span> best
-							</div>
-							<div>
-								📅 Weekly: <span class="font-semibold">{streak.current_weekly_streak}</span> now
-								/ <span class="font-semibold">{streak.longest_weekly_streak}</span> best
-							</div>
-						</div>
-						{#if streak.busiest_day || streak.busiest_month}
-							<div class="flex flex-wrap gap-2 text-xs mt-2">
-								{#if streak.busiest_day}
-									<span class="bg-brand-100 text-brand-700 px-2 py-1 rounded">
-										📌 {streak.busiest_day}s
-									</span>
-								{/if}
-								{#if streak.busiest_month}
-									<span class="bg-brand-100 text-brand-700 px-2 py-1 rounded">
-										🗓️ {streak.busiest_month}
-									</span>
-								{/if}
-							</div>
-						{/if}
-					</div>
-				{/if}
-			{/each}
 		</div>
-	</div>
-
-	<!-- Section 5: Goals progress -->
-	{#if goals.length > 0}
-		<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
-			<h2 class="font-semibold text-gray-800 mb-3">🎯 Goals Progress</h2>
-			<div class="space-y-3">
-				{#each goals as goal}
-					{@const metric = metrics.find((m) => m.id === goal.metric_id)}
-					{@const current = metricTotals[metric?.name || ''] || 0}
-					{@const percent = Math.min(100, Math.round((current / goal.target) * 100))}
-					<div>
-						<div class="flex justify-between text-sm mb-1">
-							<span>{metric?.emoji} {metric ? getTranslatedMetricName(metric) : ''}</span>
-							<span class="text-gray-600 ">{current} / {goal.target} ({percent}%)</span>
-						</div>
-						<div class="h-3 bg-gray-200 rounded-full overflow-hidden">
-							<div
-								class="h-full transition-all {percent >= 100 ? 'bg-solid' : 'bg-solid'}"
-								style="width: {percent}%"
-							></div>
-						</div>
-					</div>
+		<div class="mt-4 h-3 rounded-sm bg-gray-100" aria-hidden="true">
+			<div class="h-full rounded-sm bg-solid" style="width: {playerStats.progress}%"></div>
+		</div>
+		<p class="mt-2 text-sm text-gray-700">
+			{#if playerStats.xpToNextLevel > 0}
+				{finished ? L('Kwam', 'Ended') : L('Nog', 'Another')}
+				{num(playerStats.xpToNextLevel)} XP
+				{finished ? L(`tekort voor level ${level.level + 1}.`, `short of level ${level.level + 1}.`) : L(`tot level ${level.level + 1}.`, `to reach level ${level.level + 1}.`)}
+			{:else}
+				{L('Hoger kan niet.', 'There is no higher level.')}
+			{/if}
+		</p>
+		<details class="group mt-2">
+			<summary class="flex min-h-11 items-center font-semibold text-brand-700">{L('Waar komt de XP vandaan?', 'Where does the XP come from?')}</summary>
+			<dl class="divide-y divide-gray-200">
+				{#each xpParts as part}
+					<div class="flex justify-between py-2 text-sm"><dt class="text-gray-700">{part.label}</dt><dd class="font-bold text-gray-900">{num(part.value)}</dd></div>
 				{/each}
-			</div>
-		</div>
-	{/if}
+			</dl>
+		</details>
+	</section>
 
-	<!-- Section 6: Sport-mix preview -->
-	{#if sportingMetricId !== null && sportCounts.length > 0}
-		<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
-			<div class="flex items-center justify-between mb-2">
-				<h2 class="font-semibold text-gray-800 ">🏃 Sport Mix</h2>
-				<button
-					onclick={onSwitchToInsights}
-					class="text-xs text-brand-600 hover:underline"
-				>
-					View full breakdown →
+	{#if sportCounts.length > 0}
+		<section class="card p-4 sm:p-5">
+			<h2 class="mb-3 text-lg font-bold text-gray-900">{L('Meest gedaan', 'Most done')}</h2>
+			<PersonSportMix {sportCounts} limit={3} />
+			{#if sportCounts.length > 3}
+				<button type="button" class="btn btn-quiet mt-4 w-full" onclick={onShowInsights}>
+					{L(`Alle ${sportCounts.length} sporten`, `All ${sportCounts.length} sports`)}
 				</button>
-			</div>
-			<div class="flex flex-wrap gap-2">
-				{#each topSportCounts as sc}
-					<span class="bg-gold-50 text-gold-700 px-3 py-1 rounded-full text-sm font-medium">
-						{sc.tag} {sc.count}
-					</span>
-				{/each}
-			</div>
-		</div>
+			{/if}
+		</section>
+	{/if}
+
+	{#if streakRows.length > 0}
+		<section class="card p-4 sm:p-5">
+			<h2 class="mb-1 text-lg font-bold text-gray-900">{finished ? L('Langste reeksen', 'Longest streaks') : L('Reeksen', 'Streaks')}</h2>
+			{#each streakRows as { metric, streak } (metric.id)}
+				<table class="mt-2 w-full border-t border-gray-200 text-left">
+					<caption class="sr-only">{metricName(metric)}</caption>
+					<thead>
+						<tr class="text-sm text-gray-600">
+							<th scope="col" class="w-1/2 pt-2.5 font-semibold text-gray-900">{metricName(metric)}</th>
+							{#if !finished}<th scope="col" class="pt-2.5 font-normal">{L('nu', 'now')}</th>{/if}
+							<th scope="col" class="pt-2.5 text-right font-normal {finished ? 'sr-only' : ''}">{L('langste', 'longest')}</th>
+						</tr>
+					</thead>
+					<tbody>
+						<tr>
+							<th scope="row" class="py-1 font-normal text-gray-700">{L('Dagen op rij', 'Days in a row')}</th>
+							{#if !finished}<td class="py-1">{days(streak.current_daily_streak)}</td>{/if}
+							<td class="py-1 text-right font-bold text-gray-900">{days(streak.longest_daily_streak)}</td>
+						</tr>
+						<tr>
+							<th scope="row" class="py-1 font-normal text-gray-700">{L('Weken op rij', 'Weeks in a row')}</th>
+							{#if !finished}<td class="py-1">{weeks(streak.current_weekly_streak)}</td>{/if}
+							<td class="py-1 text-right font-bold text-gray-900">{weeks(streak.longest_weekly_streak)}</td>
+						</tr>
+					</tbody>
+				</table>
+			{/each}
+		</section>
 	{/if}
 </div>
+
+{#snippet row(label: string, value: string, note?: string, cake = false)}
+	<div class="flex items-baseline justify-between gap-4 py-2.5">
+		<dt class="text-gray-700">{label}</dt>
+		<dd class="text-right">
+			<strong class={cake ? 'text-berry-600' : 'text-gray-900'}>{value}</strong>
+			{#if note}<span class="block text-sm text-gray-600">{note}</span>{/if}
+		</dd>
+	</div>
+{/snippet}

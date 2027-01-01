@@ -2021,10 +2021,7 @@ export function checkAndUnlockAchievements(seasonId: number, personId: number): 
 	
 	// Consistency king (entries every month)
 	const months = new Set(entries.map(e => e.entry_date.substring(0, 7)));
-	const season = getSeasonById(seasonId);
-	const now = new Date();
-	const currentMonth = season && season.year < now.getFullYear() ? 12 : now.getMonth() + 1;
-	if (months.size >= currentMonth && currentMonth > 1 && !existing.has('consistency_king')) {
+	if (months.size === 12 && !existing.has('consistency_king')) {
 		unlockAchievement(seasonId, personId, 'consistency_king');
 		newlyUnlocked.push('consistency_king');
 	}
@@ -2211,7 +2208,9 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 	const season = getSeasonById(seasonId);
 	if (!season) return [];
 	
-	const totalWeeks = Math.ceil(seasonDayOfYear(season.year) / 7);
+	// Calendar weeks up to today, Monday first, like the %W below
+	const daysBefore = (new Date(season.year, 0, 1).getDay() + 6) % 7;
+	const totalWeeks = Math.ceil((seasonDayOfYear(season.year) + daysBefore) / 7);
 	
 	const results: ConsistencyData[] = [];
 	
