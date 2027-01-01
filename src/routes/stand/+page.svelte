@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
+	import History from '@lucide/svelte/icons/history';
 	import Film from '@lucide/svelte/icons/film';
 	import YearForecast from '#lib/components/YearForecast.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -22,7 +23,14 @@
 		total: L('Heel het jaar', 'Whole year'),
 		cake: L('Taart', 'Cake')
 	});
-	const explained = $derived<Record<Board, string>>({
+	/** A finished year has no "this week" */
+	const boards = $derived(BOARDS.filter((b) => b !== 'week' || !data.finished));
+	const explained = $derived<Record<Board, string>>(data.finished ? {
+		goal: L('Wie kwam het verst met het eigen doel?', 'Who got furthest with their own goal?'),
+		week: '',
+		total: L(`Wie sportte in ${data.year} het vaakst?`, `Who worked out most in ${data.year}?`),
+		cake: L('Wie at de meeste taart?', 'Who had the most cake?')
+	} : {
 		goal: L('Wie is het verst met het eigen doel?', 'Who is furthest with their own goal?'),
 		week: L('Elke maandag begint iedereen weer op nul.', 'Every Monday everybody starts at zero again.'),
 		total: L('Wie heeft dit jaar het vaakst gesport?', 'Who worked out most this year?'),
@@ -37,7 +45,8 @@
 
 	/** About yourself: what you can do next, never just how far behind you are */
 	const nextStep = $derived.by(() => {
-		if (!me || !data.year) return '';
+		// Nothing left to do in a year that is over
+		if (!me || !data.year || data.finished) return '';
 		if (board === 'goal') {
 			if (!me.goal) return L('Je hebt nog geen doel. Kies er een bij Loggen.', 'You have no goal yet. Choose one under Log.');
 			const pace = neededPerWeek(me, data.year);
@@ -61,6 +70,7 @@
 		if (data.lastYear === null || !data.year) return '';
 		const gap = together - data.lastYear;
 		const year = data.year - 1;
+		if (data.finished) return gap === 0 ? L(`Evenveel als in ${year}.`, `The same as in ${year}.`) : gap > 0 ? L(`${gap} meer dan in ${year}.`, `${gap} more than in ${year}.`) : L(`In ${year} waren het er ${data.lastYear}.`, `In ${year} it was ${data.lastYear}.`);
 		if (gap === 0) return L(`Evenveel als op deze dag in ${year}.`, `The same as on this day in ${year}.`);
 		return gap > 0 ? L(`${gap} meer dan op deze dag in ${year}.`, `${gap} more than on this day in ${year}.`) : L(`Op deze dag in ${year} waren het er ${data.lastYear}.`, `On this day in ${year} it was ${data.lastYear}.`);
 	});
@@ -82,8 +92,8 @@
 	<p class="card p-6">{L('Er is nog geen seizoen.', 'There is no season yet.')}</p>
 {:else}
 	<div class="mx-auto max-w-lg space-y-4">
-		<div class="grid grid-cols-2 gap-2 sm:grid-cols-4" role="group" aria-label={L('Welke stand?', 'Which standings?')}>
-			{#each BOARDS as b}
+		<div class="grid gap-2 {data.finished ? 'grid-cols-3' : 'grid-cols-2 sm:grid-cols-4'}" role="group" aria-label={L('Welke stand?', 'Which standings?')}>
+			{#each boards as b}
 				<button type="button" class="chip justify-center" aria-pressed={board === b} onclick={() => (board = b)}>{names[b]}</button>
 			{/each}
 		</div>
@@ -108,7 +118,7 @@
 									<span class="score text-xl">{value(row)}</span>
 								</span>
 								<span class="bar" aria-hidden="true"><i class={{ cake: board === 'cake' }} style="width: {Math.min(100, board === 'goal' ? row.score : (row.score / top) * 100)}%"></i></span>
-								{#if board === 'goal'}<span class="block text-sm text-gray-600">{row.goal ? L(`${row.sport} van de ${row.goal} keer`, `${row.sport} of ${row.goal} times`) : L('Nog geen doel gekozen', 'No goal chosen yet')}</span>{/if}
+								{#if board === 'goal'}<span class="block text-sm text-gray-600">{row.goal ? L(`${row.sport} van de ${row.goal} keer`, `${row.sport} of ${row.goal} times`) : data.finished ? L('Geen doel gekozen', 'No goal chosen') : L('Nog geen doel gekozen', 'No goal chosen yet')}</span>{/if}
 							</span>
 						</a>
 					</li>
@@ -117,6 +127,12 @@
 		</section>
 		<p class="px-1 text-gray-600">{L('Tik op iemand om de foto’s te zien.', 'Tap somebody to see their photos.')}</p>
 		{#if data.own}<YearForecast forecast={data.own} />{/if}
+		{#if data.earlier.length > 0}
+			<a href={resolve('history')} class="card flex items-center gap-3 p-4">
+				<History size={24} aria-hidden="true" />
+				<span><strong class="block">{L('Eerdere jaren', 'Earlier years')}</strong>{L('De uitslagen van', 'The results of')} {new Intl.ListFormat(getDateLocale()).format(data.earlier.map(String))}</span>
+			</a>
+		{/if}
 	</div>
 {/if}
 

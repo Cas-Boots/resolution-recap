@@ -9,6 +9,9 @@ export const MAX_CAPTION = 80;
 
 export const MAX_REPLY = 200;
 
+/** Under one photo */
+export const MAX_REPLIES_PER_PERSON = 30;
+
 /** Photos per entry. More would not fit in one request, see BODY_SIZE_LIMIT in the Dockerfile. */
 export const MAX_PHOTOS = 5;
 

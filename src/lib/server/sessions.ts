@@ -1,11 +1,11 @@
 import type { RequestEvent } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import { AUTH_COOKIE, authCookieOptions, signSessions, verifySessions, type Session } from './auth';
-import { getPerson, getPersonPinFingerprint, getReserveKeyFingerprint, isBoardGameKeeper } from './db';
+import { getPerson, getPersonPinFingerprint, getReserveKeyFingerprint, getSeasonById, isBoardGameKeeper, maySeeSeason } from './db';
 import { VIEW_SEASON_COOKIE } from './viewSeason';
 
 // What somebody who does not manage the group can open; everything else is for managing it
-const PERSON_PATHS = ['log', 'api/auth', 'api/entries', 'api/goals', 'api/pin', 'api/avatar', 'feed', 'api/feed', 'album', 'api/album', 'stand', 'film', 'api/push', 'health', 'ping'].map((path) => resolve('') + path);
+const PERSON_PATHS = ['log', 'api/auth', 'api/entries', 'api/goals', 'api/pin', 'api/avatar', 'feed', 'api/feed', 'album', 'api/album', 'stand', 'film', 'history', 'api/view-season', 'api/push', 'health', 'ping'].map((path) => resolve('') + path);
 
 // Only for who keeps the board games
 const KEEPER_PATHS = ['boardgames', 'api/boardgames'].map((path) => resolve('') + path);
@@ -46,5 +46,8 @@ export function readSessions({ cookies, locals, request }: RequestEvent): void {
 	locals.locale = cookies.get('locale') === 'en' ? 'en' : 'nl';
 
 	const viewSeasonId = Number(cookies.get(VIEW_SEASON_COOKIE));
-	if (locals.isManager && Number.isInteger(viewSeasonId) && viewSeasonId > 0) locals.viewSeasonId = viewSeasonId;
+	if (Number.isInteger(viewSeasonId) && viewSeasonId > 0 && (locals.isManager || locals.personId !== undefined)) {
+		const season = getSeasonById(viewSeasonId);
+		if (season && maySeeSeason(season, locals.isManager)) locals.viewSeasonId = season.id;
+	}
 }

@@ -21,6 +21,9 @@
 	// Seasons from before the app have a final score only, no stats to open
 	const tracked = $derived(page.data.seasonSwitch?.seasons.find((s: { year: number }) => s.year === season.year));
 
+	// The statistics are for managers; the others get the standings, with the album and the film of that year
+	const isManager = $derived(!!page.data.me?.isManager);
+
 	let opening = $state(false);
 	let failed = $state(false);
 
@@ -31,7 +34,7 @@
 			const res = await callApi('view-season', 'POST', { seasonId: tracked.id });
 			if (!res.ok) throw new Error();
 			// Full load: several pages keep season data in local state
-			location.href = resolve('stats');
+			location.href = isManager ? resolve('stats') : resolve('stand');
 		} catch {
 			failed = true;
 			opening = false;
@@ -80,7 +83,7 @@
 	</p>
 	{#if tracked}
 		<button type="button" class="btn btn-quiet" onclick={openStats} disabled={opening}>
-			{L('Alle cijfers van', 'All stats of')} {season.year}
+			{isManager ? L('Alle cijfers van', 'All stats of') : L('Terug naar', 'Go back to')} {season.year}
 		</button>
 	{/if}
 </div>

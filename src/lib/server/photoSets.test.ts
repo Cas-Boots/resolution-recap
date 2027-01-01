@@ -21,10 +21,25 @@ it('lets others add photos, but only remove their own', () => {
 	expect(db.getPhotosInUse()).toHaveLength(2);
 });
 
+it('keeps what people say with the photo, and only lets them take back their own', () => {
+	const [set] = sets.getPhotoSets(season.id, as(1));
+	const photo = sets.findSetPhoto(set.id, set.photos[0].v)!;
+	sets.setSetReaction(photo.id, 2, '🔥');
+	sets.setSetReaction(photo.id, 2, '👏');
+	const reply = sets.addSetReply(photo.id, 2, 'Mooi!');
+	const mistake = sets.addSetReply(photo.id, 3, 'Oeps');
+	expect(sets.removeSetReply(photo.id, mistake, 2)).toBe(false);
+	expect(sets.removeSetReply(photo.id, mistake, 3)).toBe(true);
+	const [first, second] = sets.getPhotoSets(season.id, as(1))[0].photos;
+	expect(first.reactions).toEqual([{ person_id: 2, name: 'Joris', emoji: '👏' }]);
+	expect(first.replies).toEqual([{ id: reply, person_id: 2, name: 'Joris', text: 'Mooi!' }]);
+	expect([second.reactions, second.replies]).toEqual([[], []]);
+});
+
 it('survives an export and import, and an import of an older backup', () => {
 	const data = JSON.parse(JSON.stringify(db.exportAllData()));
 	expect(db.importAllData(data, 'replace').errors).toEqual([]);
-	expect(sets.getPhotoSets(season.id, as(1))[0].photos).toHaveLength(2);
+	expect(sets.getPhotoSets(season.id, as(1))[0].photos.map((p) => p.replies.length)).toEqual([1, 0]);
 	delete data.photo_sets;
 	delete data.set_photos;
 	db.importAllData(data, 'replace');
@@ -37,4 +52,5 @@ it('deletes the files together with the set', () => {
 	sets.deletePhotoSet(set.id);
 	expect(names.map(photos.hasPhoto)).toEqual([false, false]);
 	expect(sets.getPhotoSets(season.id, as(1))).toEqual([]);
+	expect(db.exportAllData()).toMatchObject({ set_reactions: [], set_replies: [] });
 });

@@ -12,10 +12,14 @@ const manager = { personId: 2, isManager: true } as App.Locals;
 
 it('keeps the film a surprise for the group until the year is over', () => {
 	db.db.exec(`INSERT INTO seasons (year, name) VALUES (2026, 'Season 2026')`);
-	expect(filmSeason(participant, new Date(2027, 11, 31, 23))).toBeUndefined();
+	const season2026 = db.getSeasonByYear(2026)!.id;
+	const newYearsEve = new Date(2027, 11, 31, 23);
+	expect(filmSeason(participant, newYearsEve)?.year).toBe(2026);
+	expect(filmSeason({ ...participant, viewSeasonId: db.getSeasonByYear(2027)!.id }, newYearsEve)?.year).toBe(2026);
+	expect(filmSeason({ ...participant, viewSeasonId: season2026 }, new Date(2028, 0, 1))?.year).toBe(2026);
 	expect(filmSeason(participant, new Date(2028, 0, 1))?.year).toBe(2027);
 	expect(filmSeason(manager, new Date(2027, 5, 1))?.year).toBe(2027);
-	expect(filmSeason({ ...manager, viewSeasonId: db.getSeasonByYear(2026)!.id }, new Date(2028, 0, 1))?.year).toBe(2026);
+	expect(filmSeason({ ...manager, viewSeasonId: season2026 }, new Date(2028, 0, 1))?.year).toBe(2026);
 });
 
 it('only shows what counts', () => {

@@ -11,7 +11,7 @@ declare global {
 			usesReserveKey: boolean;
 			/** Every login of this device, to add one to it. For rights, use the fields above */
 			sessions: import('#lib/server/auth.ts').Session[];
-			/** Season a manager chose to look at instead of the active one */
+			/** Season somebody chose to look at instead of the active one */
 			viewSeasonId?: number;
 			locale: import('#lib/i18n.ts').Locale;
 		}

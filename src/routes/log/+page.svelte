@@ -136,7 +136,7 @@
 	</form>
 {/snippet}
 
-<PageHeader title={data.person.name} person={data.person} subtitle={data.season && data.goal === null ? `${t.log.season} ${data.season.year}` : undefined}>
+<PageHeader title={data.person.name} person={data.person} seasonMenu={false} subtitle={data.season && data.goal === null ? `${t.log.season} ${data.season.year}` : undefined}>
 	{#if data.season && data.goal !== null}
 		<p class="mt-3 flex items-center gap-x-3">
 			<span class="score text-5xl">{data.sportingCount}</span>

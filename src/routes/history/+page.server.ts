@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { requireManager } from '#lib/server/auth.ts';
+import { requireLogin } from '#lib/server/auth.ts';
 import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
 import {
 	getHistoricalSeasons,
@@ -12,9 +12,10 @@ import {
 } from '#lib/server/db/index.ts';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireManager(locals);
+	requireLogin(locals);
 
-	const season = getViewedSeason(locals);
+	// Only for the forecast: about the others, that is for managers
+	const season = locals.isManager ? getViewedSeason(locals) : undefined;
 	const dayOfYear = season ? seasonDayOfYear(season.year) : 1;
 
 	return {

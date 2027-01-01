@@ -18,7 +18,28 @@ export interface Migration {
  */
 export const MIGRATIONS: Migration[] = [
 	{ name: 'everything up to January 2027', up: createSchema },
-	{ name: 'people can manage the group', up: (database) => database.exec('ALTER TABLE people ADD COLUMN is_manager INTEGER NOT NULL DEFAULT 0') }
+	{ name: 'people can manage the group', up: (database) => database.exec('ALTER TABLE people ADD COLUMN is_manager INTEGER NOT NULL DEFAULT 0') },
+	{
+		name: 'reactions and replies to the photos of a set',
+		// No foreign keys, for the same reason as feed_reactions. A photo is a row of set_photos.
+		up: (database) =>
+			database.exec(`
+				CREATE TABLE set_reactions (
+					photo_id INTEGER NOT NULL,
+					person_id INTEGER NOT NULL,
+					emoji TEXT NOT NULL,
+					PRIMARY KEY (photo_id, person_id)
+				);
+				CREATE TABLE set_replies (
+					id INTEGER PRIMARY KEY AUTOINCREMENT,
+					photo_id INTEGER NOT NULL,
+					person_id INTEGER NOT NULL,
+					text TEXT NOT NULL,
+					created_at TEXT NOT NULL DEFAULT (datetime('now'))
+				);
+				CREATE INDEX idx_set_replies_photo ON set_replies(photo_id);
+			`)
+	}
 ];
 
 /** Keeps the database as it was before the last change next to it, in case that change was a mistake. */

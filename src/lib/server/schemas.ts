@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { MAX_GOAL } from '#lib/seasonRules.ts';
-import { MAX_CAPTION, MAX_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '#lib/feed.ts';
+import { MAX_CAPTION, MAX_PHOTOS, MAX_REPLY, MAX_SET_TEXT, MAX_SET_TITLE, REACTIONS } from '#lib/feed.ts';
 import { MAX_TIMES, parseGameName } from '#lib/boardGames.ts';
 import { decodePhoto } from '#lib/server/photos.ts';
 import type { ImportData } from '#lib/server/db/index.ts';
@@ -128,6 +128,11 @@ export const PhotoSetSchema = v.object({
 });
 
 export const SetPhotoSchema = v.object({ photo: Photo, clientId: v.pipe(v.string(), v.uuid()) });
+
+/** What you can say about a photo, in the feed and in a set */
+export const ReactionSchema = v.object({ emoji: v.nullable(v.picklist(REACTIONS)) });
+export const ReplySchema = v.object({ text: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(MAX_REPLY)) });
+export const ReplyDeleteSchema = v.object({ replyId: Id });
 
 export const PushEndpointSchema = v.object({ endpoint: v.string() });
 
