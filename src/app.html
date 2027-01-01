@@ -12,6 +12,12 @@
 				const dark = stored === null ? matchMedia('(prefers-color-scheme: dark)').matches : stored === 'true';
 				document.documentElement.classList.toggle('dark', dark);
 			} catch {}
+			// Chrome can offer to install the app before the page has started. src/lib/install.svelte.ts shows the button
+			addEventListener('beforeinstallprompt', (event) => {
+				event.preventDefault();
+				window.installPrompt = event;
+				dispatchEvent(new Event('install-ready'));
+			});
 		</script>
 		<meta name="apple-mobile-web-app-capable" content="yes" />
 		<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
