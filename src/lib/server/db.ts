@@ -9,6 +9,7 @@ import path from 'path';
 import fs from 'fs';
 import { createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { daysInYear, localDateString, seasonDayOfYear } from '$lib/seasonRules';
+import { forecastTotal } from '$lib/forecast';
 
 // Check if we're in build phase - don't initialize DB during build
 // Only check npm_lifecycle_event which is set during npm run build
@@ -648,7 +649,7 @@ function assignBoardGameKeeper(database: DatabaseType) {
 	`).run(BOARD_GAME_KEEPER);
 }
 
-function getBoardGameKeeperId(): number | null {
+export function getBoardGameKeeperId(): number | null {
 	return Number(getSetting(BOARD_GAME_KEEPER)) || null;
 }
 
@@ -3822,7 +3823,16 @@ export function getTimelineData(): TimelineData {
 	};
 }
 
-// Predictions based on current pace
+/** Workouts a day to expect from somebody, from last season. New people get the average of the group. */
+export function getUsualPace(year: number, personName: string): number {
+	const previous = getPreviousSportingSeason(year);
+	const scores = previous?.results.flatMap((r) => r.score ?? []) ?? [];
+	if (!previous || scores.length === 0) return 0;
+	const own = previous.results.find((r) => normalizeName(r.person_name) === normalizeName(personName))?.score;
+	return (own ?? scores.reduce((sum, n) => sum + n, 0) / scores.length) / daysInYear(previous.year);
+}
+
+// Forecast from this year's entries and last season, see $lib/forecast
 export interface Prediction {
 	person_name: string;
 	person_emoji: string;
@@ -3830,6 +3840,9 @@ export interface Prediction {
 	days_elapsed: number;
 	daily_average: number;
 	projected_final: number;
+	/** The total ends up between these four times out of five */
+	projected_low: number;
+	projected_high: number;
 	projected_rank: number;
 	confidence: 'low' | 'medium' | 'high';
 	comparison_to_previous: {
@@ -3857,7 +3870,8 @@ export function getPredictions(seasonId: number, currentDayOfYear: number): Pred
 	
 	const predictions: Prediction[] = currentStats.map(stat => {
 		const dailyAvg = stat.count / currentDayOfYear;
-		const projectedFinal = Math.round(dailyAvg * daysInYear(season.year));
+		const total = forecastTotal({ count: stat.count, dayOfYear: currentDayOfYear, year: season.year, usual: getUsualPace(season.year, stat.person_name) });
+		const projectedFinal = total.expected;
 		const historical = previousSeason?.results.find(r => normalizeName(r.person_name) === normalizeName(stat.person_name));
 		const previousScore = historical?.score ?? null;
 		
@@ -3873,6 +3887,8 @@ export function getPredictions(seasonId: number, currentDayOfYear: number): Pred
 			days_elapsed: currentDayOfYear,
 			daily_average: Math.round(dailyAvg * 100) / 100,
 			projected_final: projectedFinal,
+			projected_low: total.low,
+			projected_high: total.high,
 			projected_rank: 0, // Will be set after sorting
 			confidence,
 			comparison_to_previous: previousSeason && previousScore !== null ? {

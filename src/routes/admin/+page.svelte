@@ -2,6 +2,7 @@
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
+	import AddLogin from '$lib/components/AddLogin.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 
@@ -74,9 +75,9 @@
 			};
 		} else if (type === 'tracker') {
 			pinMessage = { type, ok: true, text: L('De PIN van de tracker is gewijzigd.', 'The tracker PIN has been changed.') };
+			await invalidateAll(); // a tracker login on this device has ended
 		} else {
-			pinMessage = { type, ok: true, text: L('Je PIN is gewijzigd. Je gaat nu naar het inlogscherm.', 'Your PIN has been changed. You are going to the login screen.') };
-			setTimeout(() => (location.href = `${base}/`), 2000);
+			pinMessage = { type, ok: true, text: L('Je PIN is gewijzigd.', 'Your PIN has been changed.') };
 		}
 		if (res?.ok) pins[type] = '';
 		loading = false;
@@ -86,12 +87,12 @@
 		{
 			type: 'tracker' as const,
 			label: L('Nieuwe PIN voor de tracker', 'New tracker PIN'),
-			help: L('Voor als iemand anders de logs gaat bijhouden. Wie al is ingelogd, blijft ingelogd tot diegene uitlogt.', 'For when someone else takes over the tracking. Anyone already logged in stays logged in until they log out.')
+			help: L('Voor als iemand anders de logs gaat bijhouden. Wie nu als tracker is ingelogd, moet daarna opnieuw inloggen.', 'For when someone else takes over the tracking. Anyone logged in as tracker has to log in again afterwards.')
 		},
 		{
 			type: 'admin' as const,
 			label: L('Nieuwe PIN voor de beheerder', 'New admin PIN'),
-			help: L('Dit is je eigen PIN. Na het wijzigen log je opnieuw in.', 'This is your own PIN. You log in again after changing it.')
+			help: L('Dit is je eigen PIN. Op andere toestellen moet je daarna opnieuw inloggen.', 'This is your own PIN. On other devices you have to log in again afterwards.')
 		}
 	]);
 </script>
@@ -162,6 +163,8 @@
 			{/each}
 		</div>
 	</section>
+
+	<AddLogin />
 
 	<p class="text-sm text-gray-600">
 		<a href="{base}/admin/telemetry" class="underline underline-offset-2 inline-flex items-center min-h-11">{L('Technische metingen van het startscherm', 'Technical measurements of the home screen')}</a>

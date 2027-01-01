@@ -26,7 +26,7 @@ npm run db:local:reset       # Delete local SQLite files (data/local-test.db*)
 npm run seed:local           # Seed test data directly (needs DB_PATH set)
 ```
 
-`npm test` runs the Vitest tests (`src/**/*.test.ts`), also in CI. They cover the rules that go wrong unnoticed: what counts, the standings and when reminders are sent, and recognising board games. There is no linter.
+`npm test` runs the Vitest tests (`src/**/*.test.ts`), also in CI. They cover the rules that go wrong unnoticed: what counts, the standings, the forecast and when reminders are sent, and recognising board games and sports. There is no linter.
 
 ## Environment Variables
 
@@ -59,6 +59,7 @@ Copy `.env.example`. Required variables:
 - Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data, except the feed, the standings and the album.
 - The invite link `/join/<token>` (made in Settings, stored as `invite_token`) lets anyone who has it claim an active person without a PIN; that logs them in and shows their generated PIN once. Participants can choose another 6-digit PIN on `/log` (`POST /api/pin`); PINs are unique because the PIN alone decides who logs in. It is the only page shown without a login.
 - `POST /api/auth` validates a PIN against the hashes in `settings` (the env vars only fill an empty database), produces an HMAC-SHA256 signed token that also holds a fingerprint of the PIN, so a new PIN logs out every device, and sets an `auth_role` httpOnly cookie (1 year, renewed on every visit).
+- One device can hold several logins, at most one per role, so who manages the group can also take part: the cookie holds them all (`locals.sessions`) and the first is in use. Only that one gives rights; never check the others for access. `AddLogin` adds one with its PIN, `MainMenu` shows the pages of every login in one menu and switches when one is tapped (`PUT /api/auth`); `menuLinks.ts` has the pages per role, logging out ends them all. Opening `/log` switches to yourself.
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
 - In-memory rate limiter: 5 failed attempts per IP per 15 minutes. Behind the proxy this needs `ADDRESS_HEADER`, otherwise all visitors share one address.
 
@@ -97,9 +98,13 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 `/stand` is the open competition for participants; `src/lib/standings.ts` ranks, `src/lib/server/standings.ts` collects. The board on top is progress on your own goal, and "this week" starts at zero every Monday, so that not only the fittest can win. The text about yourself says what you can do next, never only how far behind you are. Keep that tone.
 
+### Forecast
+
+`src/lib/forecast.ts` is the only forecast: use it for every expected total. It is a small statistical model (gamma-Poisson) that starts from somebody's pace of last season (`getUsualPace()`, the group's average for new people) and learns from every day of this year. Tested on 2026, starting from the totals of 2025, it was 7.9 workouts off on average, against 9.7 for simply extending the pace. Recent form, day of the week and time of year made it worse, so test again on a whole season before adding them. Learning from how the whole group does compared with last year made it worse too. It works from 1 January, as it starts from last year; only comparisons of the pace wait until `PACE_FROM`. `getYearForecast()` makes the chart on `/stand` (`YearForecast.svelte`): you only see your own, and the tracker sees everybody's on the person pages. About yourself, below 20% no chance is mentioned but only what it takes, and a change is only told when it went up. The goal form on `/log` uses it to help choose a goal.
+
 ### Year Film
 
-`/film` is the data visualisation for New Year's Eve, on the big screen: `Film.svelte` shows the scenes, `src/lib/yearStory.ts` does the sums. The tracker can play it all year; the others get it from 1 January after the season (`filmSeason()`), and never for seasons before 2027. Scenes without data are left out. `/reveal` is the older quiz with prizes, for seasons in which the results were secret.
+`/film` is the data visualisation for New Year's Eve, on the big screen: `Film.svelte` shows the scenes, `src/lib/yearStory.ts` does the sums. The tracker can play it all year; the others get it from 1 January after the season (`filmSeason()`), and never for seasons before 2027. Scenes without data are left out. `src/lib/profiles.ts` gives everybody a title for what sets them apart from the rest (never the same one twice), which the group guesses before the names appear, and finds the two who are most alike. `/reveal` is the older quiz with prizes, for seasons in which the results were secret.
 
 ### What Counts
 
@@ -113,7 +118,7 @@ Every total, streak or ranking must read from the view `counted_entries`, not fr
 
 ### Log Screen
 
-`/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
+`/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Text on the photo that names one sport (`sportInText()`, a word list) chooses it, unless one was tapped. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
 
 ### Board Games
 

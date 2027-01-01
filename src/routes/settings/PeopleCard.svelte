@@ -8,6 +8,7 @@
 	import type { PageData } from './$types';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
 	import GoalField from './GoalField.svelte';
+	import { addLogin } from '$lib/logins';
 	import { send } from './api';
 
 	let { data }: { data: PageData } = $props();
@@ -102,6 +103,16 @@
 		busy = false;
 	}
 
+	/** With the new PIN, so this needs no more rights than making one */
+	async function useHere(person: Person, pin: string) {
+		busy = true;
+		error = null;
+		if ((await addLogin(pin)) !== 'ok') {
+			error = { personId: person.id, text: L('Inloggen is niet gelukt. Controleer je internet en probeer het opnieuw.', 'Logging in failed. Check your internet and try again.') };
+			busy = false;
+		}
+	}
+
 	function deactivate(person: Person) {
 		if (confirm(L(`${person.name} op niet actief zetten? De logs blijven bewaard, maar ${person.name} verdwijnt uit de stand.`, `Make ${person.name} inactive? The entries are kept, but ${person.name} disappears from the stats.`))) {
 			void updatePerson(person, { isActive: false });
@@ -194,6 +205,13 @@
 							</a>
 							<ShareButton text={pinMessage(person, newPin.pin)} variant="copy" />
 						</div>
+						<!-- Not for who keeps the board games: those are a surprise for the tracker too -->
+						{#if person.id !== data.boardGameKeeperId}
+							<div class="border-t pt-3">
+								<p class="text-sm text-gray-700">{L('Ben je dit zelf? Bewaar de PIN en log er hier meteen mee in. Je blijft ook tracker.', 'Is this you? Keep the PIN and log in with it here right away. You stay tracker too.')}</p>
+								<button type="button" disabled={busy} onclick={() => newPin && useHere(person, newPin.pin)} class="btn btn-quiet mt-2">{L('Dit ben ik', 'This is me')}</button>
+							</div>
+						{/if}
 					</div>
 				{/if}
 

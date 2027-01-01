@@ -157,6 +157,8 @@ export function indexGames(games: GameOption[]): GameIndex {
 }
 
 const MAX_WORDS = 7;
+/** Longer names are only recognised when spelled right */
+const MAX_TYPO_WORDS = 4;
 
 /** The games named in a text, longest names first so "7 Wonders Duel" is not also "7 Wonders". */
 export function findGames(text: string, index: GameIndex): { name: string; times: number }[] {
@@ -168,7 +170,7 @@ export function findGames(text: string, index: GameIndex): { name: string; times
 	const hits: { at: number; name: string; times: number }[] = [];
 
 	for (const typos of [false, true]) {
-		for (let size = Math.min(typos ? 4 : MAX_WORDS, words.length); size > 0; size--) {
+		for (let size = Math.min(typos ? MAX_TYPO_WORDS : MAX_WORDS, words.length); size > 0; size--) {
 			for (let at = 0; at + size <= words.length; at++) {
 				if (taken.slice(at, at + size).some(Boolean)) continue;
 				const key = keyOfWords(clean.slice(at, at + size).filter(Boolean).join(' '));

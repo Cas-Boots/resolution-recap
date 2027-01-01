@@ -1,4 +1,5 @@
 import type { LayoutServerLoad } from './$types';
+import type { Role } from '$lib/seasonRules';
 import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
 
 /** Profile photos by name, as the last part of their URL. */
@@ -13,6 +14,14 @@ function avatars(locals: App.Locals): Record<string, string> {
 	return result;
 }
 
+/** The other logins of this device, to switch to. */
+function otherLogins(locals: App.Locals): { role: Role; name: string | null }[] {
+	return locals.sessions.slice(1).map(({ role, personId }) => ({
+		role,
+		name: getAllPeople().find((p) => p.id === personId)?.name ?? null
+	}));
+}
+
 export const load: LayoutServerLoad = async ({ locals }) => {
 	const canSwitch = locals.role === 'tracker' || locals.role === 'admin';
 	const viewed = canSwitch ? getViewedSeason(locals) : undefined;
@@ -22,6 +31,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		latestFeedId: locals.role === 'participant' ? getLatestFeedId(locals.personId) : 0,
 		keepsBoardGames: isBoardGameKeeper(locals),
 		role: locals.role,
+		otherLogins: otherLogins(locals),
 		avatars: avatars(locals),
 		locale: locals.locale,
 		seasonSwitch: canSwitch
