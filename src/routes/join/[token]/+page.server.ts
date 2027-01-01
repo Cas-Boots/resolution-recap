@@ -9,7 +9,7 @@ export const load: PageServerLoad = async ({ params, setHeaders }) => {
 	return {
 		valid: true,
 		people: getActivePeople()
-			.filter((p) => !claimed.includes(p.id))
+			.filter((p) => !p.is_manager && !claimed.includes(p.id))
 			.map(({ id, name, emoji }) => ({ id, name, emoji }))
 	};
 };

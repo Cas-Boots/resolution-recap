@@ -1,28 +1,32 @@
 import { createHash, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
 import { db } from './connection';
-import { getAllPeople } from './people';
-import { checkPin, hashPin, isHashedPin } from './pinHash';
+import { getAllPeople, setManager } from './people';
+import { checkPin, hashPin } from './pinHash';
 import { getSetting, setSetting } from './settings';
 import type { Person } from './types';
+import type { ReserveKey } from '../auth';
 
-// PIN management functions
-export function validatePin(pin: string): 'tracker' | 'admin' | null {
-	const trackerPin = getSetting('tracker_pin');
-	const adminPin = getSetting('admin_pin');
+const RESERVE_KEYS: ReserveKey[] = ['tracker', 'admin'];
 
-	if (trackerPin && checkPin(pin, trackerPin)) {
-		// Upgrade plaintext to hash on first successful login
-		if (!isHashedPin(trackerPin)) setSetting('tracker_pin', hashPin(pin));
-		return 'tracker';
-	}
-	if (adminPin && checkPin(pin, adminPin)) {
-		if (!isHashedPin(adminPin)) setSetting('admin_pin', hashPin(pin));
-		return 'admin';
-	}
-	return null;
+/** The reserve PIN: manages the group without being somebody in it. */
+export function findReserveKey(pin: string): ReserveKey | undefined {
+	return RESERVE_KEYS.find((key) => {
+		const stored = getSetting(`${key}_pin`);
+		return stored !== null && checkPin(pin, stored);
+	});
 }
 
-// Participant PINs: one per person, stored hashed in settings so they never end up in people exports
+/** The PIN alone decides who logs in, so nobody else may have it. Replaces both of the old ones. */
+export function changeReservePin(newPin: string): boolean {
+	if (findPersonByPin(newPin)) return false;
+	db.transaction(() => {
+		setSetting('admin_pin', hashPin(newPin));
+		db.prepare(`DELETE FROM settings WHERE key = 'tracker_pin'`).run();
+	})();
+	return true;
+}
+
+// One PIN per person, stored hashed in settings so they never end up in people exports
 const personPinKey = (personId: number) => `person_pin:${personId}`;
 
 export function findPersonByPin(pin: string): Person | undefined {
@@ -42,7 +46,7 @@ export function generatePersonPin(personId: number): string {
 	let pin: string;
 	do {
 		pin = String(randomInt(0, 1_000_000)).padStart(6, '0');
-	} while (validatePin(pin) || findPersonByPin(pin));
+	} while (findReserveKey(pin) || findPersonByPin(pin));
 	removePushSubscriptionsOf(personId);
 	setSetting(personPinKey(personId), hashPin(pin));
 	return pin;
@@ -51,7 +55,7 @@ export function generatePersonPin(personId: number): string {
 /** Sets a PIN the person chose. Returns false if someone already logs in with it. */
 export function setPersonPin(personId: number, pin: string): boolean {
 	const owner = findPersonByPin(pin);
-	if (validatePin(pin) || (owner && owner.id !== personId)) return false;
+	if (findReserveKey(pin) || (owner && owner.id !== personId)) return false;
 	setSetting(personPinKey(personId), hashPin(pin));
 	return true;
 }
@@ -62,8 +66,11 @@ function removePushSubscriptionsOf(personId: number): void {
 }
 
 export function removePersonPin(personId: number): void {
-	removePushSubscriptionsOf(personId);
-	db.prepare('DELETE FROM settings WHERE key = ?').run(personPinKey(personId));
+	db.transaction(() => {
+		removePushSubscriptionsOf(personId);
+		db.prepare('DELETE FROM settings WHERE key = ?').run(personPinKey(personId));
+		setManager(personId, false);
+	})();
 }
 
 // Invite link: one secret link for the whole group. Whoever has it can claim a person who has no PIN yet.
@@ -92,23 +99,11 @@ export function isInviteToken(token: unknown): boolean {
 
 const fingerprint = (stored: string | null) => (stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null);
 
-/** The same for the tracker and the admin */
-export function getRolePinFingerprint(role: 'tracker' | 'admin'): string | null {
-	return fingerprint(getSetting(`${role}_pin`));
-}
+export const getReserveKeyFingerprint = (key: ReserveKey) => fingerprint(getSetting(`${key}_pin`));
 
 /** Changes whenever the PIN does, so sessions signed with it end when the PIN is replaced or the person deactivated. */
 export function getPersonPinFingerprint(personId: number): string | null {
 	const active = db.prepare('SELECT 1 FROM people WHERE id = ? AND is_active = 1').get(personId);
 	const stored = active ? getSetting(personPinKey(personId)) : null;
 	return fingerprint(stored);
-}
-
-/** The PIN alone decides who logs in, so nobody else may have it. */
-export function changeRolePin(role: 'tracker' | 'admin', newPin: string): { success: true } | { success: false; error: string } {
-	if (newPin.length < 4) return { success: false, error: 'PIN must be at least 4 characters' };
-	const other = getSetting(role === 'tracker' ? 'admin_pin' : 'tracker_pin');
-	if ((other && checkPin(newPin, other)) || findPersonByPin(newPin)) return { success: false, error: 'This PIN is already in use' };
-	setSetting(`${role}_pin`, hashPin(newPin));
-	return { success: true };
 }

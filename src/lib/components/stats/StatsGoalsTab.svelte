@@ -54,7 +54,7 @@
 		<p class="mt-1 max-w-prose text-gray-600">
 			{L('Stel in hoe vaak iedereen dit jaar wil sporten. Daarna zie je hier wie op schema ligt.', 'Set how often each person wants to work out this year. This page then shows who is on schedule.')}
 		</p>
-		<a href="{base}/settings" class="btn btn-solid mt-5">{L('Doelen instellen', 'Set goals')}</a>
+		<a href="{base}/admin/people" class="btn btn-solid mt-5">{L('Doelen instellen', 'Set goals')}</a>
 	</section>
 {/if}
 
@@ -111,7 +111,7 @@
 			</p>
 		{/if}
 		{#if !finished}
-			<a href="{base}/settings" class="btn btn-quiet mt-3 print:hidden">{L('Doelen aanpassen', 'Edit goals')}</a>
+			<a href="{base}/admin/people" class="btn btn-quiet mt-3 print:hidden">{L('Doelen aanpassen', 'Edit goals')}</a>
 		{/if}
 	</section>
 {/each}

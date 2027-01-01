@@ -13,6 +13,8 @@ export interface Person {
 	emoji: string;
 	photo: string | null;
 	is_active: number;
+	/** May manage the group */
+	is_manager: number;
 	created_at: string;
 }
 

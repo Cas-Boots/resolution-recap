@@ -60,14 +60,14 @@ export function approveCustomSport(id: number, name: string, emoji: string): boo
 }
 
 /** Moves all entries of a custom sport to another sport. Typing the old name again leads there as well. */
-export function mergeCustomSport(id: number, into: string): boolean {
+export function mergeCustomSport(id: number, into: string, byPersonId?: number): boolean {
 	const sport = db.prepare(`SELECT value FROM custom_sports WHERE id = ? AND status != 'merged'`).get(id) as { value: string } | undefined;
 	if (!sport || sport.value === into) return false;
 	db.transaction(() => {
 		const entries = db.prepare('SELECT id, tags FROM entries WHERE lower(tags) = ?').all(sport.value) as { id: number; tags: string }[];
 		for (const entry of entries) {
 			db.prepare('UPDATE entries SET tags = ? WHERE id = ?').run(into, entry.id);
-			logAudit(entry.id, 'update', 'admin', { tags: entry.tags }, { tags: into });
+			logAudit(entry.id, 'update', byPersonId, { tags: entry.tags }, { tags: into });
 		}
 		db.prepare(`UPDATE custom_sports SET merged_into = ? WHERE merged_into = ?`).run(into, sport.value);
 		db.prepare(`UPDATE custom_sports SET status = 'merged', merged_into = ? WHERE id = ?`).run(into, id);

@@ -84,7 +84,7 @@
 	<EmptyState
 		log={false}
 		title={L('Er loopt geen seizoen', 'No season is running')}
-		text={L('Vraag de beheerder om een seizoen te starten.', 'Ask the admin to start a season.')}
+		text={L('Vraag de beheerder om een seizoen te starten.', 'Ask a manager to start a season.')}
 	/>
 {:else}
 	<h1 class="mb-4 hidden text-2xl font-bold print:block">

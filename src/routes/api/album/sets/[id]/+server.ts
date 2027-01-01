@@ -7,14 +7,14 @@ function findOwn(id: string, locals: App.Locals) {
 	return set && mayEditSet(set, locals) ? set : undefined;
 }
 
-export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSetSchema }, ({ params, body, locals }) => {
+export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSetSchema }, ({ params, body, locals }) => {
 	const set = findOwn(params.id, locals);
 	if (!set) return notFound();
 	updatePhotoSet(set.id, body.title, body.text, body.takenOn);
 	return { id: set.id };
 });
 
-export const DELETE = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals }) => {
+export const DELETE = endpoint({ allow: ['person', 'manager'] }, ({ params, locals }) => {
 	const set = findOwn(params.id, locals);
 	if (!set) return notFound();
 	deletePhotoSet(set.id);

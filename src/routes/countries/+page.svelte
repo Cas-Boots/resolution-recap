@@ -79,9 +79,8 @@
 	{/if}
 </PageHeader>
 
-{#if data.authorized}
 	{#if !data.season}
-		<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+		<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 	{:else}
 		<div class="space-y-5">
 			{#if visited.length === 0}
@@ -129,4 +128,3 @@
 			{/if}
 		</div>
 	{/if}
-{/if}

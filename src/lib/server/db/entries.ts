@@ -84,8 +84,8 @@ export function checkDuplicateEntry(seasonId: number, personId: number, metricId
 	return existing || null;
 }
 
-// Audit log helper
-export function logAudit(entryId: number, action: 'create' | 'update' | 'delete' | 'undelete', performedBy: 'tracker' | 'admin', oldValues?: object, newValues?: object, personId?: number): void {
+/** `byPersonId`: who did it; not set with the reserve PIN, which the table calls "admin" (it has no better word). */
+export function logAudit(entryId: number, action: 'create' | 'update' | 'delete' | 'undelete', byPersonId: number | undefined, oldValues?: object, newValues?: object): void {
 	db.prepare(`
 		INSERT INTO entry_audit (entry_id, action, old_values, new_values, performed_by, performed_by_person_id)
 		VALUES (?, ?, ?, ?, ?, ?)
@@ -94,8 +94,8 @@ export function logAudit(entryId: number, action: 'create' | 'update' | 'delete'
 		action,
 		oldValues ? JSON.stringify(oldValues) : null,
 		newValues ? JSON.stringify(newValues) : null,
-		performedBy,
-		personId ?? null
+		byPersonId === undefined ? 'admin' : 'tracker',
+		byPersonId ?? null
 	);
 }
 
@@ -131,7 +131,7 @@ export function addEntryPhoto(entry: Entry, photo: string, byPersonId?: number):
 	db.transaction(() => {
 		if (entry.photo) db.prepare('INSERT INTO entry_photos (entry_id, photo) VALUES (?, ?)').run(entry.id, photo);
 		else db.prepare('UPDATE entries SET photo = ?, shared = 1 WHERE id = ?').run(photo, entry.id);
-		logAudit(entry.id, 'update', 'tracker', undefined, { photo }, byPersonId);
+		logAudit(entry.id, 'update', byPersonId, undefined, { photo });
 	})();
 }
 
@@ -141,7 +141,7 @@ export function removeEntryPhoto(entry: Entry, photo: string, byPersonId?: numbe
 		const next = getEntryPhotos(entry)[1];
 		if (photo === entry.photo) db.prepare('UPDATE entries SET photo = ? WHERE id = ?').run(next ?? null, entry.id);
 		db.prepare('DELETE FROM entry_photos WHERE entry_id = ? AND photo = ?').run(entry.id, photo === entry.photo ? next : photo);
-		logAudit(entry.id, 'update', 'tracker', { photo }, undefined, byPersonId);
+		logAudit(entry.id, 'update', byPersonId, { photo });
 	})();
 }
 
@@ -154,7 +154,7 @@ export interface NewEntry {
 	tags?: string | null;
 	/** File names, see photos.ts */
 	photos?: string[];
-	/** Set when somebody logged it themselves */
+	/** Who logged it; not set with the reserve PIN */
 	byPersonId?: number;
 	caption?: string;
 	clientId?: string;
@@ -169,7 +169,7 @@ export function createEntry({ seasonId, personId, metricId, entryDate, notes, ta
 		`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, caption || null, photo ? 1 : 0, clientId ?? null);
 		for (const name of extra) db.prepare('INSERT INTO entry_photos (entry_id, photo) VALUES (?, ?)').run(id, name);
 
-		logAudit(Number(id), 'create', 'tracker', undefined, {
+		logAudit(Number(id), 'create', byPersonId, undefined, {
 			season_id: seasonId,
 			person_id: personId,
 			metric_id: metricId,
@@ -177,12 +177,12 @@ export function createEntry({ seasonId, personId, metricId, entryDate, notes, ta
 			notes: notes || null,
 			tags: tags || null,
 			photo: photo || null
-		}, byPersonId);
+		});
 		return getEntry(Number(id))!;
 	})();
 }
 
-export function updateEntry(id: number, personId: number, metricId: number, entryDate: string, performedBy: 'tracker' | 'admin' = 'tracker', tags?: string | null): void {
+export function updateEntry(id: number, personId: number, metricId: number, entryDate: string, byPersonId?: number, tags?: string | null): void {
 	db.transaction(() => {
 		const oldEntry = db.prepare('SELECT * FROM entries WHERE id = ?').get(id) as Entry;
 		if (tags !== undefined) {
@@ -197,7 +197,7 @@ export function updateEntry(id: number, personId: number, metricId: number, entr
 			db.prepare('DELETE FROM entry_votes WHERE entry_id = ?').run(id);
 			db.prepare('UPDATE entries SET proof_status = NULL WHERE id = ?').run(id);
 		}
-		logAudit(id, 'update', performedBy, {
+		logAudit(id, 'update', byPersonId, {
 			person_id: oldEntry.person_id,
 			metric_id: oldEntry.metric_id,
 			entry_date: oldEntry.entry_date,
@@ -211,27 +211,25 @@ export function updateEntry(id: number, personId: number, metricId: number, entr
 	})();
 }
 
-type PerformedBy = 'tracker' | 'admin';
-
 const auditValues = ({ person_id, metric_id, entry_date, notes }: Entry) => ({ person_id, metric_id, entry_date, notes });
 
 /** Ids that don't exist are skipped. */
-export function softDeleteEntries(ids: number[], performedBy: PerformedBy, byPersonId?: number): void {
+export function softDeleteEntries(ids: number[], byPersonId?: number): void {
 	db.transaction(() => {
 		for (const entry of ids.map(getEntry)) {
 			if (!entry) continue;
 			db.prepare(`UPDATE entries SET deleted_at = datetime('now') WHERE id = ?`).run(entry.id);
-			logAudit(entry.id, 'delete', performedBy, auditValues(entry), undefined, byPersonId);
+			logAudit(entry.id, 'delete', byPersonId, auditValues(entry));
 		}
 	})();
 }
 
-export function undeleteEntries(ids: number[], performedBy: PerformedBy): void {
+export function undeleteEntries(ids: number[], byPersonId?: number): void {
 	db.transaction(() => {
 		for (const entry of ids.map(getEntry)) {
 			if (!entry) continue;
 			db.prepare('UPDATE entries SET deleted_at = NULL WHERE id = ?').run(entry.id);
-			logAudit(entry.id, 'undelete', performedBy, undefined, auditValues(entry));
+			logAudit(entry.id, 'undelete', byPersonId, undefined, auditValues(entry));
 		}
 	})();
 }

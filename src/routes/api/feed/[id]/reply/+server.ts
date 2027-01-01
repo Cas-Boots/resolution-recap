@@ -9,7 +9,7 @@ import { Id } from '$lib/server/schemas';
 const MAX_PER_PERSON = 30;
 const Reply = v.object({ text: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(MAX_REPLY)) });
 
-export const POST = endpoint({ allow: ['participant'], body: Reply }, ({ params, body, locals }) => {
+export const POST = endpoint({ allow: ['person'], body: Reply }, ({ params, body, locals }) => {
 	const entry = getFeedEntry(Number(params.id));
 	if (!entry) return notFound();
 	if (countReplies(entry.id, locals.personId!) >= MAX_PER_PERSON) return problem(429, 'Too many replies');
@@ -19,8 +19,8 @@ export const POST = endpoint({ allow: ['participant'], body: Reply }, ({ params,
 	return json({ id }, { status: 201 });
 });
 
-/** People can take back their own words; the tracker can remove anything. */
-export const DELETE = endpoint({ allow: ['tracker', 'participant'], body: v.object({ replyId: Id }) }, ({ params, body, locals }) => {
-	const own = locals.role === 'participant' ? locals.personId! : undefined;
+/** People can take back their own words; a manager can remove anything. */
+export const DELETE = endpoint({ allow: ['person', 'manager'], body: v.object({ replyId: Id }) }, ({ params, body, locals }) => {
+	const own = locals.isManager ? undefined : locals.personId;
 	return removeReply(Number(params.id), body.replyId, own) ? { success: true } : notFound();
 });

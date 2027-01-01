@@ -33,7 +33,7 @@ const log: Handle = async ({ event, resolve }) => {
 const authenticate: Handle = ({ event, resolve }) => {
 	// Must also answer when the database is broken
 	if (event.url.pathname === `${base}/health`) {
-		Object.assign(event.locals, { sessions: [], locale: 'nl' });
+		Object.assign(event.locals, { sessions: [], isManager: false, usesReserveKey: false, locale: 'nl' });
 		return resolve(event);
 	}
 	readSessions(event);

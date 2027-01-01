@@ -97,12 +97,15 @@ export const MetricUpdateSchema = v.object({
 	name_nl: v.optional(v.string())
 });
 
-export const PinChangeSchema = v.object({
-	type: v.picklist(['tracker', 'admin']),
+export const ReservePinSchema = v.object({
 	newPin: v.pipe(v.string(), v.minLength(4))
 });
 
+export const ManagerSchema = v.object({ personId: Id, isManager: v.boolean() });
+
 export const GoalCreateSchema = v.object({
+	/** Otherwise the season being viewed */
+	seasonId: v.optional(Id),
 	personId: Id,
 	metricId: Id,
 	target: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_GOAL))

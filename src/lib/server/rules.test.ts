@@ -42,7 +42,7 @@ describe('what counts', () => {
 	it('forgets the votes when the sport is changed', () => {
 		const entry = log(3, '2027-01-02');
 		for (const p of [1, 2, 4]) db.voteAgainst(entry.id, p, true);
-		db.updateEntry(entry.id, 3, SPORT, '2027-01-02', 'tracker', 'padel');
+		db.updateEntry(entry.id, 3, SPORT, '2027-01-02', undefined, 'padel');
 		expect(total(3)).toBe(1);
 	});
 	it('refuses the same entry from a phone twice', () => {

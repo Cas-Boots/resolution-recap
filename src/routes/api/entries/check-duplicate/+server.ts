@@ -2,7 +2,7 @@ import { checkDuplicateEntry, getSeasonByYear } from '$lib/server/db';
 import { endpoint, problem } from '$lib/server/endpoint';
 import { DuplicateQuery } from '$lib/server/schemas';
 
-export const GET = endpoint({ allow: ['tracker', 'admin'], query: DuplicateQuery }, ({ query }) => {
+export const GET = endpoint({ allow: ['manager'], query: DuplicateQuery }, ({ query }) => {
 	const season = getSeasonByYear(Number(query.entryDate.slice(0, 4)));
 	if (!season) return problem(400, 'There is no season for this date');
 

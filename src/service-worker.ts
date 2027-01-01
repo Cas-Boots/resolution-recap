@@ -50,6 +50,10 @@ sw.addEventListener('activate', (event) => {
 const offlinePage = () =>
 	new Response('<html><body><h1>Offline</h1><p>Please check your connection.</p></body></html>', { headers: { 'Content-Type': 'text/html' } });
 
+async function firstKept(paths: string[]): Promise<string | undefined> {
+	for (const path of paths) if (await caches.match(path)) return path;
+}
+
 /** Network first, so opening the app always gives the newest page; the kept one is for when there is no connection */
 async function openPage(event: FetchEvent): Promise<Response> {
 	try {
@@ -60,7 +64,12 @@ async function openPage(event: FetchEvent): Promise<Response> {
 		}
 		return response;
 	} catch {
-		return (await caches.match(event.request)) ?? (await caches.match(`${base}/`)) ?? offlinePage();
+		const kept = await caches.match(event.request);
+		if (kept) return kept;
+		// Opening the app starts at /, which only sends people on and so is never kept
+		const isStart = new URL(event.request.url).pathname === `${base}/`;
+		const home = isStart ? await firstKept([`${base}/log`, `${base}/admin`]) : undefined;
+		return home ? Response.redirect(home) : offlinePage();
 	}
 }
 

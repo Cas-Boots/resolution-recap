@@ -2,10 +2,10 @@ import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import { getViewedSeason, getSeasonStatsInRange, getActiveMetrics, getActivePeople, getGoalsForSeason, getMonthlyStats, getStreaks, getEntriesForSeason } from '$lib/server/db';
 import type { StreakData } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { requireManager } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	const streaks: Record<number, StreakData[]> = {};

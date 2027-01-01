@@ -1,11 +1,9 @@
 import type { LayoutServerLoad } from './$types';
-import type { Role } from '$lib/seasonRules';
 import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
 
 /** Profile photos by name, as the last part of their URL. */
-function avatars(locals: App.Locals): Record<string, string> {
+function avatars(): Record<string, string> {
 	const result: Record<string, string> = {};
-	if (!locals.role) return result;
 	for (const p of getAllPeople()) {
 		if (!p.photo) continue;
 		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}&small`;
@@ -14,30 +12,21 @@ function avatars(locals: App.Locals): Record<string, string> {
 	return result;
 }
 
-/** The other logins of this device, to switch to. */
-function otherLogins(locals: App.Locals): { role: Role; name: string | null }[] {
-	return locals.sessions.slice(1).map(({ role, personId }) => ({
-		role,
-		name: getAllPeople().find((p) => p.id === personId)?.name ?? null
-	}));
-}
-
 export const load: LayoutServerLoad = async ({ locals }) => {
-	const canSwitch = locals.role === 'tracker' || locals.role === 'admin';
-	const viewed = canSwitch ? getViewedSeason(locals) : undefined;
+	const { personId, isManager, usesReserveKey, locale } = locals;
+	const loggedIn = personId !== undefined || isManager;
 	return {
-		sportsToReview: locals.role === 'admin' ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
-		customSports: locals.role ? getCustomSports() : [],
-		latestFeedId: locals.role === 'participant' ? getLatestFeedId(locals.personId) : 0,
-		keepsBoardGames: isBoardGameKeeper(locals),
-		role: locals.role,
-		otherLogins: otherLogins(locals),
-		avatars: avatars(locals),
-		locale: locals.locale,
-		seasonSwitch: canSwitch
+		/** Who is using the app; null without a login */
+		me: loggedIn ? { personId: personId ?? null, isManager, usesReserveKey, keepsBoardGames: isBoardGameKeeper(locals) } : null,
+		locale,
+		avatars: loggedIn ? avatars() : {},
+		customSports: loggedIn ? getCustomSports() : [],
+		latestFeedId: personId !== undefined ? getLatestFeedId(personId) : 0,
+		sportsToReview: isManager ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
+		seasonSwitch: isManager
 			? {
 					seasons: getAllSeasons().map(({ id, year, name }) => ({ id, year, name })),
-					viewedId: viewed?.id ?? null,
+					viewedId: getViewedSeason(locals)?.id ?? null,
 					activeId: getActiveSeason()?.id ?? null
 				}
 			: null

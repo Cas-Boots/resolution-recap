@@ -16,7 +16,10 @@ export interface Migration {
  * Never change, move or remove one that was released: it will not run again. Only add to the
  * database, so the previous version of the app still works when a release is rolled back.
  */
-export const MIGRATIONS: Migration[] = [{ name: 'everything up to January 2027', up: createSchema }];
+export const MIGRATIONS: Migration[] = [
+	{ name: 'everything up to January 2027', up: createSchema },
+	{ name: 'people can manage the group', up: (database) => database.exec('ALTER TABLE people ADD COLUMN is_manager INTEGER NOT NULL DEFAULT 0') }
+];
 
 /** Keeps the database as it was before the last change next to it, in case that change was a mistake. */
 function keepCopy(database: DatabaseType): void {

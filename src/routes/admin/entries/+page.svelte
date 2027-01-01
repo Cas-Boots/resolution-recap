@@ -171,7 +171,7 @@
 	function auditActor(log: PageData['auditLogs'][number]): string {
 		const person = log.performed_by_person_id && data.people.find((p) => p.id === log.performed_by_person_id);
 		if (person) return L(`door ${person.name}`, `by ${person.name}`);
-		return log.performed_by === 'admin' ? L('door de beheerder', 'by the admin') : L('door de tracker', 'by the tracker');
+		return L('met de reserve-PIN', 'with the reserve PIN');
 	}
 </script>
 

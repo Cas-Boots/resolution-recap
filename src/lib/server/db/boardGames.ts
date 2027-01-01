@@ -7,8 +7,8 @@ export function getBoardGameKeeperId(): number | null {
 	return Number(getSetting(BOARD_GAME_KEEPER)) || null;
 }
 
-export function isBoardGameKeeper(locals: { role?: string; personId?: number }): boolean {
-	return locals.role === 'participant' && locals.personId !== undefined && locals.personId === getBoardGameKeeperId();
+export function isBoardGameKeeper(locals: { personId?: number }): boolean {
+	return locals.personId !== undefined && locals.personId === getBoardGameKeeperId();
 }
 
 export interface BoardGame {

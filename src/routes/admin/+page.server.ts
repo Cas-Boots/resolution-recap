@@ -1,8 +1,28 @@
 import type { PageServerLoad } from './$types';
-import { getAllSeasons } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getSeasonStatsFiltered, getViewedSeason } from '$lib/server/db';
+import { requireManager } from '$lib/server/auth';
 
-export const load: PageServerLoad = async ({ locals }) => {
-	requireRole(locals, 'admin');
-	return { seasons: getAllSeasons().sort((a, b) => b.year - a.year) };
+type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
+
+function parsePeriod(value: string | null): DashboardPeriod {
+	return value === 'today' || value === 'week' || value === 'month' ? value : 'all';
+}
+
+export const load: PageServerLoad = async ({ locals, depends, url }) => {
+	depends('app:dashboard');
+	requireManager(locals);
+
+	const season = getViewedSeason(locals);
+	const isCurrent = !!season && season.id === getActiveSeason()?.id;
+	// "This week" means nothing in a season that is over
+	const period = isCurrent ? parsePeriod(url.searchParams.get('period')) : 'all';
+
+	return {
+		season: season ?? null,
+		isCurrent,
+		selectedPeriod: period,
+		stats: season ? getSeasonStatsFiltered(season.id, period) : [],
+		metrics: getActiveMetrics(),
+		people: getActivePeople()
+	};
 };

@@ -57,19 +57,16 @@ export function seedDatabase(database: DatabaseType, dbPath: string) {
 		VALUES (?, ?, datetime('now'))
 		ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = datetime('now')
 	`);
-	const trackerPinRow = database.prepare('SELECT value FROM settings WHERE key = ?').get('tracker_pin') as { value: string } | undefined;
-	if (!trackerPinRow && process.env.TRACKER_PIN) {
-		upsertPin.run('tracker_pin', hashPin(process.env.TRACKER_PIN));
-	} else if (trackerPinRow && !isHashedPin(trackerPinRow.value)) {
-		// Upgrade existing plaintext PIN on startup
-		upsertPin.run('tracker_pin', hashPin(trackerPinRow.value));
-	}
-	const adminPinRow = database.prepare('SELECT value FROM settings WHERE key = ?').get('admin_pin') as { value: string } | undefined;
-	if (!adminPinRow && process.env.ADMIN_PIN) {
-		upsertPin.run('admin_pin', hashPin(process.env.ADMIN_PIN));
-	} else if (adminPinRow && !isHashedPin(adminPinRow.value)) {
-		upsertPin.run('admin_pin', hashPin(adminPinRow.value));
-	}
+	// Only for an empty database: after changing the reserve PIN, the old ones must not come back
+	const stored = database.prepare(`SELECT key, value FROM settings WHERE key IN ('tracker_pin', 'admin_pin')`).all() as { key: string; value: string }[];
+	const pins =
+		stored.length > 0
+			? stored.filter(({ value }) => !isHashedPin(value)) // from before PINs were stored hashed
+			: [
+					{ key: 'tracker_pin', value: process.env.TRACKER_PIN },
+					{ key: 'admin_pin', value: process.env.ADMIN_PIN }
+				];
+	for (const { key, value } of pins) if (value) upsertPin.run(key, hashPin(value));
 }
 
 // One-time switch to season 2027. Runs once, so an admin can still activate another season afterwards.

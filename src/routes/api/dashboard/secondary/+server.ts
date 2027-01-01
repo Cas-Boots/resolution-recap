@@ -2,7 +2,7 @@ import { getGoalsWithProgress, getRecentEntries, getStreaksSimple, getTodayEntri
 import { endpoint } from '$lib/server/endpoint';
 
 /** What the dashboard shows below the scores; it comes after the page so that opens quickly. */
-export const GET = endpoint({ allow: ['tracker', 'admin'] }, ({ locals }) => {
+export const GET = endpoint({ allow: ['manager'] }, ({ locals }) => {
 	const season = getViewedSeason(locals);
 	return {
 		recentEntries: season ? getRecentEntries(season.id, 10) : [],

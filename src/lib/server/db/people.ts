@@ -51,6 +51,11 @@ export function updatePerson(id: number, name: string, isActive: boolean, emoji?
 	}
 }
 
+/** Managers run the group, next to taking part in it. */
+export function setManager(id: number, isManager: boolean): void {
+	db.prepare('UPDATE people SET is_manager = ? WHERE id = ?').run(isManager ? 1 : 0, id);
+}
+
 export function setPersonPhoto(id: number, photo: string | null): void {
 	db.prepare('UPDATE people SET photo = ? WHERE id = ?').run(photo, id);
 }

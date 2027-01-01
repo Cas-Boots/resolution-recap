@@ -5,8 +5,8 @@
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { PageData } from './$types';
-	import GoalField from './GoalField.svelte';
-	import { send } from './api';
+	import GoalField from '$lib/components/GoalField.svelte';
+	import { send } from '$lib/api';
 
 	let { data }: { data: PageData } = $props();
 

@@ -5,7 +5,7 @@
 	import ShareButton from '$lib/components/ShareButton.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
-	import { send } from './api';
+	import { send } from '$lib/api';
 
 	let { data }: { data: PageData } = $props();
 

@@ -7,7 +7,7 @@ import { announceReaction } from '$lib/server/push';
 const Reaction = v.object({ emoji: v.nullable(v.picklist(REACTIONS)) });
 
 /** One reaction per person; null takes it back. Only for participants: the tracker is not a person in the group. */
-export const POST = endpoint({ allow: ['participant'], body: Reaction }, ({ params, body, locals }) => {
+export const POST = endpoint({ allow: ['person'], body: Reaction }, ({ params, body, locals }) => {
 	const entry = getFeedEntry(Number(params.id));
 	if (!entry) return notFound();
 	if (entry.person_id === locals.personId) return problem(403, 'This is your own photo');

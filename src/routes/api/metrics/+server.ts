@@ -3,11 +3,11 @@ import { createMetric, updateMetric } from '$lib/server/db';
 import { endpoint } from '$lib/server/endpoint';
 import { MetricCreateSchema, MetricUpdateSchema } from '$lib/server/schemas';
 
-export const POST = endpoint({ allow: ['tracker'], body: MetricCreateSchema }, ({ body }) =>
+export const POST = endpoint({ allow: ['manager'], body: MetricCreateSchema }, ({ body }) =>
 	json(createMetric(body.name, body.emoji, body.name_nl), { status: 201 })
 );
 
-export const PUT = endpoint({ allow: ['tracker'], body: MetricUpdateSchema }, ({ body }) => {
+export const PUT = endpoint({ allow: ['manager'], body: MetricUpdateSchema }, ({ body }) => {
 	updateMetric(body.id, body.name, body.isActive ?? true, body.emoji, body.name_nl);
 	return { success: true };
 });

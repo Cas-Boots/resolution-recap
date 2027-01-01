@@ -1,14 +1,13 @@
 import { json, type RequestEvent, type RequestHandler } from '@sveltejs/kit';
 import * as v from 'valibot';
-import type { Role } from '$lib/seasonRules';
 import { isAuthorizedBackup } from '$lib/server/backup-auth';
 import { getViewedSeason, isBoardGameKeeper, type Season } from '$lib/server/db';
 
 /**
- * Who may call an endpoint: roles, 'keeper' (who keeps the board games) or 'backup' (the backup
- * token). 'everyone' also lets in people without a login.
+ * Who may call an endpoint: 'person' (somebody in the group, for themselves), 'manager', 'keeper' (who
+ * keeps the board games) or 'backup' (the backup token). 'everyone' also lets in people without a login.
  */
-export type Access = readonly (Role | 'keeper' | 'backup')[] | 'everyone';
+export type Access = readonly ('person' | 'manager' | 'keeper' | 'backup')[] | 'everyone';
 
 interface Options<Body extends Schema, Query extends Schema, NeedsSeason extends boolean> {
 	allow: Access;
@@ -41,11 +40,13 @@ const invalid = (issues: [v.BaseIssue<unknown>, ...v.BaseIssue<unknown>[]]) => p
 
 function mayCall(allow: Access, { locals, request }: RequestEvent): boolean {
 	if (allow === 'everyone') return true;
-	return allow.some((who) => {
-		if (who === 'keeper') return isBoardGameKeeper(locals);
-		if (who === 'backup') return isAuthorizedBackup(request.headers.get('authorization'));
-		return who === locals.role;
-	});
+	const is = {
+		person: () => locals.personId !== undefined,
+		manager: () => locals.isManager,
+		keeper: () => isBoardGameKeeper(locals),
+		backup: () => isAuthorizedBackup(request.headers.get('authorization'))
+	};
+	return allow.some((who) => is[who]());
 }
 
 /**

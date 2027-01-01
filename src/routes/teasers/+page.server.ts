@@ -9,7 +9,7 @@ import {
 	getGoalsForSeason,
 	getStreaks
 } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { requireManager } from '$lib/server/auth';
 import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
 
 export interface TeaserMetric {
@@ -39,7 +39,7 @@ function passed(milestones: number[], count: number, margin: number): number | u
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	if (!season) return { season: null, finished: false, teasers: [] };

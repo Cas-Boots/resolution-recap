@@ -1,10 +1,9 @@
-import { json, error } from '@sveltejs/kit';
+import { json } from '@sveltejs/kit';
+import { requireManager } from '$lib/server/auth';
 import type { RequestHandler } from './$types';
 
 export const GET: RequestHandler = async ({ locals }) => {
-	if (locals.role !== 'admin') {
-		throw error(403, 'Forbidden');
-	}
+	requireManager(locals);
 
 	const debug: Record<string, unknown> = {
 		timestamp: new Date().toISOString(),

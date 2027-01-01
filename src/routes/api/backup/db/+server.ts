@@ -2,7 +2,7 @@ import { backupDatabase } from '$lib/server/db';
 import { endpoint } from '$lib/server/endpoint';
 
 /** The whole database, gzipped. scripts/verify-backup.py compares the row counts in the header. */
-export const GET = endpoint({ allow: ['admin', 'backup'] }, async () => {
+export const GET = endpoint({ allow: ['manager', 'backup'] }, async () => {
 	const { file, rowCounts } = await backupDatabase();
 	const day = new Date().toISOString().slice(0, 10);
 	return new Response(new Uint8Array(file), {

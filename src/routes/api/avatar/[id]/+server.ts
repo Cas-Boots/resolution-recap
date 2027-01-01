@@ -5,12 +5,12 @@ import { removePhoto, withSavedPhotos } from '$lib/server/photos';
 import { PhotoSchema } from '$lib/server/schemas';
 import { sendPhoto } from '$lib/server/sendPhoto';
 
-// Everybody sees everybody's profile photo (in the feed), but a participant can only change their own.
+// Everybody sees everybody's profile photo (in the feed), but only a manager can change somebody else's.
 function findToChange(id: string, locals: App.Locals) {
-	return locals.role === 'participant' && Number(id) !== locals.personId ? undefined : getPerson(Number(id));
+	return locals.isManager || Number(id) === locals.personId ? getPerson(Number(id)) : undefined;
 }
 
-export const GET = endpoint({ allow: ['tracker', 'admin', 'participant'] }, ({ params, request, url }) => {
+export const GET = endpoint({ allow: ['person', 'manager'] }, ({ params, request, url }) => {
 	const person = getPerson(Number(params.id));
 	if (!person?.photo) return notFound();
 
@@ -20,7 +20,7 @@ export const GET = endpoint({ allow: ['tracker', 'admin', 'participant'] }, ({ p
 	return sendPhoto(person.photo, request, url);
 });
 
-export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSchema }, ({ params, locals, body }) => {
+export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSchema }, ({ params, locals, body }) => {
 	const person = findToChange(params.id, locals);
 	if (!person) return notFound();
 	withSavedPhotos([body.photo], ([name]) => setPersonPhoto(person.id, name));
@@ -28,7 +28,7 @@ export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSch
 	return json({ success: true }, { status: 201 });
 });
 
-export const DELETE = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals }) => {
+export const DELETE = endpoint({ allow: ['person', 'manager'] }, ({ params, locals }) => {
 	const person = findToChange(params.id, locals);
 	if (!person) return notFound();
 	setPersonPhoto(person.id, null);

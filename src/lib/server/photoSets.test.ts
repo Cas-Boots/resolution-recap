@@ -8,7 +8,7 @@ const db = await import('./db');
 const photos = await import('./photos');
 const sets = await import('./photoSets');
 const jpeg = Buffer.from([0xff, 0xd8, 0xff, 1]);
-const as = (personId: number) => ({ role: 'participant', personId, locale: 'nl' }) as App.Locals;
+const as = (personId: number) => ({ personId, isManager: false }) as App.Locals;
 const season = db.getActiveSeason()!;
 
 it('lets others add photos, but only remove their own', () => {

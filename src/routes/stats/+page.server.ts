@@ -18,7 +18,7 @@ import {
 	getStreakWarnings,
 	getViewedSeason
 } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { requireManager } from '$lib/server/auth';
 import { localDateString } from '$lib/seasonRules';
 
 const TABS = ['overview', 'goals', 'monthly', 'streaks', 'calendar', 'insights', 'compare'] as const;
@@ -38,7 +38,7 @@ function baselinesById(year: number, people: { id: number; name: string }[]): Re
 }
 
 export const load: PageServerLoad = async ({ locals, url }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const param = url.searchParams.get('tab');
 	const activeTab: Tab = TABS.find((t) => t === param) ?? 'overview';

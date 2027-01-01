@@ -98,7 +98,7 @@
 {/snippet}
 
 {#if !data.season}
-	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. The admin can create one.')}</p>
+	<p class="card p-5">{L('Er is nog geen seizoen. De beheerder kan er een aanmaken.', 'There is no season yet. A manager can create one.')}</p>
 {:else if data.entries.length === 0}
 	<div class="card p-5">
 		<h2 class="text-lg font-bold">{L(`In ${year} is nog niets gelogd`, `Nothing has been logged in ${year} yet`)}</h2>

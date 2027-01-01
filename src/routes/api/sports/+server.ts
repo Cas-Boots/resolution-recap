@@ -4,10 +4,10 @@ import { SportReviewSchema } from '$lib/server/schemas';
 import { isListedSport, parseSportName } from '$lib/sports';
 
 /** The admin decides about a sport somebody typed in: keep it as a new one, or count it as an existing one. */
-export const POST = endpoint({ allow: ['admin'], body: SportReviewSchema }, ({ body }) => {
+export const POST = endpoint({ allow: ['manager'], body: SportReviewSchema }, ({ body, locals }) => {
 	if (body.action === 'merge') {
 		if (!isListedSport(body.into)) return problem(400, 'Unknown sport');
-		return mergeCustomSport(body.id, body.into) ? { success: true } : notFound();
+		return mergeCustomSport(body.id, body.into, locals.personId) ? { success: true } : notFound();
 	}
 	const name = parseSportName(body.name);
 	if (!name) return problem(400, 'Invalid name');

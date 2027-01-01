@@ -70,11 +70,11 @@
 			<p class="text-6xl" aria-hidden="true">{person.emoji}</p>
 			<h1 class="mt-3 text-4xl font-extrabold leading-tight">{L(`Ben jij ${person.name}?`, `Are you ${person.name}?`)}</h1>
 			<p class="mt-3 text-lg text-white/85">{L('Hierna kan niemand anders deze naam nog kiezen.', 'After this nobody else can choose this name.')}</p>
-			{#if data.role}
+			{#if data.me}
 				<p class="mt-3 rounded-lg bg-surface text-gray-900 px-3 py-2">
-					{data.role === 'participant'
+					{data.me.personId !== null
 						? L('Op dit toestel is al iemand anders ingelogd. Die wordt hier uitgelogd.', 'Someone else is already logged in on this device. They will be logged out here.')
-						: L('Je blijft op dit toestel ook ingelogd om te beheren. Die pagina’s staan in het menu.', 'You also stay logged in on this device to manage the group. Those pages are in the menu.')}
+						: L('Je blijft op dit toestel ook beheerder.', 'You also stay a manager on this device.')}
 				</p>
 			{/if}
 			<button type="button" disabled={busy} onclick={() => claim(person)} class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">

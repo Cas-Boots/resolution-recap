@@ -10,7 +10,7 @@ import {
 	getStreaks,
 	getCountriesStats
 } from '$lib/server/db';
-import { requireRole } from '$lib/server/auth';
+import { requireManager } from '$lib/server/auth';
 import { localDateString } from '$lib/seasonRules';
 
 interface Player {
@@ -55,7 +55,7 @@ function best(scores: Map<number, number>, people: Map<number, Player>, minimum:
 }
 
 export const load: PageServerLoad = async ({ locals }) => {
-	requireRole(locals, 'tracker');
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	if (!season) return { season: null, running: false, awards: [], questions: [], places: [] };

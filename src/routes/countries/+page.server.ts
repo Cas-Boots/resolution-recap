@@ -1,15 +1,13 @@
 import type { PageServerLoad } from './$types';
+import { requireManager } from '$lib/server/auth';
 import { getViewedSeason, getActivePeople, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 
 export const load: PageServerLoad = async ({ locals }) => {
-	if (locals.role !== 'tracker') {
-		return { authorized: false as const };
-	}
+	requireManager(locals);
 
 	const season = getViewedSeason(locals);
 	return {
-		authorized: true as const,
 		season,
 		people: getActivePeople(),
 		visits: season ? getCountriesVisitedForSeason(season.id) : [],

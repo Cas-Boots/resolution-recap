@@ -5,7 +5,6 @@ export type RefreshTelemetryEvent = {
 	period: 'today' | 'week' | 'month' | 'all';
 	online: boolean;
 	pendingOfflineCount: number;
-	role: 'tracker' | 'admin';
 	client: string;
 	timestamp: string;
 };

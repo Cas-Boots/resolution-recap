@@ -24,7 +24,7 @@ export function toPosts(rows: Row[], locals: App.Locals) {
 		/** Who thinks it should not count */
 		votes: e.votes,
 		votedOut: e.proof_status === 'rejected',
-		/** The tracker decided that it counts */
+		/** A manager decided that it counts */
 		overruled: e.proof_status === 'ok',
 		votable: e.season_id === activeId,
 		/** Only for who posted it */

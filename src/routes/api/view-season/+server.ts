@@ -5,7 +5,7 @@ import { Id } from '$lib/server/schemas';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
 
 /** Choose which season to look at. This does not change the active season for anyone. */
-export const POST = endpoint({ allow: ['tracker', 'admin'], body: v.object({ seasonId: Id }) }, ({ body, cookies }) => {
+export const POST = endpoint({ allow: ['manager'], body: v.object({ seasonId: Id }) }, ({ body, cookies }) => {
 	const season = getSeasonById(body.seasonId);
 	if (!season) return problem(400, 'Unknown season');
 

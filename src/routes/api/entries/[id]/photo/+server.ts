@@ -9,16 +9,16 @@ import { sendPhoto } from '$lib/server/sendPhoto';
 // The tracker may change every entry, a participant only their own. Admins don't see photos, just like notes.
 function findOwn(id: string, locals: App.Locals) {
 	const entry = getEntry(Number(id));
-	return entry && (locals.role === 'tracker' || entry.person_id === locals.personId) ? entry : undefined;
+	return entry && (locals.isManager || entry.person_id === locals.personId) ? entry : undefined;
 }
 function findToChange(id: string, locals: App.Locals) {
 	const entry = findOwn(id, locals);
 	if (!entry || entry.deleted_at) return undefined;
-	return locals.role === 'tracker' || entry.season_id === getActiveSeason()?.id ? entry : undefined;
+	return locals.isManager || entry.season_id === getActiveSeason()?.id ? entry : undefined;
 }
 
 /** `?v=` is the start of the file name; without it you get the first photo. `&small` gives a small square, `&medium` one for the feed. */
-export const GET = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals, request, url }) => {
+export const GET = endpoint({ allow: ['person', 'manager'] }, ({ params, locals, request, url }) => {
 	const entry = findOwn(params.id, locals) ?? getFeedEntry(Number(params.id));
 	const names = entry ? getEntryPhotos(entry) : [];
 	const version = url.searchParams.get('v');
@@ -27,7 +27,7 @@ export const GET = endpoint({ allow: ['tracker', 'participant'] }, ({ params, lo
 });
 
 /** Adds one more photo to an entry. */
-export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSchema }, ({ params, locals, body }) => {
+export const POST = endpoint({ allow: ['person', 'manager'], body: PhotoSchema }, ({ params, locals, body }) => {
 	const entry = findToChange(params.id, locals);
 	if (!entry) return notFound();
 	if (getEntryPhotos(entry).length >= MAX_PHOTOS) return problem(409, `At most ${MAX_PHOTOS} photos`);
@@ -37,7 +37,7 @@ export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSch
 });
 
 /** Takes the photo `?v=` off. The last one stays, because every entry has a photo. */
-export const DELETE = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals, url }) => {
+export const DELETE = endpoint({ allow: ['person', 'manager'] }, ({ params, locals, url }) => {
 	const version = url.searchParams.get('v');
 	const entry = findToChange(params.id, locals);
 	const names = entry ? getEntryPhotos(entry) : [];

@@ -67,11 +67,11 @@ interface Logged {
 }
 
 /** Everything that has to be right before an entry is stored, and everything that follows from it. */
-export function logEntry(input: NewEntry, by: { role?: string; personId?: number }): Logged | Refusal {
+export function logEntry(input: NewEntry, by: { isManager: boolean; personId?: number }): Logged | Refusal {
 	const { personId, metricId, entryDate, clientId } = input;
 	const photos = input.photos ?? (input.photo ? [input.photo] : []);
 
-	if (by.role === 'participant' && personId !== by.personId) return refuse('You can only log for yourself', 403);
+	if (!by.isManager && personId !== by.personId) return refuse('You can only log for yourself', 403);
 	// Sent before, but the phone never got the answer
 	const sentBefore = clientId ? getEntryByClientId(clientId, personId) : undefined;
 	if (sentBefore) return { entry: sentBefore, newAchievements: [], isNew: false };
@@ -80,7 +80,8 @@ export function logEntry(input: NewEntry, by: { role?: string; personId?: number
 	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
 	if (!season) return refuse('There is no season for this date');
 
-	if (by.role === 'participant') {
+	// Managers can also add what was forgotten, for everybody and for past seasons
+	if (!by.isManager) {
 		if (season.id !== getActiveSeason()?.id || entryDate > localDateString()) {
 			return refuse('Date must be within the current season and not in the future');
 		}

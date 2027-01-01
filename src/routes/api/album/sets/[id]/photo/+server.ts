@@ -7,13 +7,13 @@ import { announceSetPhoto } from '$lib/server/push';
 import { SetPhotoSchema } from '$lib/server/schemas';
 import { sendPhoto } from '$lib/server/sendPhoto';
 
-export const GET = endpoint({ allow: ['tracker', 'participant'] }, ({ params, request, url }) => {
+export const GET = endpoint({ allow: ['person', 'manager'] }, ({ params, request, url }) => {
 	const found = findSetPhoto(Number(params.id), url.searchParams.get('v') ?? '');
 	return found ? sendPhoto(found.photo, request, url) : notFound();
 });
 
 /** Everybody can add photos, also to a set of somebody else. */
-export const POST = endpoint({ allow: ['tracker', 'participant'], body: SetPhotoSchema }, ({ params, locals, body }) => {
+export const POST = endpoint({ allow: ['person', 'manager'], body: SetPhotoSchema }, ({ params, locals, body }) => {
 	const set = getPhotoSet(Number(params.id));
 	if (!set) return notFound();
 	// Sent before, but the phone never got the answer
@@ -25,7 +25,7 @@ export const POST = endpoint({ allow: ['tracker', 'participant'], body: SetPhoto
 	return json({ success: true }, { status: 201 });
 });
 
-export const DELETE = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals, url }) => {
+export const DELETE = endpoint({ allow: ['person', 'manager'] }, ({ params, locals, url }) => {
 	const set = getPhotoSet(Number(params.id));
 	const found = set && findSetPhoto(set.id, url.searchParams.get('v') ?? '');
 	const own = found && locals.personId !== undefined && found.person_id === locals.personId;

@@ -8,13 +8,14 @@
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
-	import GoalField from './GoalField.svelte';
-	import { addLogin } from '$lib/logins';
-	import { send } from './api';
+	import GoalField from '$lib/components/GoalField.svelte';
+	import { send } from '$lib/api';
+	import { formatDay } from '$lib/dates';
 
 	let { data }: { data: PageData } = $props();
 
 	type Person = PageData['people'][number];
+	type Activity = PageData['activity'][number];
 
 	const active = $derived(data.people.filter((p) => p.is_active));
 	const inactive = $derived(data.people.filter((p) => !p.is_active));
@@ -104,14 +105,41 @@
 		busy = false;
 	}
 
-	/** With the new PIN, so this needs no more rights than making one */
-	async function useHere(person: Person, pin: string) {
+	async function changeManager(person: Person, isManager: boolean) {
+		const self = person.id === page.data.me?.personId;
+		const question = isManager
+			? L(`${person.name} beheerder maken? ${person.name} ziet dan alle notities en statistieken, en kan logs, mensen en seizoenen wijzigen.`, `Make ${person.name} a manager? ${person.name} then sees all notes and statistics, and can change entries, people and seasons.`)
+			: self
+				? L('Stoppen als beheerder? Alleen een andere beheerder of de reserve-PIN kan je weer beheerder maken.', 'Stop being a manager? Only another manager or the reserve PIN can make you one again.')
+				: L(`${person.name} is dan geen beheerder meer, maar doet nog wel mee. Doorgaan?`, `${person.name} is then no longer a manager, but still takes part. Continue?`);
+		if (!confirm(question)) return;
 		busy = true;
 		error = null;
-		if ((await addLogin(pin)) !== 'ok') {
-			error = { personId: person.id, text: L('Inloggen is niet gelukt. Controleer je internet en probeer het opnieuw.', 'Logging in failed. Check your internet and try again.') };
-			busy = false;
+		const { ok } = await send('people/manager', 'POST', { personId: person.id, isManager });
+		if (ok && self && !isManager) return void (location.href = `${base}/`);
+		if (ok) {
+			editing = null;
+			await invalidateAll();
+		} else error = { personId: person.id, text: failedText() };
+		busy = false;
+	}
+
+	// Two quiet weeks is a good moment to ask how somebody is doing
+	const isQuiet = (days: number | null) => days !== null && days >= 14;
+
+	function lastLog({ lastEntry, daysSince, streak }: Activity): string {
+		if (!lastEntry) return L('Nog niets gelogd', 'Nothing logged yet');
+		if (daysSince === null) {
+			const date = formatDay(new Date(`${lastEntry}T12:00:00`), getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric' });
+			return L(`Laatste log: ${date}`, `Last entry: ${date}`);
 		}
+		const when =
+			daysSince === 0
+				? L('Vandaag nog gelogd', 'Logged today')
+				: daysSince === 1
+					? L('Gisteren nog gelogd', 'Logged yesterday')
+					: L(`Al ${daysSince} dagen niets gelogd`, `Nothing logged for ${daysSince} days`);
+		return streak > 1 ? when + L(`, ${streak} dagen op rij`, `, ${streak} days in a row`) : when;
 	}
 
 	function deactivate(person: Person) {
@@ -141,7 +169,7 @@
 </script>
 
 <section class="card p-4 sm:p-5">
-	<h2 class="text-lg font-bold">{L('Mensen', 'People')}</h2>
+	<h2 class="text-lg font-bold">{L('Wie doen er mee', 'Who takes part')}</h2>
 
 	<div class="mt-2 space-y-1 text-sm text-gray-700">
 		<p>{L('Met een eigen PIN kiest iemand zelf een sportdoel en logt zelf. Iedereen ziet elkaars foto’s in de feed en het album.', 'With their own PIN people choose their sporting goal and log their own entries. Everybody sees each other’s photos in the feed and the album.')}</p>
@@ -174,10 +202,14 @@
 				<div class="flex flex-wrap items-center gap-x-3 gap-y-2">
 					<span class="text-2xl"><Avatar name={person.name} emoji={person.emoji} /></span>
 					<div class="flex-1 min-w-0">
-						<h3 class="font-bold truncate">{person.name}</h3>
-						<p class="text-sm {hasPin(person.id) ? 'text-gray-600' : 'text-danger-600 font-medium'}">
-							{hasPin(person.id) ? L('Heeft een PIN', 'Has a PIN') : L('Geen PIN', 'No PIN')}
-						</p>
+						<h3 class="flex flex-wrap items-center gap-x-2">
+							<a href="{base}/person/{person.id}" class="min-w-0 truncate py-1 font-bold underline-offset-4 hover:underline">{person.name}</a>
+							{#if person.is_manager}<span class="rounded bg-brand-50 px-1.5 py-0.5 text-xs font-semibold text-brand-700">{L('Beheerder', 'Manager')}</span>{/if}
+						</h3>
+						{#if !hasPin(person.id)}<p class="text-sm text-danger-600 font-medium">{L('Geen PIN', 'No PIN')}</p>{/if}
+						{#each data.activity.filter((a) => a.personId === person.id) as activity}
+							<p class="text-sm {isQuiet(activity.daysSince) ? 'text-danger-600 font-medium' : 'text-gray-600'}">{lastLog(activity)}</p>
+						{/each}
 					</div>
 					{#if sporting && data.season}
 						<GoalField
@@ -206,13 +238,6 @@
 							</a>
 							<ShareButton text={pinMessage(person, newPin.pin)} variant="copy" />
 						</div>
-						<!-- Not for who keeps the board games: those are a surprise for the tracker too -->
-						{#if person.id !== data.boardGameKeeperId}
-							<div class="border-t pt-3">
-								<p class="text-sm text-gray-700">{L('Ben je dit zelf? Bewaar de PIN en log er hier meteen mee in. Je blijft ook tracker.', 'Is this you? Keep the PIN and log in with it here right away. You stay tracker too.')}</p>
-								<button type="button" disabled={busy} onclick={() => newPin && useHere(person, newPin.pin)} class="btn btn-quiet mt-2">{L('Dit ben ik', 'This is me')}</button>
-							</div>
-						{/if}
 					</div>
 				{/if}
 
@@ -238,6 +263,15 @@
 						<div class="flex flex-wrap gap-2">
 							<button type="submit" disabled={busy} class="btn btn-solid">{L('Opslaan', 'Save')}</button>
 							<button type="button" onclick={() => (editing = null)} class="btn btn-quiet">{L('Annuleren', 'Cancel')}</button>
+						</div>
+						<div class="border-t pt-3">
+							{#if !hasPin(person.id) && !person.is_manager}
+								<p class="text-sm text-gray-700">{L('Beheerder worden kan zodra er een eigen PIN is.', 'Becoming a manager is possible once there is a PIN.')}</p>
+							{:else}
+								<button type="button" disabled={busy} onclick={() => changeManager(person, !person.is_manager)} class="btn {person.is_manager ? 'btn-danger' : 'btn-quiet'}">
+									{person.is_manager ? L('Geen beheerder meer', 'No longer a manager') : L('Beheerder maken', 'Make manager')}
+								</button>
+							{/if}
 						</div>
 						<div class="flex flex-wrap gap-2 border-t pt-3">
 							{#if hasPin(person.id)}

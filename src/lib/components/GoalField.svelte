@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { L } from '$lib/stores/locale.svelte';
 	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
-	import { send } from './api';
+	import { send } from '$lib/api';
 
 	interface Props {
 		personId: number;

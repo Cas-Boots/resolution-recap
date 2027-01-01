@@ -40,7 +40,6 @@
 		void goto(`?tab=${tab}`, { replaceState: true, noScroll: true, keepFocus: true });
 	}
 
-	const isAdmin = $derived(page.data.role === 'admin');
 	const entries = $derived(data.entries ?? []);
 
 	const metricTotals = $derived.by(() => {
@@ -84,9 +83,9 @@
 </script>
 
 {#snippet back()}
-	<a href="{base}{isAdmin ? '/admin/people' : '/stats'}" class="on-field">
+	<a href="{base}/stats" class="on-field">
 		<ArrowLeft size={18} aria-hidden="true" />
-		<span class="max-sm:sr-only">{isAdmin ? L('Naar mensen', 'To people') : L('Naar de stand', 'To the standings')}</span>
+		<span class="max-sm:sr-only">{L('Naar de statistieken', 'To the statistics')}</span>
 	</a>
 {/snippet}
 
@@ -105,7 +104,7 @@
 
 {#if !data.season}
 	<PageHeader title={L('Geen seizoen', 'No season')} actions={back} />
-	<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+	<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 {:else if !data.person}
 	<PageHeader title={L('Niet gevonden', 'Not found')} subtitle={L('Deze persoon bestaat niet of doet niet meer mee.', 'This person does not exist or no longer takes part.')} actions={back} />
 	{@render otherPeople(L('Kies iemand anders', 'Pick someone else'))}
@@ -115,12 +114,10 @@
 	<PageHeader title={person.name} {person}>
 		{#snippet actions()}
 			{@render back()}
-			{#if data.role === 'tracker'}
 				<button type="button" class="on-field" aria-label={L('Delen via WhatsApp', 'Share on WhatsApp')} onclick={share}>
 					<Share2 size={18} aria-hidden="true" />
 					<span class="max-sm:sr-only">{getT().share}</span>
 				</button>
-			{/if}
 		{/snippet}
 
 		<div class="mt-4 flex items-end gap-3">
@@ -168,11 +165,9 @@
 				{metricTotals}
 				onShowInsights={() => select('insights')}
 			/>
-			{#if data.role === 'tracker'}
-				{#key `${person.id}-${season.id}`}
+			{#key `${person.id}-${season.id}`}
 					<PersonHistoryEditor {entries} metrics={data.metrics} {person} year={season.year} />
-				{/key}
-			{/if}
+			{/key}
 		{:else if activeTab === 'insights'}
 			<PersonInsightsTab
 				progress={!data.forecast}

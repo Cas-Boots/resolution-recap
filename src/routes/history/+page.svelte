@@ -39,7 +39,6 @@
 	seasonMenu={activeTab === 'predictions'}
 />
 
-{#if data.authorized}
 	<div class="space-y-5">
 		<Tabs {tabs} active={activeTab} onselect={select} label={L('Onderdelen van de geschiedenis', 'History sections')} />
 
@@ -55,7 +54,7 @@
 					onshowseasons={() => select('seasons')}
 				/>
 			{:else}
-				<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask the admin to start one.')}</p>
+				<p class="card p-6 text-gray-700">{L('Er is nog geen seizoen. Vraag de beheerder om er een te starten.', 'There is no season yet. Ask a manager to start one.')}</p>
 			{/if}
 		{:else if activeTab === 'seasons'}
 			<Seasons seasons={data.historicalSeasons} />
@@ -67,4 +66,3 @@
 			<Timeline seasons={data.historicalSeasons} />
 		{/if}
 	</div>
-{/if}

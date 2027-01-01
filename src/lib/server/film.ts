@@ -7,13 +7,16 @@ import { getPhotoSets } from './photoSets';
 import { toPosts } from './posts';
 
 /**
- * The tracker can look at any season, also to prepare the evening. The others get the film of last year
+ * Managers can look at any season, also to prepare the evening. The others get the film of last year
  * from 1 January on, so that New Year's Eve stays a surprise. Before 2027 the results were a secret.
  */
 export function filmSeason(locals: App.Locals, now = new Date()): Season | undefined {
-	if (locals.role === 'tracker') return getViewedSeason(locals);
 	const year = now.getFullYear() - 1;
-	return year >= 2027 ? getSeasonByYear(year) : undefined;
+	const lastYear = year >= 2027 ? getSeasonByYear(year) : undefined;
+	if (!locals.isManager) return lastYear;
+	// In January everybody wants to see last year again
+	const isJanuary = now.getMonth() === 0;
+	return (isJanuary && locals.viewSeasonId === undefined ? lastYear : undefined) ?? getViewedSeason(locals);
 }
 
 const dayOf = (year: number, date: string) => seasonDayOfYear(year, new Date(year, Number(date.slice(5, 7)) - 1, Number(date.slice(8)))) - 1;
@@ -37,7 +40,7 @@ export function getFilm(season: Season, locals: App.Locals, now = new Date()) {
 			sport: e.metric_id === sporting && e.tags ? canonicalSportTag(e.tags) : null,
 			cake: e.metric_id === cake
 		}));
-	const photos = toPosts(getAlbum(season.id, locals.role === 'tracker'), locals)
+	const photos = toPosts(getAlbum(season.id, locals.isManager), locals)
 		.filter((p) => !p.votedOut && names.has(p.person.name) && p.photos.length > 0)
 		.map((p) => ({ person: names.get(p.person.name)!, day: dayOf(year, p.entryDate), love: p.reactions.length + p.replies.length, post: p }))
 		.sort((a, b) => a.day - b.day);

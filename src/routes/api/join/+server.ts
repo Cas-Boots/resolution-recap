@@ -8,10 +8,12 @@ import { JoinSchema } from '$lib/server/schemas';
 export const POST = endpoint({ allow: 'everyone', body: JoinSchema }, ({ body, locals, cookies }) => {
 	const { token, personId } = body;
 	if (!isInviteToken(token)) return problem(403, 'Invalid invite');
-	if (!getActivePeople().some((p) => p.id === personId)) return problem(400, 'Unknown person');
-	if (getPersonIdsWithPin().includes(personId)) return problem(409, 'Already claimed');
+	const person = getActivePeople().find((p) => p.id === personId);
+	if (!person) return problem(400, 'Unknown person');
+	// Managers get a PIN from another manager: the link must not give more than taking part
+	if (person.is_manager || getPersonIdsWithPin().includes(personId)) return problem(409, 'Already claimed');
 
 	const pin = generatePersonPin(personId);
-	logIn(cookies, locals.sessions, { role: 'participant', personId, pinFingerprint: getPersonPinFingerprint(personId)! });
+	logIn(cookies, locals.sessions, { person: personId, fingerprint: getPersonPinFingerprint(personId)! });
 	return json({ pin }, { status: 201 });
 });
