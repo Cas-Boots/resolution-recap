@@ -4,7 +4,8 @@ import { localDateString } from '$lib/seasonRules';
 import { canonicalSportTag, findSport } from '$lib/sports';
 import { translations } from '$lib/i18n';
 import { isCake } from '$lib/metrics';
-import { getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
+import { getPhotoSet } from './photoSets';
+import { getAllPeople, getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
 
 // Long enough to undo an entry before everybody hears about it
 const DELAY_MS = 30_000;
@@ -114,6 +115,29 @@ export function announceVotedOut(entryId: number): void {
 			body: nl ? 'Hij telt niet meer mee. Bekijk hem in het album.' : 'It no longer counts. See it in the album.'
 		}), '/album').catch((e) => console.error('Push failed:', (e as Error).message));
 	}, DELAY_MS).unref();
+}
+
+const SET_DELAY_MS = 60_000;
+const adding = new Map<string, { count: number; timer: NodeJS.Timeout }>();
+
+/** Photos of a set come in one by one. One notification, a minute after the last. */
+export function announceSetPhoto(setId: number, personId: number | null): void {
+	const key = `${setId}-${personId}`;
+	const count = (adding.get(key)?.count ?? 0) + 1;
+	clearTimeout(adding.get(key)?.timer);
+	const timer = setTimeout(() => {
+		adding.delete(key);
+		const set = getPhotoSet(setId);
+		if (!set) return; // deleted in the meantime
+		const name = personId === null ? null : getAllPeople().find((p) => p.id === personId)?.name;
+		void deliver(getPushSubscriptions(personId), `set-${key}`, (nl) => ({
+			title: set.title,
+			body: nl
+				? `${count} ${count === 1 ? 'nieuwe foto' : 'nieuwe foto’s'} in het album${name ? ` van ${name}` : ''}.`
+				: `${count} new ${count === 1 ? 'photo' : 'photos'} in the album${name ? ` from ${name}` : ''}.`
+		}), '/album').catch((e) => console.error('Push failed:', (e as Error).message));
+	}, SET_DELAY_MS).unref();
+	adding.set(key, { count, timer });
 }
 
 export async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }, url = '/feed'): Promise<void> {

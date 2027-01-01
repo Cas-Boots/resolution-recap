@@ -11,6 +11,9 @@
 	import { postStories, postTitle } from '$lib/posts';
 	import { localDateString } from '$lib/seasonRules';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
+	import { setStories } from '$lib/photoSets';
+	import ImagePlus from '@lucide/svelte/icons/image-plus';
+	import SetForm from './SetForm.svelte';
 	import Download from '@lucide/svelte/icons/download';
 	import type { PageData } from './$types';
 
@@ -25,6 +28,24 @@
 	let limit = $state(PAGE);
 	let viewer: StoryViewer;
 	let error = $state('');
+
+	/** Photos of a moment; this many show before you open it */
+	const PREVIEW = 6;
+	let setViewer: StoryViewer;
+	let setForm: SetForm;
+	const sets = $derived(
+		loved || title ? [] : data.sets.filter((s) => person === null || s.person?.name === person || s.photos.some((p) => p.person?.name === person))
+	);
+	const fullDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+	const allSetStories = $derived(data.sets.flatMap((s) => setStories(s, fullDay(s.takenOn))));
+	const photoCount = (n: number) => L(`${n} ${n === 1 ? 'foto' : 'foto’s'}`, `${n} ${n === 1 ? 'photo' : 'photos'}`);
+
+	async function removeSetPhoto(id: number, photo: string) {
+		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
+		const res = await fetch(`${base}/api/album/sets/${id}/photo?v=${photo}`, { method: 'DELETE' }).catch(() => null);
+		error = res?.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
+		await invalidateAll();
+	}
 
 	const day = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
 	const posts = $derived(new Map(data.posts.map((p) => [p.id, p])));
@@ -62,17 +83,18 @@
 
 <PageHeader title={data.year ? `Album ${data.year}` : 'Album'} subtitle={L('Alle foto’s van het jaar, van iedereen.', 'All photos of the year, from everybody.')}>
 	{#snippet actions()}
-		{#if data.posts.length > 0}
+		{#if data.year}<button type="button" onclick={() => setForm.open()} class="on-field"><ImagePlus size={18} aria-hidden="true" /> {L('Foto’s toevoegen', 'Add photos')}</button>{/if}
+		{#if data.posts.length + data.sets.length > 0}
 			<a href="{base}/api/album/download" download class="on-field"><Download size={18} aria-hidden="true" /> {L('Alles downloaden', 'Download all')}</a>
 		{/if}
 	{/snippet}
 </PageHeader>
 
-{#if data.posts.length === 0}
+{#if data.posts.length + data.sets.length === 0}
 	<div class="card p-6 text-center">
 		<p class="text-4xl" aria-hidden="true">📸</p>
 		<h2 class="mt-2 text-xl font-extrabold">{L('Het album is nog leeg', 'The album is still empty')}</h2>
-		<p class="mt-1 text-gray-700">{L('Elke foto die iemand logt, komt hier te staan.', 'Every photo that somebody logs will appear here.')}</p>
+		<p class="mt-1 text-gray-700">{L('Elke foto die iemand logt, komt hier te staan. Je kunt ook foto’s van een feest of weekend toevoegen.', 'Every photo that somebody logs will appear here. You can also add photos of a party or weekend.')}</p>
 	</div>
 {:else}
 	<div class="space-y-6">
@@ -101,6 +123,29 @@
 			</div>
 		</div>
 
+		{#each sets as set (set.id)}
+			{@const items = setStories(set, '')}
+			<section class="card p-4" aria-labelledby="set-{set.id}">
+				<h2 id="set-{set.id}" class="break-words text-xl font-extrabold">{set.title}</h2>
+				<p class="text-gray-600">{fullDay(set.takenOn)}, {photoCount(items.length)}{#if set.person}, {L('van', 'by')} {set.person.name}{/if}</p>
+				{#if set.text}<p class="mt-2 whitespace-pre-line break-words">{set.text}</p>{/if}
+				{#if items.length > 0}
+					<ul class="mt-3 grid grid-cols-3 gap-1">
+						{#each items.slice(0, PREVIEW) as s, i (s.src)}
+							{@const more = i === PREVIEW - 1 ? items.length - PREVIEW : 0}
+							<li>
+								<button type="button" class="photo" onclick={() => setViewer.play([set.id], s.photo)} aria-label={more > 0 ? L(`${s.alt} en nog ${more}`, `${s.alt} and ${more} more`) : s.alt}>
+									<img src={s.small} alt="" loading="lazy" decoding="async" width="360" height="360" />
+									{#if more > 0}<b aria-hidden="true">+{more}</b>{/if}
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
+				<button type="button" onclick={() => setForm.open(set)} class="mt-2 min-h-11 font-semibold underline underline-offset-4">{set.editable ? L('Foto’s toevoegen of wijzigen', 'Add photos or edit') : L('Jouw foto’s toevoegen', 'Add your photos')}</button>
+			</section>
+		{/each}
+
 		{#each months as [month, items] (month)}
 			<section>
 				<h2 class="mb-2 text-xl font-extrabold first-letter:uppercase">{monthName(month)}</h2>
@@ -116,7 +161,7 @@
 				</ul>
 			</section>
 		{:else}
-			<p class="card p-6 text-gray-700">{loved ? L('Nog niemand heeft op deze foto’s gereageerd.', 'Nobody has reacted to these photos yet.') : L('Hier zijn nog geen foto’s van.', 'There are no photos of this yet.')}</p>
+			{#if sets.length === 0}<p class="card p-6 text-gray-700">{loved ? L('Nog niemand heeft op deze foto’s gereageerd.', 'Nobody has reacted to these photos yet.') : L('Hier zijn nog geen foto’s van.', 'There are no photos of this yet.')}</p>{/if}
 		{/each}
 
 		{#if stories.length > limit}
@@ -124,6 +169,19 @@
 		{/if}
 	</div>
 {/if}
+
+<SetForm bind:this={setForm} />
+
+<StoryViewer bind:this={setViewer} stories={allSetStories} onseen={() => {}} album>
+	{#snippet reactions(story)}
+		{@const set = data.sets.find((s) => s.id === story.id)}
+		{#if set?.text}<p class="max-h-24 overflow-y-auto whitespace-pre-line break-words">{set.text}</p>{/if}
+		{#if set?.photos.find((p) => p.v === story.photo)?.removable}
+			<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removeSetPhoto(story.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>
+			{#if error}<p role="alert" class="font-semibold text-gold">{error}</p>{/if}
+		{/if}
+	{/snippet}
+</StoryViewer>
 
 <StoryViewer bind:this={viewer} {stories} onseen={() => {}} album>
 	{#snippet reactions(story)}
@@ -152,6 +210,15 @@
 		width: 100%;
 		height: 100%;
 		object-fit: cover;
+	}
+	.photo b {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		background: rgb(5 20 14 / 0.6);
+		color: #fff;
+		font-size: 1.5rem;
 	}
 	.photo span {
 		position: absolute;

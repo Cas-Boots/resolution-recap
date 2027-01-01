@@ -3,6 +3,7 @@ import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
 import { canonicalSportTag } from '$lib/sports';
 import type { Log } from '$lib/yearStory';
 import { getActiveMetrics, getActivePeople, getAlbum, getCountedEntries, getGoalsForSeason, getSeasonByYear, getViewedSeason, type Season } from './db';
+import { getPhotoSets } from './photoSets';
 import { toPosts } from './posts';
 import { sportingMetric } from './standings';
 
@@ -48,7 +49,9 @@ export function getFilm(season: Season, locals: App.Locals, now = new Date()) {
 		days: now.getFullYear() === year ? seasonDayOfYear(year, now) : daysInYear(year),
 		people: people.map((p) => ({ name: p.name, emoji: p.emoji, goal: goals.find((g) => g.person_id === p.id)?.target ?? null })),
 		logs,
-		photos
+		photos,
+		// Oldest first, like the rest of the film
+		sets: getPhotoSets(season.id, locals).filter((s) => s.photos.length > 0).reverse()
 	};
 }
 
