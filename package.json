@@ -47,7 +47,7 @@
 		"@fontsource-variable/archivo": "^6.0.2",
 		"@lucide/svelte": "^1.98.0",
 		"aws4fetch": "^1.0.20",
-		"better-sqlite3": "^12.5.0",
+		"better-sqlite3": "^13.2.0",
 		"leaflet": "^1.9.4",
 		"sharp": "^0.35.6",
 		"valibot": "^1.4.0",
