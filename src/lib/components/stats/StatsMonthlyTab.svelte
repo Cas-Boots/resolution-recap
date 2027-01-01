@@ -1,9 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { isCake } from '#lib/metrics.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
-	import { heatClass, metricTitle, monthName, rankPeople, type StatsData } from './stats';
+	import { heatClass, metricLabel, monthName, rankPeople, type StatsData } from './stats';
 
 	let { data, finished }: { data: StatsData; finished: boolean } = $props();
 
@@ -31,7 +32,7 @@
 <MetricChips metrics={data.metrics} bind:selected={metricId} />
 
 <section class="card p-4 sm:p-6">
-	<h2 class="text-lg font-bold">{metricTitle(metric)} {L('per maand', 'by month')}</h2>
+	<h2 class="text-lg font-bold"><ActivityIcon {metric} /> {metricLabel(metric)} {L('per maand', 'by month')}</h2>
 	{#if best.length === 1 && monthCount > 1}
 		<p class="text-gray-600">
 			{L(

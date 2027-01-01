@@ -1,4 +1,5 @@
 import { localDateString } from '#lib/seasonRules.ts';
+import { canonicalSportTag, favouriteSports, isListedSport } from '#lib/sports.ts';
 import { db } from './connection';
 import type { Entry, EntryAudit, EntryWithNames } from './types';
 
@@ -70,6 +71,22 @@ export function getEntriesForPerson(seasonId: number, personId: number, limit = 
 		ORDER BY e.entry_date DESC, e.created_at DESC
 		LIMIT ?
 	`).all(seasonId, personId, limit) as EntryWithNames[];
+}
+
+/** Per person the sports to offer first, from everybody's logs of this and last year. */
+export function getSportTiles(today = localDateString()): (personId: number) => string[] {
+	const logs = db.prepare(`
+		SELECT e.person_id AS person, e.tags AS tag, e.entry_date AS date
+		FROM entries e JOIN metrics m ON m.id = e.metric_id
+		WHERE m.name = 'Sporting' COLLATE NOCASE AND e.deleted_at IS NULL AND e.tags IS NOT NULL AND e.entry_date >= ?
+	`).all(`${Number(today.slice(0, 4)) - 1}-01-01`) as { person: number; tag: string; date: string }[];
+	const counts = new Map<string, number>();
+	for (const { tag } of logs) {
+		const sport = canonicalSportTag(tag);
+		if (sport !== 'other' && isListedSport(sport)) counts.set(sport, (counts.get(sport) ?? 0) + 1);
+	}
+	const group = [...counts].sort((a, b) => b[1] - a[1]).map(([sport]) => sport);
+	return (personId) => favouriteSports(logs.filter((l) => l.person === personId), today, group);
 }
 
 export function checkDuplicateEntry(seasonId: number, personId: number, metricId: number, entryDate: string): EntryWithNames | null {

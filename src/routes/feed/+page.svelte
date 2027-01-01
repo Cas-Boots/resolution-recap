@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { callApi } from '#lib/api.ts';
 	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
@@ -9,7 +10,7 @@
 	import StoryViewer from '#lib/components/StoryViewer.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { FEED_DAYS } from '#lib/feed.ts';
-	import { postStories, postTitle } from '#lib/posts.ts';
+	import { postIcon, postStories, postTitle } from '#lib/posts.ts';
 	import { localDateString } from '#lib/seasonRules.ts';
 	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
@@ -150,7 +151,7 @@
 				<span class="text-3xl leading-none"><Avatar name={post.person.name} emoji={post.person.emoji} size="2.75rem" /></span>
 				<div class="min-w-0 flex-1">
 					<h2 class="truncate text-lg font-extrabold leading-tight">{post.person.name}</h2>
-					<p class="text-gray-700">{postTitle(post)} {otherDay(post)}</p>
+					<p class="text-gray-700"><ActivityIcon {...postIcon(post)} /> {postTitle(post)} {otherDay(post)}</p>
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>

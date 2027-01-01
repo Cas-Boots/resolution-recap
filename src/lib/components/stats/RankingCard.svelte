@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { resolve } from '$app/paths';
 	import ImageIcon from '@lucide/svelte/icons/image';
@@ -7,7 +8,7 @@
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import ShareButton from '#lib/components/ShareButton.svelte';
 	import Tally from '#lib/components/Tally.svelte';
-	import { metricLabel, metricTitle, times, type Metric, type RankRow } from './stats';
+	import { metricLabel, times, type Metric, type RankRow } from './stats';
 	import { shareRankingImage } from './shareImage';
 
 	interface Props {
@@ -56,7 +57,7 @@
 
 <section class="card overflow-hidden" aria-labelledby="ranking-{metric.id}">
 	<div class="flex items-baseline justify-between gap-3 px-4 pt-4 pb-3">
-		<h2 id="ranking-{metric.id}" class="text-lg font-bold">{metricTitle(metric)}</h2>
+		<h2 id="ranking-{metric.id}" class="text-lg font-bold"><ActivityIcon {metric} /> {metricLabel(metric)}</h2>
 		<p class="text-sm text-gray-600 whitespace-nowrap">{L(`samen ${times(total)}`, `${times(total)} in total`)}</p>
 	</div>
 

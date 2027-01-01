@@ -125,9 +125,15 @@ Every total, streak or ranking must read from the view `counted_entries`, not fr
 
 `SPORTS` in `src/lib/sports.ts` is the fixed list. A sport somebody types in goes to `custom_sports` and works right away: its `value` is the entry's tag. A manager sorts it out on `/admin/sports`: approve it (then everybody can choose it) or merge it into another sport (its entries are changed). `findSport()` knows both kinds, `groupedSports()` only lists approved ones. Custom sports have no translation, so always write `t.sports[s.translationKey] ?? s.englishLabel`.
 
+### Sport Icons
+
+Show a sport or metric with `<ActivityIcon sport={tag} metric={metric} />`, never with its emoji. Every sport has its own 3D picture in `src/lib/sport-icons/<value>.webp` (384 px, transparent, as they are photo stickers too); a new one in `SPORTS` needs one too, and a test checks it. The emoji are still there for plain text: notifications, shared messages and the text labels on photos. Lists in a `<select>` show only the name. For added sports and metrics the chosen emoji decides the picture (`BY_EMOJI` in `src/lib/sportIcons.ts`), and an emoji without one is shown itself.
+
+The pictures and the app icon are modelled in code, so they stay one family: `scripts/icons/models.py` has the objects, `people.py` the figures (`person()` takes the joints), `kit.py` the shapes, light and camera. `python scripts/icons/render.py padel` renders one again (Python 3.13, `pip install bpy pillow`). Draw the sport being done when the gear alone does not say which sport it is, and look at it at 44 px, on white and on dark. The app icon (`app`) shows the tally mark on a die, with a pawn, as board games are the theme of 2027; what matters must stay inside the circle that Android cuts out of `icon-maskable.png`.
+
 ### Log Screen
 
-`/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Text on the photo that names one sport (`sportInText()`, a word list) chooses it, unless one was tapped. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
+`/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `getSportTiles()` (also used for the tracker's pickers): only what this person did this and last year, recent logs weighing more (sports of the group only for who has hardly logged); test on real logs before changing `favouriteSports()`, the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Text on the photo that names one sport (`sportInText()`, a word list) chooses it, and so does the first sport sticker (`Item.sticker`, the same pictures as the icons, also for cake), unless one was tapped. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
 
 ### Board Games
 
@@ -167,7 +173,7 @@ A new version never reloads the page by itself, because somebody may be taking a
 
 ### Sports & Metrics
 
-`src/lib/sports.ts` defines the canonical sport type list, emoji map, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.
+`src/lib/sports.ts` defines the canonical sport type list, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.
 
 ### i18n
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import type { PageData } from './$types';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { L } from '#lib/stores/locale.svelte.ts';
@@ -43,7 +44,7 @@
 							<SportCard {sport} ondone={(text) => { message = text; editing = null; }} oncancel={() => (editing = null)} />
 						{:else}
 							<div class="flex items-center gap-3">
-								<span class="text-2xl" aria-hidden="true">{sport.emoji}</span>
+								<ActivityIcon sport={sport.value} size="2rem" />
 								<div class="min-w-0 flex-1">
 									<h3 class="truncate font-semibold">{sport.name}</h3>
 									<p class="text-sm text-gray-600">{sport.count} {L(sport.count === 1 ? 'log' : 'logs', sport.count === 1 ? 'entry' : 'entries')}</p>

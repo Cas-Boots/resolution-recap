@@ -1,38 +1,32 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { getT, L } from '#lib/stores/locale.svelte.ts';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
+	import { favouriteSports, findSport, groupedSports, isListedSport, sportGroupNl } from '#lib/sports.ts';
 	import NewSport from './NewSport.svelte';
 
 	interface Props {
 		/** Value of the chosen sport, or '' */
 		sport: string;
-		/** Sports this person logged before, most recent first */
-		recent?: string[];
+		/** Sports this person most likely did, from getSportTiles() */
+		favourites?: string[];
 	}
 
-	let { sport = $bindable(), recent = [] }: Props = $props();
+	let { sport = $bindable(), favourites = favouriteSports([], '') }: Props = $props();
 
-	const COMMON = ['gym', 'running', 'cycling', 'swimming', 'tennis', 'football'];
 	const t = $derived(getT());
 	let newSport: NewSport;
 
-	// Six taps away at most: this person's own sports first, then the usual ones
-	const shortcuts = $derived(
-		[...new Set([...recent.map(canonicalSportTag), ...COMMON])]
-			.map((tag) => findSport(tag))
-			.filter((s) => s !== undefined && s.value !== 'other')
-			.slice(0, 6)
-	);
-	const inShortcuts = $derived(shortcuts.some((s) => s!.value === sport));
+	const shortcuts = $derived(favourites.flatMap((value) => findSport(value) ?? []).slice(0, 6));
+	const inShortcuts = $derived(shortcuts.some((s) => s.value === sport));
 </script>
 
 <fieldset>
 	<legend class="font-semibold mb-2">{t.log.sport}</legend>
 	<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
-		{#each shortcuts as s (s!.value)}
-			<button type="button" class="chip" aria-pressed={sport === s!.value} onclick={() => (sport = s!.value)}>
-				<span aria-hidden="true">{s!.emoji}</span>
-				<span class="truncate">{t.sports[s!.translationKey] ?? s!.englishLabel}</span>
+		{#each shortcuts as s (s.value)}
+			<button type="button" class="chip" aria-pressed={sport === s.value} onclick={() => (sport = s.value)}>
+				<ActivityIcon sport={s.value} size="2.4rem" />
+				<span class="truncate">{t.sports[s.translationKey] ?? s.englishLabel}</span>
 			</button>
 		{/each}
 	</div>
@@ -54,7 +48,7 @@
 		{#each groupedSports() as group}
 			<optgroup label={L(sportGroupNl(group.label), group.label)}>
 				{#each group.sports as s}
-					<option value={s.value}>{s.emoji} {t.sports[s.translationKey] ?? s.englishLabel}</option>
+					<option value={s.value}>{t.sports[s.translationKey] ?? s.englishLabel}</option>
 				{/each}
 			</optgroup>
 		{/each}

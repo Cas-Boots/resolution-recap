@@ -369,8 +369,9 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 
 // Get sport totals summary
 export interface SportTotals {
+	/** English name */
 	tag: string;
-	emoji: string;
+	value: string;
 	total: number;
 	percentage: number;
 }
@@ -429,16 +430,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 
 	const grandTotal = Array.from(totalsByTag.values()).reduce((sum, value) => sum + value, 0);
 	
-	// Build sport emoji/display-name maps from the shared source of truth
-	const sportEmojis: Record<string, string> = {
-		...Object.fromEntries(allSports().map(s => [s.value, s.emoji])),
-		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
-			const sport = SPORTS.find(s => s.value === canonical);
-			return [alias, sport?.emoji ?? '🏃'];
-		})),
-		...Object.fromEntries(Object.entries(LEGACY_SPORT_DISPLAY).map(([k, v]) => [k, v.emoji])),
-	};
-
+	// Build a display-name map from the shared source of truth
 	const sportDisplayNames: Record<string, string> = {
 		...Object.fromEntries(allSports().map(s => [s.value, s.englishLabel])),
 		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
@@ -452,7 +444,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 		.sort(([, totalA], [, totalB]) => totalB - totalA)
 		.map(([tag, total]) => ({
 			tag: sportDisplayNames[tag] || tag.charAt(0).toUpperCase() + tag.slice(1),
-			emoji: sportEmojis[tag] || '🏃',
+			value: tag,
 			total,
 			percentage: grandTotal > 0 ? Math.round((total / grandTotal) * 100) : 0
 		}));

@@ -51,7 +51,7 @@
 
 	const day = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
 	const posts = $derived(new Map(data.posts.map((p) => [p.id, p])));
-	const titles = $derived([...new Set(data.posts.map(postTitle))].sort((a, b) => a.replace(/^\S+ /, '').localeCompare(b.replace(/^\S+ /, ''))));
+	const titles = $derived([...new Set(data.posts.map(postTitle))].sort((a, b) => a.localeCompare(b)));
 	const matching = $derived(data.posts.filter((p) => (person === null || p.person.name === person) && (!title || postTitle(p) === title)));
 	const love = (p: PageData['posts'][number]) => p.reactions.length + p.replies.length;
 	const shown = $derived(loved ? matching.filter((p) => love(p) > 0).sort((a, b) => love(b) - love(a)) : matching);

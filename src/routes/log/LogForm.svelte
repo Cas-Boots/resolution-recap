@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { callApi } from '#lib/api.ts';
 	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { goto, refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
@@ -8,7 +9,8 @@
 	import { translateMetric } from '#lib/i18n.ts';
 	import { isCake, metricEmoji } from '#lib/metrics.ts';
 	import { localDateString, photoRequired } from '#lib/seasonRules.ts';
-	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '#lib/sports.ts';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, SPORTS, type SportEntry } from '#lib/sports.ts';
+	import { cakeIcon, sportIcon } from '#lib/sportIcons.ts';
 	import { sportInText } from '#lib/sportText.ts';
 	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '#lib/stores/offlineQueue.svelte.ts';
@@ -41,7 +43,7 @@
 	const sports = $derived(data.sportTiles.flatMap((value) => findSport(value) ?? []));
 	const others = $derived(data.metrics.filter((m) => m.id !== data.sportingMetricId));
 	const otherSport = $derived(
-		choice?.sport && !data.sportTiles.includes(choice.sport) ? { emoji: findSport(choice.sport)?.emoji ?? '🏅' } : null
+		choice?.sport && !data.sportTiles.includes(choice.sport) ? choice.sport : null
 	);
 	const sportName = (s: SportEntry) => t.sports[s.translationKey] ?? s.englishLabel;
 	/** Without the part in brackets, which does not fit on a tile */
@@ -62,12 +64,12 @@
 		return metric ? metricEmoji(metric.name, metric.emoji) : '';
 	});
 
-	/** The sport comes from the text on the photo, so other text may change it */
-	let fromText = $state(false);
+	/** The choice comes from a sticker or text on the photo, so another one may change it */
+	let fromPhoto = $state(false);
 
 	function choose(metricId: number, sport = '') {
 		choice = { metricId, sport };
-		fromText = false;
+		fromPhoto = false;
 		error = '';
 		done = null;
 	}
@@ -192,15 +194,33 @@
 		const left = shots[at];
 		if (left) void renderPhoto(left.photo, left.edits).then((made) => (left.thumbnail = made)).catch(() => {});
 	}
-	// "Lekker gepadeld" on the photo: then it was padel. What was tapped always wins.
-	const written = $derived(sportInText(shots.map((s) => textOf(s.edits, MAX_CAPTION)).join(' ')));
+	const cake = $derived(others.find((m) => isCake(m.name)));
+	/** Our own pictures to stick on the photo: what was chosen and your usual sports first */
+	const stickers = $derived.by(() => {
+		const first = [choice?.sport, ...data.sportTiles].flatMap((value) => (value && findSport(value)?.value) || []);
+		const list = [...new Set([...first, ...SPORTS.map((s) => s.value)])].flatMap((value) => {
+			const icon = sportIcon(value);
+			return 'src' in icon ? [{ tag: value, name: shortName(findSport(value)!), src: icon.src }] : [];
+		});
+		// On the first row, as it is logged often too
+		if (cake) list.splice(3, 0, { tag: 'cake', name: L('Taart', 'Cake'), src: cakeIcon });
+		return list;
+	});
+	// A padel sticker or "Lekker gepadeld" on the photo: then it was padel. What was tapped always wins.
+	const hint = $derived.by<Choice | null>(() => {
+		const tag = shots.flatMap((s) => s.edits.items).find((i) => i.sticker)?.sticker?.tag;
+		if (tag === 'cake') return cake ? { metricId: cake.id, sport: '' } : null;
+		const sport = tag ?? sportInText(shots.map((s) => textOf(s.edits, MAX_CAPTION)).join(' '));
+		return sport && data.sportingMetricId !== null ? { metricId: data.sportingMetricId, sport } : null;
+	});
+	const hintKey = $derived(hint && `${hint.metricId} ${hint.sport}`);
 	$effect(() => {
-		const sport = written;
+		void hintKey; // only when it changes, not on every move of a sticker
 		untrack(() => {
-			if (data.sportingMetricId === null || (choice && !fromText)) return;
-			if (sport) choice = { metricId: data.sportingMetricId, sport };
-			else if (fromText) choice = null;
-			fromText = !!sport;
+			if (choice && !fromPhoto) return;
+			if (hint) choice = hint;
+			else if (fromPhoto) choice = null;
+			fromPhoto = !!hint;
 		});
 	});
 	const photoTip = $derived.by(() => {
@@ -237,7 +257,7 @@
 			if (!result.offline) await refreshAll();
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
-			fromText = false;
+			fromPhoto = false;
 			shots = [];
 			at = 0;
 			day = maxDay;
@@ -266,7 +286,7 @@
 				await refreshAll();
 			}
 			({ choice, day } = last);
-			fromText = false;
+			fromPhoto = false;
 			shots = last.shots;
 			at = 0;
 			dayChosen = true;
@@ -338,7 +358,7 @@
 		<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
 		{#each groupedSports() as group}
 			<optgroup label={L(sportGroupNl(group.label), group.label)}>
-				{#each group.sports as s}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
+				{#each group.sports as s}<option value={s.value}>{sportName(s)}</option>{/each}
 			</optgroup>
 		{/each}
 	</select>
@@ -351,14 +371,14 @@
 			{#if data.sportingMetricId !== null}
 				{#each sports as s (s.value)}
 					<button type="button" class="tile" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>
-						<span class="emoji" aria-hidden="true">{s.emoji}</span>
+						<ActivityIcon sport={s.value} size="3.75rem" />
 						<span class="name">{shortName(s)}</span>
 					</button>
 				{/each}
 				<!-- The phone's own list opens with one tap: the select lies invisibly on top of the tile -->
 				<div class={['tile other', { on: otherSport }]}>
 					{#if otherSport}
-						<span class="emoji" aria-hidden="true">{otherSport.emoji}</span>
+						<ActivityIcon sport={otherSport} size="3.75rem" />
 						<span class="name" aria-hidden="true">{choiceName}</span>
 					{:else}
 						<Plus size={28} aria-hidden="true" />
@@ -374,7 +394,7 @@
 					aria-pressed={choice?.metricId === metric.id}
 					onclick={() => choose(metric.id)}
 				>
-					<span class="emoji" aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
+					<ActivityIcon {metric} size="3.75rem" />
 					<span class="name">{translateMetric(metric.name, getLocale(), metric.name_nl)}</span>
 				</button>
 			{/each}
@@ -472,7 +492,7 @@
 	<div class="stage">
 		{#if shot}
 			<!-- The fallback is only used while the editor of a removed photo closes -->
-			{#key shot.id}<PhotoEditor photo={shot.photo} bind:this={editor} bind:edits={() => shots[at]?.edits ?? noEdits(), (edits) => shots[at] && (shots[at].edits = edits)} labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(shot.takenAt ? [`🕒 ${shot.takenAt}`] : []), `📅 ${dayName}`]} />{/key}
+			{#key shot.id}<PhotoEditor photo={shot.photo} bind:this={editor} bind:edits={() => shots[at]?.edits ?? noEdits(), (edits) => shots[at] && (shots[at].edits = edits)} labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(shot.takenAt ? [`🕒 ${shot.takenAt}`] : []), `📅 ${dayName}`]} {stickers} />{/key}
 		{/if}
 	</div>
 	<div class="foot">
@@ -492,14 +512,15 @@
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
 				{#each sports as s (s.value)}
-					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>{s.emoji} {shortName(s)}</button>
+					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="2.4rem" /> {shortName(s)}</button>
 				{/each}
 				{#each others as metric (metric.id)}
-					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}>{metricEmoji(metric.name, metric.emoji)} {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
+					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="2.4rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
 				{/each}
 				{#if data.sportingMetricId !== null}
 					<div class={['pick-other', { on: otherSport }]}>
-						<span aria-hidden="true">{otherSport ? `${otherSport.emoji} ${choiceName}` : L('Andere sport', 'Other sport')}</span>
+						{#if otherSport}<ActivityIcon sport={otherSport} size="2.4rem" />{/if}
+						<span aria-hidden="true">{otherSport ? choiceName : L('Andere sport', 'Other sport')}</span>
 						{@render otherSelect()}
 					</div>
 				{/if}
@@ -508,7 +529,7 @@
 		{#if shot?.dark}
 			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
-			{#if fromText}<p role="status" class="font-semibold">{L(`${choiceName}, want dat staat op je foto.`, `${choiceName}, because your photo says so.`)}</p>{/if}
+			{#if fromPhoto}<p role="status" class="font-semibold">{L(`${choiceName}, want dat staat op je foto.`, `${choiceName}, because your photo says so.`)}</p>{/if}
 			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
 			<p>{shots.length > 1 ? L('Iedereen ziet deze foto’s in de feed en het album.', 'Everybody sees these photos in the feed and the album.') : L('Iedereen ziet deze foto in de feed en het album.', 'Everybody sees this photo in the feed and the album.')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
 		{/if}
@@ -551,10 +572,6 @@
 	}
 	.tile:active {
 		background: var(--color-gray-100);
-	}
-	.tile .emoji {
-		font-size: 1.85rem;
-		line-height: 1;
 	}
 	.tile .name {
 		max-width: 100%;
@@ -647,6 +664,7 @@
 		display: flex;
 		flex: none;
 		align-items: center;
+		gap: 0.4rem;
 		min-height: 2.75rem;
 		padding-inline: 0.85rem;
 		border: 2px solid rgb(255 255 255 / 0.4);

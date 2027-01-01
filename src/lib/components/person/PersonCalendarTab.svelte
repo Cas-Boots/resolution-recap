@@ -1,9 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import type { EntryWithNames, Metric } from '#lib/server/db/index.ts';
 	import X from '@lucide/svelte/icons/x';
 	import { getLocale, L } from '#lib/stores/locale.svelte.ts';
 	import { translateMetric } from '#lib/i18n.ts';
-	import { isCake, metricEmoji } from '#lib/metrics.ts';
+	import { isCake } from '#lib/metrics.ts';
 	import { daysInYear } from '#lib/seasonRules.ts';
 	import { day, firstTag, monthName, sport, weekdayName } from './text';
 
@@ -55,9 +56,9 @@
 
 	function describe(entry: EntryWithNames): string {
 		const tag = firstTag(entry.tags);
-		if (tag) return `${sport(tag).emoji} ${sport(tag).name}`;
+		if (tag) return sport(tag).name;
 		const metric = metrics.find((m) => m.id === entry.metric_id);
-		return `${metricEmoji(entry.metric_name, metric?.emoji)} ${metric ? metricName(metric) : entry.metric_name}`;
+		return metric ? metricName(metric) : entry.metric_name;
 	}
 </script>
 
@@ -129,7 +130,7 @@
 			{#each openDays as [date, list] (date)}
 				<li class="flex gap-4 py-2.5">
 					<span class="w-14 shrink-0 text-gray-600">{weekdayName((new Date(`${date}T00:00:00Z`).getUTCDay() + 6) % 7)} {day(date, { day: 'numeric' })}</span>
-					<span class="flex flex-wrap gap-x-4 gap-y-1 text-gray-900">{#each list as entry (entry.id)}<span>{describe(entry)}</span>{/each}</span>
+					<span class="flex flex-wrap gap-x-4 gap-y-1 text-gray-900">{#each list as entry (entry.id)}<span><ActivityIcon sport={firstTag(entry.tags)} metric={{ name: entry.metric_name, emoji: metrics.find((m) => m.id === entry.metric_id)?.emoji }} /> {describe(entry)}</span>{/each}</span>
 				</li>
 			{/each}
 		</ul>

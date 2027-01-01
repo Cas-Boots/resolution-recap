@@ -1,10 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { resolve } from '$app/paths';
-	import { metricEmoji } from '#lib/metrics.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
-	import { days, formatDate, joinNames, metricLabel, metricTitle, monthName, weekdayName, type StatsData } from './stats';
+	import { days, formatDate, joinNames, metricLabel, monthName, weekdayName, type StatsData } from './stats';
 
 	let { data, finished }: { data: StatsData; finished: boolean } = $props();
 
@@ -59,7 +59,7 @@
 			{#each data.streakWarnings as warning}
 				<li class="flex justify-between gap-3 py-2">
 					<span class="font-semibold"><Avatar name={warning.person_name} emoji={warning.person_emoji} /> {warning.person_name}</span>
-					<span class="text-gray-600">{metricEmoji(warning.metric_name, warning.metric_emoji)} {days(warning.current_streak)}</span>
+					<span class="text-gray-600"><ActivityIcon metric={{ name: warning.metric_name, emoji: warning.metric_emoji }} /> {days(warning.current_streak)}</span>
 				</li>
 			{/each}
 		</ul>
@@ -70,7 +70,7 @@
 
 {#if active.length === 0}
 	<section class="card p-6">
-		<h2 class="text-lg font-bold">{metricTitle(metric)}</h2>
+		<h2 class="text-lg font-bold"><ActivityIcon {metric} /> {metricLabel(metric)}</h2>
 		<p class="mt-1 text-gray-600">{L('Hier is dit jaar nog niets voor gelogd.', 'Nothing logged for this yet this year.')}</p>
 	</section>
 {:else}

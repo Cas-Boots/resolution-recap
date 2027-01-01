@@ -1,11 +1,12 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { resolve } from '$app/paths';
 	import { daysInYear, seasonDayOfYear } from '#lib/seasonRules.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import { isCake } from '#lib/metrics.ts';
 	import ProgressChart from './ProgressChart.svelte';
-	import { joinNames, metricTitle, parseDate, rankPeople, type StatsData } from './stats';
+	import { joinNames, metricLabel, parseDate, rankPeople, type StatsData } from './stats';
 
 	let { data, finished }: { data: StatsData; finished: boolean } = $props();
 
@@ -60,7 +61,7 @@
 
 {#each groups as { metric, rows, without, reached, scale } (metric.id)}
 	<section class="card p-4 sm:p-6">
-		<h2 class="text-lg font-bold">{metricTitle(metric)}</h2>
+		<h2 class="text-lg font-bold"><ActivityIcon {metric} /> {metricLabel(metric)}</h2>
 		<p class="text-gray-600">
 			{#if finished}
 				{L(

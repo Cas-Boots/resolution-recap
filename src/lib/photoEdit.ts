@@ -10,6 +10,8 @@ export interface Item {
 	/** As typed, without the wrapping */
 	text: string;
 	look: 'emoji' | 'plain' | 'neon' | 'box' | 'bar';
+	/** An emoji with a picture of our own: what it stands for (a sport, or `cake`), and the URL. `text` is its name */
+	sticker?: { tag: string; src: string };
 	color: string;
 	/** Centre, 0 to 1 */
 	x: number;
@@ -42,6 +44,8 @@ export const inkOn = (color: string) => (color === '#ffffff' || color === '#f5c4
 // Sizes as a share of the photo's width
 export const TEXT_SIZE = 0.075;
 export const EMOJI_SIZE = 0.2;
+/** Blur of the shadow under our own stickers, in their own size */
+export const STICKER_SHADOW = 0.06;
 export const LINE_HEIGHT = 1.25;
 export const STROKES = [0.007, 0.014, 0.035];
 /** Glow around neon text, in text sizes */
@@ -139,7 +143,12 @@ export function wrapText(text: string): string[] {
 	return lines;
 }
 
-function drawItem(context: CanvasRenderingContext2D, item: Item, width: number, height: number): void {
+async function drawItem(context: CanvasRenderingContext2D, item: Item, width: number, height: number): Promise<void> {
+	const picture = new Image();
+	if (item.sticker) {
+		picture.src = item.sticker.src;
+		await picture.decode();
+	}
 	const size = (item.look === 'emoji' ? EMOJI_SIZE : TEXT_SIZE) * width * item.scale;
 	const line = size * LINE_HEIGHT;
 	context.save();
@@ -148,6 +157,14 @@ function drawItem(context: CanvasRenderingContext2D, item: Item, width: number, 
 	context.font = `800 ${size}px ${FONT}`;
 	context.textAlign = 'center';
 	context.textBaseline = 'middle';
+
+	if (item.sticker) {
+		context.shadowColor = 'rgb(0 0 0 / 0.45)';
+		context.shadowBlur = size * STICKER_SHADOW;
+		context.drawImage(picture, -size / 2, -size / 2, size, size);
+		context.restore();
+		return;
+	}
 
 	const tall = item.lines.length * line;
 	if (item.look === 'box') {
@@ -186,7 +203,7 @@ export async function renderPhoto(photo: string, edits: Edits): Promise<string> 
 	drawPhoto(canvas, image, edits.filter);
 	drawStrokes(canvas, edits.strokes);
 	const context = canvas.getContext('2d')!;
-	for (const item of edits.items) drawItem(context, item, canvas.width, canvas.height);
+	for (const item of edits.items) await drawItem(context, item, canvas.width, canvas.height);
 	return shrink(canvas, canvas.width, canvas.height);
 }
 

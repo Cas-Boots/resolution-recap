@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { callApi } from '#lib/api.ts';
 	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import type { PageData } from './$types';
 	import { onMount } from 'svelte';
 	import { refreshAll } from '$app/navigation';
@@ -76,7 +77,7 @@
 
 	function sportLabel(tag: string): string {
 		const found = findSport(canonicalSportTag(tag));
-		return found ? `${found.emoji} ${t.sports[found.translationKey] ?? found.englishLabel}` : tag;
+		return found ? (t.sports[found.translationKey] ?? found.englishLabel) : tag;
 	}
 
 	async function saveGoal(event: SubmitEvent) {
@@ -205,7 +206,7 @@
 									</a>
 								{/if}
 								<div class="flex-1 min-w-0">
-									<p class="font-medium truncate">{entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</p>
+									<p class="font-medium truncate"><ActivityIcon sport={entry.metric_id === data.sportingMetricId ? entry.tags : null} metric={data.metrics.find((m) => m.id === entry.metric_id)} /> {entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</p>
 									<p class="text-gray-600">{formatDate(entry.entry_date)}{entry.photos.length > 1 ? L(`, ${entry.photos.length} foto’s`, `, ${entry.photos.length} photos`) : ''}</p>
 									{#if entry.votedOut}<p class="font-semibold text-danger-700">{L('Telt niet mee: de groep stemde tegen', 'Does not count: the group voted against')}</p>{/if}
 								</div>

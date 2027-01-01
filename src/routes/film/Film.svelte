@@ -1,5 +1,6 @@
 <script lang="ts">
 	import { formatDay } from '#lib/dates.ts';
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import { onMount } from 'svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import { setStories } from '#lib/photoSets.ts';
@@ -49,7 +50,7 @@
 	const widest = $derived(Math.max(1, ...goals.map((g) => g.part)));
 	const sportName = (sport: string | null) => {
 		const known = sport ? findSport(sport) : undefined;
-		return known ? `${known.emoji} ${getT().sports[known.translationKey] ?? known.englishLabel}` : L('Andere sporten', 'Other sports');
+		return known ? (getT().sports[known.translationKey] ?? known.englishLabel) : L('Andere sporten', 'Other sports');
 	};
 	const byLove = $derived([...film.photos].sort((a, b) => b.love - a.love || b.day - a.day));
 	// At least half is for the workouts, if there are that many
@@ -186,7 +187,7 @@
 						<ol style="--n: {sports.length}">
 							{#each sports as s, i}
 								<li>
-									<span class="label">{sportName(s.sport)}</span>
+									<span class="label">{#if s.sport}<ActivityIcon sport={s.sport} />{/if} {sportName(s.sport)}</span>
 									<span class="lane"><i class={{ gold: i === 0 }} style="width: {(s.count / Math.max(...sports.map((x) => x.count))) * 100}%; --i: {i}"></i><b class="score">{s.count}</b></span>
 								</li>
 							{/each}
@@ -224,7 +225,7 @@
 							<p class="lead alike">{L('Raad eerst, dan pas verder.', 'Guess first, then continue.')}</p>
 						{:else if alike}
 							{const [a, b] = $derived(alike.pair.map((i) => film.people[i].name))}
-							<p class="lead alike">{L(`${a} en ${b} lijken het meest op elkaar`, `${a} and ${b} are most alike`)}{#if alike.sport}: {L('allebei vaak', 'both often')} {sportName(alike.sport)}{/if}.</p>
+							<p class="lead alike">{L(`${a} en ${b} lijken het meest op elkaar`, `${a} and ${b} are most alike`)}{#if alike.sport}: {L('allebei vaak', 'both often')} <ActivityIcon sport={alike.sport} /> {sportName(alike.sport)}{/if}.</p>
 						{/if}
 					</div>
 				{:else if scene.kind === 'moment'}
@@ -248,7 +249,7 @@
 						<div class="facts">
 							<h2 class="score title"><Avatar name={p.person.name} emoji={p.person.emoji} size="1.2em" /> {p.person.name}</h2>
 							<p class="lead">
-								<strong>{L(`${p.count} keer gesport`, `${p.count} ${p.count === 1 ? 'workout' : 'workouts'}`)}</strong>{#if p.sport}, {L('meestal', 'mostly')} <span class="whitespace-nowrap">{sportName(p.sport.sport)}</span>{/if}{#if p.cakes > 0}.<br />{L(`${p.cakes} keer taart`, `Cake ${p.cakes} ${p.cakes === 1 ? 'time' : 'times'}`)}{/if}.
+								<strong>{L(`${p.count} keer gesport`, `${p.count} ${p.count === 1 ? 'workout' : 'workouts'}`)}</strong>{#if p.sport}, {L('meestal', 'mostly')} <span class="whitespace-nowrap"><ActivityIcon sport={p.sport.sport} /> {sportName(p.sport.sport)}</span>{/if}{#if p.cakes > 0}.<br />{L(`${p.cakes} keer taart`, `Cake ${p.cakes} ${p.cakes === 1 ? 'time' : 'times'}`)}{/if}.
 							</p>
 							{#if top > 0}
 								<p class="lead mt-[2vh]">{best.length > 1 ? L('Beste maanden:', 'Best months:') : L('Beste maand:', 'Best month:')} <strong>{new Intl.ListFormat(getDateLocale()).format(best.map((m) => monthName(m, 'long')))}</strong>, {L(`${top} keer`, `${top} ${top === 1 ? 'time' : 'times'}`)}</p>

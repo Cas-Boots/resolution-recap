@@ -1,6 +1,7 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
-	import { isCake, metricEmoji } from '#lib/metrics.ts';
+	import { isCake } from '#lib/metrics.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import MetricChips from './MetricChips.svelte';
 	import { metricLabel, monthName, rankPeople, type StatsData } from './stats';
@@ -72,7 +73,7 @@
 
 		{#each scores as { metric: m, a, b } (m.id)}
 			<div class="mt-4 border-t pt-4 text-center">
-				<h2 class="font-semibold">{metricEmoji(m.name, m.emoji)} {metricLabel(m)}</h2>
+				<h2 class="font-semibold"><ActivityIcon metric={m} /> {metricLabel(m)}</h2>
 				<div class="mt-1 grid grid-cols-[1fr_6rem_1fr] items-center gap-3">
 					<span class="score text-5xl {a >= b ? (isCake(m.name) ? 'text-berry-600' : 'text-brand-600') : 'text-gray-500'}">{a}</span>
 					<span class="text-sm text-balance text-gray-600">{verdict(a, b)}</span>

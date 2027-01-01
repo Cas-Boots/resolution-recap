@@ -1,11 +1,11 @@
 <script lang="ts">
+	import ActivityIcon from '#lib/components/ActivityIcon.svelte';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { resolve } from '$app/paths';
 	import { goto } from '$app/navigation';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { translateMetric } from '#lib/i18n.ts';
-	import { metricEmoji } from '#lib/metrics.ts';
 	import { canonicalSportTag, findSport } from '#lib/sports.ts';
 	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import Download from '@lucide/svelte/icons/download';
@@ -149,7 +149,7 @@
 					{const count = $derived(countOf(person.id, metric.id))}
 					{const goal = $derived(goalOf(person.id, metric.id))}
 					<div>
-						<dt class="text-sm text-gray-600">{metricEmoji(metric.name, metric.emoji)} {label(metric)}</dt>
+						<dt class="text-sm text-gray-600"><ActivityIcon {metric} /> {label(metric)}</dt>
 						<dd>
 							<span class="score text-4xl">{count}</span>
 							{#if goal}<p class="text-sm text-gray-700">{count >= goal ? L(`Doel van ${goal} gehaald`, `Reached the goal of ${goal}`) : L(`Doel: ${goal}`, `Goal: ${goal}`)}</p>{/if}
