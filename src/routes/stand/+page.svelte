@@ -41,9 +41,14 @@
 			if (!me.goal) return L('Je hebt nog geen doel. Kies er een bij Loggen.', 'You have no goal yet. Choose one under Log.');
 			const pace = neededPerWeek(me, data.year);
 			if (pace === null) return me.sport >= me.goal ? L('Je doel is gehaald!', 'You reached your goal!') : '';
-			const perWeek = pace.toLocaleString(getDateLocale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
+			const perWeek = (pace: number) => pace.toLocaleString(getDateLocale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 });
 			const ahead = aheadOfPlan(me, data.year);
-			return (ahead > 0 ? L(`Je ligt ${ahead} voor op schema. `, `You are ${ahead} ahead of schedule. `) : '') + L(`Met ${perWeek} keer per week haal je het.`, `With ${perWeek} times a week you make it.`);
+			const start = ahead > 0 ? L(`Je ligt ${ahead} voor op schema. `, `You are ${ahead} ahead of schedule. `) : '';
+			const chance = Math.min(99, Math.round((data.forecast?.chance ?? 0) * 100));
+			if (chance >= 90) return start + L(`De kans dat je je doel haalt is ${chance}%. Ga zo door!`, `Your chance to reach your goal is ${chance}%. Keep it up!`);
+			// A small chance only discourages; what it takes is still worth knowing
+			if (chance >= 20) return start + L(`De kans dat je je doel haalt is ${chance}%. Ga je vanaf nu ${perWeek(data.forecast!.perWeek)} keer per week, dan wordt dat 90%.`, `Your chance to reach your goal is ${chance}%. Go ${perWeek(data.forecast!.perWeek)} times a week from now on and it becomes 90%.`);
+			return start + L(`Met ${perWeek(pace)} keer per week haal je het.`, `With ${perWeek(pace)} times a week you make it.`);
 		}
 		const above = ranked.filter((r) => r.score > me.score).at(-1);
 		if (!above) return me.score > 0 ? (ranked.filter((r) => r.score === me.score).length > 1 ? L('Je staat samen bovenaan.', 'You share first place.') : L('Je staat bovenaan.', 'You are in first place.')) : '';

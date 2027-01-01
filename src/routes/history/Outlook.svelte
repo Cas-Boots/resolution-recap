@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PersonalRecord, Prediction, YearOverYearComparison } from '$lib/server/db';
+	import { FORECAST_FROM } from '$lib/forecast';
 	import { L } from '$lib/stores/locale.svelte';
 	import { daysInYear } from '$lib/seasonRules';
 	import { num, unit } from '$lib/components/person/text';
@@ -18,7 +19,7 @@
 	let { year, dayOfYear, finished, predictions, yearOverYear, records, onshowseasons }: Props = $props();
 
 	// Two workouts in the first week would forecast a hundred: wait until the pace means something
-	const early = $derived(!finished && dayOfYear < 14);
+	const early = $derived(!finished && dayOfYear < FORECAST_FROM);
 	const previousYear = $derived(yearOverYear[0]?.previous_year);
 	const rows = $derived(
 		predictions.map((p) => {
@@ -32,7 +33,7 @@
 				perWeek: (p.current_score / p.days_elapsed) * 7,
 				difference: early ? null : (previous?.difference ?? null),
 				record,
-				beats: record && !early ? (finished ? p.current_score : record.current_pace) > record.record_score : false
+				beats: record && !early ? (finished ? p.current_score : p.projected_final) > record.record_score : false
 			};
 		})
 	);
@@ -72,7 +73,7 @@
 				{:else if early}
 					{L('Vanaf 14 januari zie je hier een prognose. Tot die tijd: de stand naast ieders record.', 'From 14 January this shows a forecast. Until then: the score next to everyone\'s record.')}
 				{:else}
-					{L(`Dag ${dayOfYear} van ${daysInYear(year)}. De prognose gaat uit van het tempo tot nu toe.`, `Day ${dayOfYear} of ${daysInYear(year)}. The forecast assumes everyone keeps their current pace.`)}
+					{L(`Dag ${dayOfYear} van ${daysInYear(year)}. De prognose gaat uit van het tempo tot nu toe en dat van vorig jaar.`, `Day ${dayOfYear} of ${daysInYear(year)}. The forecast is based on the pace so far and that of last year.`)}
 					{#if dayOfYear < 90}{L('Zo vroeg in het jaar kan die nog flink veranderen.', 'This early in the year it can still change a lot.')}{/if}
 				{/if}
 			</p>

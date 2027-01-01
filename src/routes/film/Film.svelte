@@ -5,6 +5,7 @@
 	import { postStories } from '$lib/posts';
 	import { findSport } from '$lib/sports';
 	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { mostAlike, profiles, type Profile } from '$lib/profiles';
 	import { perMonth, topSports } from '$lib/yearStory';
 	import ChevronLeft from '@lucide/svelte/icons/chevron-left';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -64,13 +65,34 @@
 		})
 	);
 
-	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'end' } | { kind: 'portrait' | 'moment'; number: number };
+	const types = $derived(profiles(film.logs, film.people.length, film.year, film.days));
+	const alike = $derived(mostAlike(film.logs, film.people.length, film.year, film.days));
+	/** A title and what it is based on */
+	function typeOf(p: Profile): [string, string] {
+		const part = `${Math.round(p.value * 100)}%`;
+		const day = new Intl.DateTimeFormat(getDateLocale(), { weekday: 'long' }).format(new Date(2023, 0, 1 + p.weekday)); // 1 January 2023 was a Sunday
+		switch (p.trait) {
+			case 'weekend': return [L('De weekendstrijder', 'The weekend warrior'), L(`${part} in het weekend`, `${part} at the weekend`)];
+			case 'weekday': return [L(`De ${day}sporter`, `The ${day} regular`), L(`${part} op ${day}`, `${part} on ${day}`)];
+			case 'january': return [L('De goede voornemens', 'The New Year’s resolution'), L(`${part} in januari`, `${part} in January`)];
+			case 'summer': return [L('De zomersporter', 'The summer athlete'), L(`${part} in juni, juli en augustus`, `${part} in June, July and August`)];
+			case 'finish': return [L('De eindsprinter', 'The strong finisher'), L(`${part} in de laatste twee maanden`, `${part} in the last two months`)];
+			case 'steady': return [L('De metronoom', 'The metronome'), L(`Sportte in ${part} van de weken`, `Worked out in ${part} of the weeks`)];
+			case 'variety': return [L('De duizendpoot', 'The all-rounder'), L(`${p.value} verschillende sporten`, `${p.value} different ${p.value === 1 ? 'sport' : 'sports'}`)];
+			case 'specialist': return [L('De specialist', 'The specialist'), `${part} ${sportName(p.sport)}`];
+			case 'cake': return [L('De taartliefhebber', 'The cake lover'), L(`${part} van alles was taart`, `${part} of everything was cake`)];
+			case 'double': return [L('De dubbelganger', 'The double shifter'), L(`${p.value} ${p.value === 1 ? 'dag' : 'dagen'} met meer dan één keer sport`, `More than one workout on ${p.value} ${p.value === 1 ? 'day' : 'days'}`)];
+		}
+	}
+
+	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'types' | 'end' } | { kind: 'portrait' | 'moment'; number: number };
 	const scenes = $derived<Scene[]>([
 		{ kind: 'start' },
 		{ kind: 'race' },
 		{ kind: 'grid' },
 		{ kind: 'sports' },
 		...(goals.length > 0 ? [{ kind: 'goals' as const }] : []),
+		...(types.length > 0 ? [{ kind: 'types' as const }] : []),
 		...moments.map((_, number) => ({ kind: 'moment' as const, number })),
 		...portraits.map((_, number) => ({ kind: 'portrait' as const, number })),
 		{ kind: 'end' }
@@ -175,6 +197,23 @@
 							{/each}
 						</ol>
 						{#if goals.some((g) => g.part > 1)}<p class="note">{L('Het streepje in een gouden balk is het doel.', 'The notch in a golden bar is the goal.')}</p>{/if}
+					</div>
+				{:else if scene.kind === 'types'}
+					<div class="chart">
+						<h2 class="score title">{L('Wat voor sporter ben jij?', 'What kind of athlete are you?')}</h2>
+						<ul class="types" style="--n: {types.length}">
+							{#each types as p, i}
+								{@const [title, why] = typeOf(p)}
+								<li style="--i: {i}">
+									<Avatar name={film.people[p.person].name} emoji={film.people[p.person].emoji} size="2.4em" />
+									<span><small>{film.people[p.person].name}</small><strong>{title}</strong><small>{why}</small></span>
+								</li>
+							{/each}
+						</ul>
+						{#if alike}
+							{@const [a, b] = alike.pair.map((i) => film.people[i].name)}
+							<p class="lead alike">{L(`${a} en ${b} lijken het meest op elkaar`, `${a} and ${b} are most alike`)}{#if alike.sport}: {L('allebei vaak', 'both often')} {sportName(alike.sport)}{/if}.</p>
+						{/if}
 					</div>
 				{:else if scene.kind === 'moment'}
 					{@const m = moments[scene.number]}
@@ -392,6 +431,35 @@
 		white-space: nowrap;
 	}
 
+	.types {
+		display: grid;
+		grid-template-columns: repeat(auto-fit, minmax(min(100%, 15em), 1fr));
+		gap: 1.6em 1.5em;
+		margin-top: 3.5vh;
+		font-size: clamp(1rem, min(1.9vw, 3.4vh), 2.3rem);
+		text-align: left;
+	}
+	.types li {
+		display: flex;
+		align-items: center;
+		gap: 0.7em;
+		animation: appear 0.5s calc(var(--i) * 0.35s) backwards;
+	}
+	.types strong,
+	.types small {
+		display: block;
+		line-height: 1.25;
+	}
+	.types strong {
+		font-size: 1.3em;
+	}
+	.types small {
+		font-size: 0.85em;
+	}
+	.alike {
+		margin-top: 3.5vh;
+	}
+
 	.note {
 		margin-top: 2vh;
 		font-size: clamp(0.9rem, 1.5vw, 1.6rem);
@@ -518,6 +586,13 @@
 	}
 
 	@media (orientation: portrait) {
+		.types {
+			gap: 0.9em;
+			margin-top: 3vh;
+		}
+		.alike {
+			margin-top: 3vh;
+		}
 		.big img {
 			width: min(27vw, 15vh);
 		}
@@ -590,6 +665,11 @@
 		.chart li {
 			padding-block: 0.2em;
 		}
+		.types {
+			gap: 0.5em 1em;
+			margin-top: 0.5rem;
+			font-size: 0.85rem;
+		}
 		.note {
 			display: none;
 		}
@@ -613,6 +693,7 @@
 		.scene,
 		.lane i,
 		.months i,
+		.types li,
 		.wall img {
 			animation: none;
 		}
