@@ -155,8 +155,11 @@ Zeeslag|Battleship
 
 /** The same game gives the same key: "The Crew", "de crew" and "Crew (bordspel)" are one game. */
 export function gameKey(name: string): string {
-	const plain = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['’`]/g, '');
-	const words = plain.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+	const lower = name.toLowerCase();
+	// Reading a chat makes a million keys; text without accents, which is most of it, takes a shorter way
+	const words = /^[a-z0-9 ]*$/.test(lower)
+		? lower.replace(/ {2,}/g, ' ').trim()
+		: lower.normalize('NFD').replace(/\p{M}/gu, '').replace(/['’`]/g, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
 	const short = words
 		.replace(/^(the|de|het|een) (?=.)/, '')
 		.replace(/(?<=.) ?(het |the )?(bordspel|board ?game)$/, '')

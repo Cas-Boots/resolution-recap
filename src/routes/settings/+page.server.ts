@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getInviteToken, getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
+import { getBoardGameKeeperId, getInviteToken, getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
 import { photoBackupStatus } from '$lib/server/photoBackup';
@@ -18,6 +18,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		people,
 		personIdsWithPin: getPersonIdsWithPin(),
+		boardGameKeeperId: getBoardGameKeeperId(),
 		inviteToken: getInviteToken(),
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalsLocked: season ? goalsLocked(season.year, localDateString()) : false,

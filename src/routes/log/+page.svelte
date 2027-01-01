@@ -13,6 +13,7 @@
 	import { goalChance } from '$lib/forecast';
 	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '$lib/seasonRules';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import AddLogin from '$lib/components/AddLogin.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
 	import NotifyCard from '$lib/components/NotifyCard.svelte';
@@ -268,6 +269,7 @@
 		<AvatarEditor person={{ id: data.personId, ...data.person }} />
 	</section>
 	<ChangePin />
+	<AddLogin />
 	<Account />
 </div>
 <PhotoButtons bind:this={adder} onphoto={(photo) => void sendPhoto(photo)} onfail={() => (error = t.log.photoFailed)} hidden max={MAX_PHOTOS - (addTo?.photos.length ?? 0)} />
