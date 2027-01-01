@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
 	import { invalidateAll } from '$app/navigation';
@@ -36,7 +37,7 @@
 	const sets = $derived(
 		loved || title ? [] : data.sets.filter((s) => person === null || s.person?.name === person || s.photos.some((p) => p.person?.name === person))
 	);
-	const fullDay = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
+	const fullDay = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 	const allSetStories = $derived(data.sets.flatMap((s) => setStories(s, fullDay(s.takenOn))));
 	const photoCount = (n: number) => L(`${n} ${n === 1 ? 'foto' : 'foto’s'}`, `${n} ${n === 1 ? 'photo' : 'photos'}`);
 
@@ -47,7 +48,7 @@
 		await invalidateAll();
 	}
 
-	const day = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
+	const day = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
 	const posts = $derived(new Map(data.posts.map((p) => [p.id, p])));
 	const titles = $derived([...new Set(data.posts.map(postTitle))].sort((a, b) => a.replace(/^\S+ /, '').localeCompare(b.replace(/^\S+ /, ''))));
 	const matching = $derived(data.posts.filter((p) => (person === null || p.person.name === person) && (!title || postTitle(p) === title)));
@@ -55,7 +56,7 @@
 	const shown = $derived(loved ? matching.filter((p) => love(p) > 0).sort((a, b) => love(b) - love(a)) : matching);
 	const stories = $derived(shown.flatMap((p) => postStories(p, day(p.entryDate))));
 	const months = $derived([...groupBy(stories.slice(0, limit), (s) => (loved ? '' : posts.get(s.id)!.entryDate.slice(0, 7)))]);
-	const monthName = (month: string) => !month ? L('Meeste reacties', 'Most reactions') : new Date(`${month}-15T12:00:00`).toLocaleDateString(getDateLocale(), { month: 'long' });
+	const monthName = (month: string) => !month ? L('Meeste reacties', 'Most reactions') : formatDay(new Date(`${month}-15T12:00:00`), getDateLocale(), { month: 'long' });
 
 	/** The same day some months ago; the longest ago that has a photo */
 	const memory = $derived.by(() => {
@@ -63,7 +64,8 @@
 		for (let months = 11; months > 0; months--) {
 			const then = new Date(now.getFullYear(), now.getMonth() - months, now.getDate());
 			if (then.getDate() !== now.getDate()) continue; // there is no 31 February
-			const found = data.posts.filter((p) => p.entryDate === localDateString(then) && !p.votedOut);
+			const date = localDateString(then);
+			const found = data.posts.filter((p) => p.entryDate === date && !p.votedOut);
 			if (found.length > 0) return { months, posts: found };
 		}
 		return null;

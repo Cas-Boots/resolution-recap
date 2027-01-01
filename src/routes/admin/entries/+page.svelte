@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -70,10 +71,10 @@
 	}
 
 	const formatDate = (date: string) =>
-		new Intl.DateTimeFormat(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }).format(new Date(`${date}T12:00:00`));
+		formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
 	// SQLite stores these in UTC
 	const formatMoment = (moment: string) =>
-		new Intl.DateTimeFormat(getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }).format(new Date(`${moment.replace(' ', 'T')}Z`));
+		formatDay(new Date(`${moment.replace(' ', 'T')}Z`), getDateLocale(), { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' });
 	const countLabel = (count: number) => (count === 1 ? L('1 log', '1 entry') : L(`${count} logs`, `${count} entries`));
 
 	async function send(method: 'PUT' | 'DELETE', payload: unknown, failed: string, done: string): Promise<boolean> {

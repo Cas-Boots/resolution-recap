@@ -91,7 +91,7 @@ Photos of a moment that is not an entry, such as New Year's Eve, are a set: a ti
 
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
-`&small` gives a 360 px square for lists (`readThumb()`, made on first use in `photos/thumbs/`). With `?v=` the browser keeps a photo for a month, as a file never changes: always put it in the URL.
+`&small` gives a 360 px square for lists and `&medium` an 800 px wide one for the feed (`readThumb()`, made on first use in `photos/thumbs/`). Give a photo in the feed its size from `photoShape()`, so nothing jumps when it arrives. With `?v=` the browser keeps a photo for a month, as a file never changes: always put it in the URL.
 
 ### Standings
 
@@ -137,6 +137,15 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
+
+### Speed
+
+It has to feel quick on an average phone: a Lighthouse score (mobile) of 95 or more on every page with a year of photos in it.
+
+- `compress.ts` compresses pages and JSON in `hooks.server.ts`; neither the adapter nor the proxy does that.
+- Format dates with `formatDay()` from `src/lib/dates.ts`, never `toLocaleDateString()` in a list: that makes a new formatter on every call.
+- Something that only shows up after loading (such as `NotifyCard`) goes below what people are looking at.
+- The service worker keeps files with a hash in their name without checking them again. Large files that few pages need are in `ON_DEMAND`, so they are not downloaded with every new version.
 
 ### New Versions
 

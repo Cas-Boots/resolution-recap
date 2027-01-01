@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { goto, invalidate } from '$app/navigation';
@@ -107,7 +108,7 @@
 	const metricLabel = (m: { name: string; name_nl?: string | null }) => translateMetric(m.name, locale, m.name_nl);
 	const days = (n: number) => `${n} ${n === 1 ? L('dag', 'day') : L('dagen', 'days')}`;
 	const formatDate = (date: string) =>
-		new Date(`${date}T00:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+		formatDay(new Date(`${date}T00:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 	function entryLabel(entry: Entry): string {
 		const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;

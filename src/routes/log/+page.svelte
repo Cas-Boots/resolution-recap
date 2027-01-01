@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import type { PageData } from './$types';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
@@ -51,7 +52,7 @@
 	});
 
 	function formatDate(date: string): string {
-		return new Date(`${date}T00:00:00`).toLocaleDateString(getDateLocale(), {
+		return formatDay(new Date(`${date}T00:00:00`), getDateLocale(), {
 			day: 'numeric',
 			month: 'long'
 		});

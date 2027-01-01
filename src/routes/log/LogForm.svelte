@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import { onMount, tick } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -91,7 +92,7 @@
 	const otherDay = $derived(!quickDays.some((d) => d.date === day));
 	const dayName = $derived(
 		quickDays.find((d) => d.date === day)?.label ??
-			new Date(`${day}T00:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
+			formatDay(new Date(`${day}T00:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' })
 	);
 
 	function setDay(date: string) {

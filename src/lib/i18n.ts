@@ -1,3 +1,4 @@
+import { formatDay } from '$lib/dates';
 // Internationalization support for the app
 
 export type Locale = 'en' | 'nl';
@@ -657,5 +658,5 @@ export function formatNumber(num: number, locale: Locale): string {
 
 // Format date with locale-specific formatting
 export function formatDate(date: Date, locale: Locale, options?: Intl.DateTimeFormatOptions): string {
-	return date.toLocaleDateString(locale === 'nl' ? 'nl-NL' : 'en-US', options);
+	return formatDay(date, locale === 'nl' ? 'nl-NL' : 'en-US', options ?? {});
 }

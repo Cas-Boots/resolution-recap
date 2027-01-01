@@ -36,17 +36,19 @@
 
 	// Small fixed offsets, so it looks drawn by hand but never jumps between renders
 	const wobble = (i: number, k: number) => (((i * 7 + k * 13) % 5) - 2) * 0.45;
+	const mark = (i: number, k: number) =>
+		k === 4 ? `M1.5 ${14.5 + wobble(i, 1)} L21.5 ${5 + wobble(i, 3)}` : `M${4 + k * 5 + wobble(i, k)} 2.5 L${4 + k * 5 - wobble(i, k + 2)} 17.5`;
+	/** Marks `from` up to `to` of a bundle in one path: a path for each mark made a page with hundreds of them slow */
+	const marks = (i: number, from: number, to: number) => Array.from({ length: Math.max(0, to - from) }, (_, n) => mark(i, from + n)).join(' ');
 </script>
 
 <span class="inline-flex flex-wrap gap-x-1.5 gap-y-1 {className}" aria-hidden="true">
 	{#each bundles as bundle, i}
+		{@const still = Math.min(bundle.done, Math.max(0, settled - i * 5))}
 		<svg width={size * 1.15} height={size} viewBox="0 0 23 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
-			{#each Array(Math.min(4, bundle.marks)) as _, k}
-				<path d="M{4 + k * 5 + wobble(i, k)} 2.5 L{4 + k * 5 - wobble(i, k + 2)} 17.5" opacity={k < bundle.done ? 1 : 0.22} pathLength="1" class:draw={i * 5 + k >= settled && k < bundle.done} />
-			{/each}
-			{#if bundle.marks === 5}
-				<path d="M1.5 {14.5 + wobble(i, 1)} L21.5 {5 + wobble(i, 3)}" opacity={bundle.done === 5 ? 1 : 0.22} pathLength="1" class:draw={i * 5 + 4 >= settled && bundle.done === 5} />
-			{/if}
+			{#if still > 0}<path d={marks(i, 0, still)} />{/if}
+			{#each { length: bundle.done - still } as _, n}<path d={mark(i, still + n)} pathLength="1" class="draw" />{/each}
+			{#if bundle.marks > bundle.done}<path d={marks(i, bundle.done, bundle.marks)} opacity="0.22" />{/if}
 		</svg>
 	{/each}
 </span>

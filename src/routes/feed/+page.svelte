@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -73,13 +74,13 @@
 		if (minutes < 60) return L(`${minutes} min geleden`, `${minutes} min ago`);
 		const hours = Math.round(minutes / 60);
 		if (hours < 24) return L(`${hours} uur geleden`, `${hours} h ago`);
-		return posted(post).toLocaleDateString(getDateLocale(), { weekday: 'long' });
+		return formatDay(posted(post), getDateLocale(), { weekday: 'long' });
 	}
 
 	/** Only when it was logged for another day than it was posted */
 	function otherDay(post: Post): string {
 		if (post.entryDate === localDateString(posted(post))) return '';
-		return L('van ', 'from ') + new Date(`${post.entryDate}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+		return L('van ', 'from ') + formatDay(new Date(`${post.entryDate}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 	}
 
 	// --- "Seen by" for who posted it ---
@@ -142,9 +143,7 @@
 			{/each}
 		</section>
 	{/if}
-	<NotifyCard />
-
-	{#each data.posts as post (post.id)}
+	{#each data.posts as post, n (post.id)}
 		<article class="card overflow-hidden">
 			<header class="flex items-center gap-3 p-3">
 				<span class="text-3xl leading-none"><Avatar name={post.person.name} emoji={post.person.emoji} size="2.75rem" /></span>
@@ -155,14 +154,18 @@
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
 			<div class="strip" use:watch={post.id}>
-				{#each stories.filter((s) => s.id === post.id) as s (s.photo)}
-					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src={s.src} alt={s.alt} loading="lazy" class="photo" /></button>
+				{#each stories.filter((s) => s.id === post.id) as s, i (s.photo)}
+					{@const shape = data.shapes[s.photo]}
+					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src="{s.src}&medium" alt={s.alt} width={shape?.width} height={shape?.height} loading={n + i === 0 ? 'eager' : 'lazy'} fetchpriority={n + i === 0 ? 'high' : 'auto'} decoding="async" class="photo" /></button>
 				{/each}
 			</div>
 			{#if post.photos.length > 1}<p class="px-3 pt-2 text-sm text-gray-600">{L(`${post.photos.length} foto’s, veeg om ze te zien`, `${post.photos.length} photos, swipe to see them`)}</p>{/if}
 			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3"><PostTalk {post} personId={data.personId} /></footer>{/if}
 		</article>
+		<!-- It shows up a moment later: above the first photo it would push that down -->
+		{#if n === 0}<NotifyCard />{/if}
 	{:else}
+		<NotifyCard />
 		<div class="card p-6 text-center">
 			<p class="text-4xl" aria-hidden="true">📸</p>
 			<h2 class="mt-2 text-xl font-extrabold">{L('Nog geen foto’s', 'No photos yet')}</h2>
@@ -203,6 +206,7 @@
 	.photo {
 		display: block;
 		width: 100%;
+		height: auto;
 		min-height: 12rem;
 		max-height: 85vh;
 		object-fit: contain; /* nothing that was put on the photo may fall off */

@@ -1,3 +1,4 @@
+import { formatDay } from '$lib/dates';
 import { getRank } from '$lib/ranking';
 import { translateMetric } from '$lib/i18n';
 import { isCake, metricEmoji } from '$lib/metrics';
@@ -39,17 +40,17 @@ export function parseDate(iso: string): Date {
 }
 
 export function formatDate(iso: string, options: Intl.DateTimeFormatOptions = { day: 'numeric', month: 'short', year: 'numeric' }): string {
-	return parseDate(iso).toLocaleDateString(getDateLocale(), options);
+	return formatDay(parseDate(iso), getDateLocale(), options);
 }
 
 /** month: 0-11 */
 export function monthName(month: number, style: 'long' | 'short' | 'narrow' = 'long'): string {
-	return new Date(2024, month, 1).toLocaleDateString(getDateLocale(), { month: style });
+	return formatDay(new Date(2024, month, 1), getDateLocale(), { month: style });
 }
 
 /** day: 0 = Monday */
 export function weekdayName(day: number, style: 'long' | 'short' | 'narrow' = 'long'): string {
-	return new Date(2024, 0, 1 + day).toLocaleDateString(getDateLocale(), { weekday: style });
+	return formatDay(new Date(2024, 0, 1 + day), getDateLocale(), { weekday: style });
 }
 
 export interface RankRow {

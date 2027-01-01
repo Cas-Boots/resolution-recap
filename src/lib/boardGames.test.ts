@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'vitest';
-import { favouriteGames, gameKey, parseGameName, searchGames, similarGames, withCatalogue } from './boardGames';
+import { distance, favouriteGames, gameKey, oneMistake, parseGameName, searchGames, similarGames, withCatalogue } from './boardGames';
 import { findGames, indexGames, parseChat, readChatFile, readMessage, selectMessages } from './whatsapp';
 
 const people = ['Bastiaan', 'Cas', 'Eva', 'Joris', 'Liz', 'Rik'].map((name, i) => ({ id: i + 1, name }));
@@ -93,6 +93,11 @@ test('finds games in a sentence', () => {
 	assert.deepEqual(games('we set the exit at the game'), []);
 	assert.deepEqual(games('The Mind en Set'), ['The Mind', 'Set']);
 	assert.deepEqual(games('3× Skyjo'), ['3x Skyjo']);
+});
+
+test('one mistake is a distance of one', () => {
+	const words = ['', 'a', 'ab', 'ba', 'abc', 'acb', 'abcd', 'abd', 'xbcd', 'abcde', 'bcde', 'aab', 'abb', 'aabb', 'abab'];
+	for (const a of words) for (const b of words) assert.equal(oneMistake(a, b), distance(a, b) === 1, `${a} ${b}`);
 });
 
 test('finds who played and when', () => {

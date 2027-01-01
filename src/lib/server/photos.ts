@@ -52,21 +52,46 @@ export function readPhoto(name: string): Buffer | null {
 sharp.concurrency(1);
 sharp.cache(false);
 
-const thumbPath = (name: string) => path.join(photoDir(), 'thumbs', name.replace(/jpg$/, 'webp'));
+const SIZES = {
+	/** A square for lists and the album */
+	small: { suffix: '', resize: { width: 360, height: 360 } },
+	/** As wide as the feed on a phone; who opens the photo gets the real one */
+	medium: { suffix: '-medium', resize: { width: 800, withoutEnlargement: true } }
+};
+export type PhotoSize = keyof typeof SIZES;
 
-/** A small square for lists and the album, made the first time somebody asks for it. Null when that fails. */
-export async function readThumb(name: string): Promise<Buffer | null> {
+const thumbPath = (name: string, size: PhotoSize) => path.join(photoDir(), 'thumbs', name.replace(/\.jpg$/, `${SIZES[size].suffix}.webp`));
+
+/** A smaller version, made the first time somebody asks for it. Null when that fails. */
+export async function readThumb(name: string, size: PhotoSize): Promise<Buffer | null> {
 	if (!PHOTO_NAME.test(name)) return null;
 	try {
-		return readFileSync(thumbPath(name));
+		return readFileSync(thumbPath(name, size));
 	} catch {
 		// Not made yet
 	}
 	try {
-		const thumb = await sharp(path.join(photoDir(), name)).resize(360, 360).webp({ quality: 70 }).toBuffer();
+		const thumb = await sharp(path.join(photoDir(), name)).resize(SIZES[size].resize).webp({ quality: 70 }).toBuffer();
 		mkdirSync(path.join(photoDir(), 'thumbs'), { recursive: true });
-		writeFileSync(thumbPath(name), thumb);
+		writeFileSync(thumbPath(name, size), thumb);
 		return thumb;
+	} catch {
+		return null;
+	}
+}
+
+const shapes = new Map<string, { width: number; height: number }>();
+
+/** Width and height, so a page can keep room for the photo. Null when the file is missing. */
+export async function photoShape(name: string): Promise<{ width: number; height: number } | null> {
+	if (!PHOTO_NAME.test(name)) return null;
+	const known = shapes.get(name);
+	if (known) return known;
+	try {
+		const { width, height } = await sharp(path.join(photoDir(), name)).metadata();
+		const shape = { width, height };
+		shapes.set(name, shape);
+		return shape;
 	} catch {
 		return null;
 	}
@@ -75,6 +100,7 @@ export async function readThumb(name: string): Promise<Buffer | null> {
 export function removePhoto(name: string): void {
 	if (!PHOTO_NAME.test(name)) return;
 	rmSync(path.join(photoDir(), name), { force: true });
-	rmSync(thumbPath(name), { force: true });
+	for (const size of Object.keys(SIZES) as PhotoSize[]) rmSync(thumbPath(name, size), { force: true });
+	shapes.delete(name);
 	markPhotoRemoved(name);
 }

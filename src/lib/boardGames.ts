@@ -155,11 +155,21 @@ Zeeslag|Battleship
 
 /** The same game gives the same key: "The Crew", "de crew" and "Crew (bordspel)" are one game. */
 export function gameKey(name: string): string {
-	const plain = name.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['’`]/g, '');
-	const words = plain.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
-	const short = words
-		.replace(/^(the|de|het|een) (?=.)/, '')
-		.replace(/(?<=.) ?(het |the )?(bordspel|board ?game)$/, '')
+	return keyOfWords(keyWords(name));
+}
+
+/** The first half of gameKey(): letters and digits only, with single spaces */
+export function keyWords(text: string): string {
+	const plain = text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/['’`]/g, '');
+	return plain.replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+}
+
+/** The second half, for a text that went through keyWords() */
+export function keyOfWords(words: string): string {
+	let short = words.replace(/^(the|de|het|een) (?=.)/, '');
+	// The check first, because this pattern is slow and nearly no name ends like that
+	if (/(?:bordspel|game)$/.test(short)) short = short.replace(/(?<=.) ?(het |the )?(bordspel|board ?game)$/, '');
+	short = short
 		.replace(/ (and|en) /g, ' ')
 		.replaceAll(' ', '');
 	return short || words.replaceAll(' ', '');
@@ -219,6 +229,15 @@ export function distance(a: string, b: string): number {
 		row = next;
 	}
 	return row[b.length];
+}
+
+/** The same as `distance(a, b) === 1`, but quick enough to compare every word of a whole chat */
+export function oneMistake(a: string, b: string): boolean {
+	if (a.length < b.length) [a, b] = [b, a];
+	if (a === b || a.length - b.length > 1) return false;
+	let at = 0;
+	while (at < b.length && a[at] === b[at]) at++;
+	return a.slice(at + 1) === b.slice(a.length === b.length ? at + 1 : at);
 }
 
 /** Names that are ordinary words as well: in a text they only count when written like the game. */

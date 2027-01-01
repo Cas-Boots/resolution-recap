@@ -7,7 +7,7 @@ function avatars(locals: App.Locals): Record<string, string> {
 	if (!locals.role) return result;
 	for (const p of getAllPeople()) {
 		if (!p.photo) continue;
-		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}`;
+		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}&small`;
 		if (p.name === 'Bastiaan') result['Bas'] = result[p.name]; // that is his name in the 2025 results
 	}
 	return result;

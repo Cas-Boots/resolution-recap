@@ -14,6 +14,8 @@ const config = {
 
 	kit: {
 		adapter: adapter(),
+		// Small style sheets go into the page: a request of their own would hold up the first paint
+		inlineStyleThreshold: 2048,
 		paths: {
 			base: process.env.BASE_PATH || ''
 		}

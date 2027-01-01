@@ -5,6 +5,7 @@ import { building } from '$app/environment';
 import { isRedirect, redirect } from '@sveltejs/kit';
 import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
 import { getPersonPinFingerprint, getRolePinFingerprint, isBoardGameKeeper } from '$lib/server/db';
+import { compress } from '$lib/server/compress';
 import { startPhotoBackup } from '$lib/server/photoBackup';
 import { startReminders } from '$lib/server/reminders';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
@@ -154,9 +155,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 
 		event.locals.locale = event.cookies.get('locale') === 'en' ? 'en' : 'nl';
-		const response = await resolve(event, {
+		const response = await compress(event.request, await resolve(event, {
+			// The font too, else the text jumps when it arrives. Only the letters that we use
+			preload: ({ type, path }) => type === 'js' || type === 'css' || (type === 'font' && path.includes('archivo-latin-standard')),
 			transformPageChunk: ({ html }) => html.replace('<html lang="nl">', `<html lang="${event.locals.locale}">`)
-		});
+		}));
 		
 		// Log response
 		if (process.env.NODE_ENV === 'production') {

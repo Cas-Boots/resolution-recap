@@ -1329,12 +1329,14 @@ export interface Post extends FeedEntry {
 /** Adds everything that hangs on an entry */
 function asPosts(entries: FeedEntry[]): Post[] {
 	type Row = { entry_id: number; person_id: number; name: string };
-	const byEntry = <T extends { entry_id: number }>(sql: string) => groupBy(db.prepare(sql).all() as T[], (row) => row.entry_id);
-	const photos = byEntry<{ entry_id: number; photo: string }>('SELECT entry_id, photo FROM entry_photos ORDER BY id');
-	const reactions = byEntry<Row & { emoji: string }>('SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id ORDER BY p.name');
-	const replies = byEntry<Row & FeedReply>('SELECT r.entry_id, r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id ORDER BY r.id');
-	const votes = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM entry_votes v JOIN people p ON p.id = v.person_id WHERE p.is_active = 1 ORDER BY p.name');
-	const views = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM feed_views v JOIN people p ON p.id = v.person_id ORDER BY p.name');
+	// The feed only has the newest ones: then don't read everything of the past years
+	const first = entries.reduce((min, e) => Math.min(min, e.id), Number.MAX_SAFE_INTEGER);
+	const byEntry = <T extends { entry_id: number }>(sql: string) => groupBy(db.prepare(sql).all(first) as T[], (row) => row.entry_id);
+	const photos = byEntry<{ entry_id: number; photo: string }>('SELECT entry_id, photo FROM entry_photos WHERE entry_id >= ? ORDER BY id');
+	const reactions = byEntry<Row & { emoji: string }>('SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id WHERE r.entry_id >= ? ORDER BY p.name');
+	const replies = byEntry<Row & FeedReply>('SELECT r.entry_id, r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id WHERE r.entry_id >= ? ORDER BY r.id');
+	const votes = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM entry_votes v JOIN people p ON p.id = v.person_id WHERE v.entry_id >= ? AND p.is_active = 1 ORDER BY p.name');
+	const views = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM feed_views v JOIN people p ON p.id = v.person_id WHERE v.entry_id >= ? ORDER BY p.name');
 	return entries.map((e) => ({
 		...e,
 		photos: [e.photo!, ...(photos.get(e.id) ?? []).map((p) => p.photo)],

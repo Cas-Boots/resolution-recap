@@ -17,7 +17,7 @@ function findToChange(id: string, locals: App.Locals) {
 	return locals.role === 'tracker' || entry.season_id === getActiveSeason()?.id ? entry : undefined;
 }
 
-/** `?v=` is the start of the file name; without it you get the first photo. `&small` gives a small square. */
+/** `?v=` is the start of the file name; without it you get the first photo. `&small` gives a small square, `&medium` one for the feed. */
 export const GET: RequestHandler = async ({ params, locals, request, url }) => {
 	const deny = checkAuth(locals, 'tracker', 'participant');
 	if (deny) return deny;

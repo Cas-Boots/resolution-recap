@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tabs from '$lib/components/Tabs.svelte';
@@ -66,7 +67,7 @@
 
 	const gameName = (id: number) => data.games.find((g) => g.id === id)?.name ?? '?';
 	const names = (ids: number[]) => data.people.filter((p) => ids.includes(p.id)).map((p) => p.name).join(', ');
-	const formatDate = (date: string) => new Date(`${date}T12:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+	const formatDate = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 	const playCount = (n: number) => `${n} ${n === 1 ? L('ronde', 'round') : L('rondes', 'rounds')}`;
 	const gameCount = (n: number) => `${n} ${n === 1 ? L('spel', 'game') : L('spellen', 'games')}`;
 

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import { onMount } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { setStories } from '$lib/photoSets';
@@ -78,7 +79,7 @@
 	const scene = $derived(scenes[Math.min(index, scenes.length - 1)]);
 	const isLast = $derived(index >= scenes.length - 1);
 
-	const monthName = (month: number, style: 'long' | 'narrow') => new Intl.DateTimeFormat(getDateLocale(), { month: style }).format(new Date(film.year, month, 1));
+	const monthName = (month: number, style: 'long' | 'narrow') => formatDay(new Date(film.year, month, 1), getDateLocale(), { month: style });
 
 	onMount(() => {
 		dialog.showModal();
@@ -181,7 +182,7 @@
 					<div class="end">
 						<div>
 							<h2 class="score title">{m.title}</h2>
-							<p class="lead">{new Date(`${m.takenOn}T12:00:00`).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' })}</p>
+							<p class="lead">{formatDay(new Date(`${m.takenOn}T12:00:00`), getDateLocale(), { day: 'numeric', month: 'long' })}</p>
 						</div>
 						<div class="wall big" aria-hidden="true">{#each m.stories as s, i}<img src={s.small} alt="" style="--i: {i}" />{/each}</div>
 						{#if m.text}<p class="story">{m.text}</p>{/if}

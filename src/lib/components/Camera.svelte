@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { tick } from 'svelte';
 	import { shrink } from '$lib/photo';
 	import { L } from '$lib/stores/locale.svelte';
 	import CameraIcon from '@lucide/svelte/icons/camera';
@@ -38,8 +39,14 @@
 	let zoom = $state(1);
 	let busy = false;
 
-	export function open() {
+	/** The buttons are only made the first time it opens: a page can have a few cameras, and most visits need none */
+	let opened = $state(false);
+
+	export async function open() {
 		zoom = 1;
+		opened = true;
+		await tick();
+		if (!dialog) return; // the page was left already
 		dialog.showModal();
 		void start();
 	}
@@ -199,36 +206,38 @@
 		style="transform: scale({mirrored ? -zoom : zoom}, {zoom})"
 		class:hidden={status === 'failed'}
 	></video>
-	{#if flash}<div class="absolute inset-0 z-2 bg-white"></div>{/if}
-	{#if countdown}<p class="count" role="timer" aria-live="assertive">{countdown}</p>{/if}
+	{#if opened}
+		{#if flash}<div class="absolute inset-0 z-2 bg-white"></div>{/if}
+		{#if countdown}<p class="count" role="timer" aria-live="assertive">{countdown}</p>{/if}
 
-	<button type="button" onclick={() => dialog.close()} aria-label={L('Camera sluiten', 'Close camera')} class="round close"><X size={28} aria-hidden="true" /></button>
+		<button type="button" onclick={() => dialog.close()} aria-label={L('Camera sluiten', 'Close camera')} class="round close"><X size={28} aria-hidden="true" /></button>
 
-	{#if status === 'failed'}
-		<div class="absolute inset-0 m-auto flex h-fit max-w-sm flex-col gap-3 p-6 text-center">
-			<h2 class="text-xl font-extrabold">{L('De camera gaat niet open', 'The camera does not open')}</h2>
-			<p>{L('Geef deze site toegang tot de camera in de instellingen van je browser. Of gebruik een van deze:', 'Allow this site to use the camera in your browser settings. Or use one of these:')}</p>
-			<button type="button" onclick={() => leaveFor(onnative)} class="btn btn-solid h-14"><CameraIcon size={22} aria-hidden="true" />{L('Camera-app van je telefoon', 'Your phone’s camera app')}</button>
-			<button type="button" onclick={() => leaveFor(ongallery)} class="btn btn-quiet h-14"><Images size={22} aria-hidden="true" />{L('Foto kiezen', 'Choose photo')}</button>
-		</div>
-	{:else}
-		{#if !countdown}
-			<div class="extras">
-				<button type="button" aria-pressed={light} onclick={() => (light = !light)} aria-label={L('Flits', 'Flash')} class="round" class:invisible={!hasTorch && !mirrored}>
-					{#if light}<Zap size={24} aria-hidden="true" />{:else}<ZapOff size={24} aria-hidden="true" />{/if}
-				</button>
-				<button type="button" aria-pressed={timer > 0} onclick={() => (timer = timer === 0 ? 3 : timer === 3 ? 10 : 0)} aria-label={timer ? L(`Zelfontspanner, ${timer} seconden`, `Self-timer, ${timer} seconds`) : L('Zelfontspanner uit', 'Self-timer off')} class="round">
-					{#if timer}<span class="text-lg font-extrabold" aria-hidden="true">{timer}s</span>{:else}<Timer size={24} aria-hidden="true" />{/if}
-				</button>
+		{#if status === 'failed'}
+			<div class="absolute inset-0 m-auto flex h-fit max-w-sm flex-col gap-3 p-6 text-center">
+				<h2 class="text-xl font-extrabold">{L('De camera gaat niet open', 'The camera does not open')}</h2>
+				<p>{L('Geef deze site toegang tot de camera in de instellingen van je browser. Of gebruik een van deze:', 'Allow this site to use the camera in your browser settings. Or use one of these:')}</p>
+				<button type="button" onclick={() => leaveFor(onnative)} class="btn btn-solid h-14"><CameraIcon size={22} aria-hidden="true" />{L('Camera-app van je telefoon', 'Your phone’s camera app')}</button>
+				<button type="button" onclick={() => leaveFor(ongallery)} class="btn btn-quiet h-14"><Images size={22} aria-hidden="true" />{L('Foto kiezen', 'Choose photo')}</button>
+			</div>
+		{:else}
+			{#if !countdown}
+				<div class="extras">
+					<button type="button" aria-pressed={light} onclick={() => (light = !light)} aria-label={L('Flits', 'Flash')} class="round" class:invisible={!hasTorch && !mirrored}>
+						{#if light}<Zap size={24} aria-hidden="true" />{:else}<ZapOff size={24} aria-hidden="true" />{/if}
+					</button>
+					<button type="button" aria-pressed={timer > 0} onclick={() => (timer = timer === 0 ? 3 : timer === 3 ? 10 : 0)} aria-label={timer ? L(`Zelfontspanner, ${timer} seconden`, `Self-timer, ${timer} seconds`) : L('Zelfontspanner uit', 'Self-timer off')} class="round">
+						{#if timer}<span class="text-lg font-extrabold" aria-hidden="true">{timer}s</span>{:else}<Timer size={24} aria-hidden="true" />{/if}
+					</button>
+				</div>
+			{/if}
+			{#if zoom > 1.05}<button type="button" onclick={() => (zoom = 1)} aria-label={L('Zoom terugzetten', 'Reset zoom')} class="zoom">{zoom.toFixed(1)}×</button>{/if}
+			<div class="controls">
+				<button type="button" onclick={() => leaveFor(ongallery)} aria-label={L('Foto kiezen uit je galerij', 'Choose a photo from your gallery')} class="round"><Images size={26} aria-hidden="true" /></button>
+				<!-- svelte-ignore a11y_autofocus -->
+				<button type="button" autofocus onclick={press} disabled={status !== 'live'} aria-label={countdown ? L('Zelfontspanner stoppen', 'Stop self-timer') : L('Foto maken', 'Take photo')} class="shutter" class:counting={countdown > 0}></button>
+				<button type="button" onclick={flip} disabled={status !== 'live'} aria-label={L('Camera omdraaien', 'Flip camera')} class="round" class:invisible={!canFlip}><SwitchCamera size={26} aria-hidden="true" /></button>
 			</div>
 		{/if}
-		{#if zoom > 1.05}<button type="button" onclick={() => (zoom = 1)} aria-label={L('Zoom terugzetten', 'Reset zoom')} class="zoom">{zoom.toFixed(1)}×</button>{/if}
-		<div class="controls">
-			<button type="button" onclick={() => leaveFor(ongallery)} aria-label={L('Foto kiezen uit je galerij', 'Choose a photo from your gallery')} class="round"><Images size={26} aria-hidden="true" /></button>
-			<!-- svelte-ignore a11y_autofocus -->
-			<button type="button" autofocus onclick={press} disabled={status !== 'live'} aria-label={countdown ? L('Zelfontspanner stoppen', 'Stop self-timer') : L('Foto maken', 'Take photo')} class="shutter" class:counting={countdown > 0}></button>
-			<button type="button" onclick={flip} disabled={status !== 'live'} aria-label={L('Camera omdraaien', 'Flip camera')} class="round" class:invisible={!canFlip}><SwitchCamera size={26} aria-hidden="true" /></button>
-		</div>
 	{/if}
 </dialog>
 

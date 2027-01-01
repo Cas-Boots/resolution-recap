@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { formatDay } from '$lib/dates';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import { perDay } from '$lib/yearStory';
 	import type { Film } from '$lib/server/film';
@@ -10,12 +11,12 @@
 	const busiest = $derived(counts.indexOf(most));
 	const quiet = $derived(counts.filter((n) => n === 0).length);
 	const dateOf = (day: number) => new Date(film.year, 0, day + 1);
-	const long = (day: number) => dateOf(day).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' });
+	const long = (day: number) => formatDay(dateOf(day), getDateLocale(), { day: 'numeric', month: 'long' });
 
 	// A row per month fits a phone as well as a big screen
 	const months = $derived(
 		Array.from({ length: 12 }, (_, month) => ({
-			name: new Date(film.year, month, 1).toLocaleDateString(getDateLocale(), { month: 'short' }).replace('.', ''),
+			name: formatDay(new Date(film.year, month, 1), getDateLocale(), { month: 'short' }).replace('.', ''),
 			days: counts.map((count, day) => ({ count, day })).filter(({ day }) => dateOf(day).getMonth() === month)
 		})).filter((m) => m.days.length > 0)
 	);
