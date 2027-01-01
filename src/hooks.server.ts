@@ -7,7 +7,7 @@ import { getPersonPinFingerprint } from '$lib/server/db';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
 
 // The only pages and endpoints a participant can reach; everything else shows other people's data
-const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/health', '/ping'];
+const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/api/push', '/health', '/ping'];
 
 function participantMayAccess(pathname: string): boolean {
 	return PARTICIPANT_PATHS.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));

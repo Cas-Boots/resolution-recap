@@ -6,6 +6,8 @@ export interface SportEntry {
 	group: string;
 	translationKey: keyof Translations['sports'];
 	englishLabel: string;
+	/** Typed in by somebody and not yet looked at by the admin */
+	pending?: boolean;
 }
 
 export const SPORTS: readonly SportEntry[] = [
@@ -81,11 +83,65 @@ export function canonicalSportTag(raw: string): string {
 	return SPORT_ALIASES[cleaned] ?? cleaned;
 }
 
+/** A sport that is not in the list above, as stored in the database */
+export interface CustomSport {
+	value: string;
+	name: string;
+	emoji: string | null;
+	status: 'new' | 'approved';
+}
+
+// Filled from the database: on the server at startup and after every change, in the browser by +layout.ts.
+// Plain data instead of a store, because the server uses it too.
+let customSports: SportEntry[] = [];
+
+export function setCustomSports(list: CustomSport[]): void {
+	customSports = list.map((s) => ({
+		value: s.value,
+		emoji: s.emoji || '🏅',
+		group: 'Added',
+		// There is no translation, so every label falls back to the name
+		translationKey: `custom:${s.value}` as SportEntry['translationKey'],
+		englishLabel: s.name,
+		pending: s.status === 'new'
+	}));
+}
+
+export function allSports(): SportEntry[] {
+	return [...SPORTS, ...customSports];
+}
+
 export function findSport(value: string): SportEntry | undefined {
-	return SPORTS.find(s => s.value === value);
+	return allSports().find(s => s.value === value);
+}
+
+/** True for sports everybody can choose. New ones first wait for the admin. */
+export function isListedSport(value: string): boolean {
+	const sport = findSport(value);
+	return !!sport && !sport.pending;
+}
+
+/** A typed sport as a neat name, or null when it cannot be one. */
+export function parseSportName(text: string): string | null {
+	const name = text.trim().replace(/\s+/g, ' ');
+	if (!/^[\p{L}\p{N}][\p{L}\p{N} '’&()+./-]{1,39}$/u.test(name) || !/\p{L}{2}/u.test(name)) return null;
+	return name.charAt(0).toUpperCase() + name.slice(1);
+}
+
+const COMMON = ['gym', 'running', 'cycling', 'swimming', 'tennis'];
+
+/** The sports somebody does most, filled up with common ones: 5, or 8 for who does more than five regularly. */
+export function favouriteSports(tags: string[]): string[] {
+	const counts = new Map<string, number>();
+	for (const tag of tags.map(canonicalSportTag)) {
+		if (tag !== 'other' && findSport(tag)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+	}
+	const own = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
+	return [...new Set([...own, ...COMMON])].slice(0, own.filter((tag) => counts.get(tag)! >= 3).length > 5 ? 8 : 5);
 }
 
 const GROUP_NL: Record<string, string> = {
+	Added: 'Toegevoegd',
 	Cardio: 'Cardio',
 	Water: 'Water',
 	'Gym & Fitness': 'Sportschool',
@@ -105,7 +161,8 @@ export function sportGroupNl(label: string): string {
 
 export function groupedSports(): { label: string; sports: SportEntry[] }[] {
 	const seen = new Map<string, SportEntry[]>();
-	for (const sport of SPORTS) {
+	for (const sport of allSports()) {
+		if (sport.pending) continue;
 		if (!seen.has(sport.group)) seen.set(sport.group, []);
 		seen.get(sport.group)!.push(sport);
 	}

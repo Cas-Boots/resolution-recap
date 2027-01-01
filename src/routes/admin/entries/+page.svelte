@@ -7,7 +7,7 @@
 	import Tabs from '$lib/components/Tabs.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { metricEmoji } from '$lib/metrics';
-	import { canonicalSportTag, findSport, groupedSports, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -58,7 +58,7 @@
 
 	function sportLabel(tag: string): string {
 		const sport = findSport(tag);
-		return sport ? t.sports[sport.translationKey] : (LEGACY_SPORT_DISPLAY[tag]?.englishLabel ?? tag);
+		return sport ? (t.sports[sport.translationKey] ?? sport.englishLabel) : (LEGACY_SPORT_DISPLAY[tag]?.englishLabel ?? tag);
 	}
 
 	/** "🎾 Padel" for sport, "🍰 Taart gegeten" for the rest */
@@ -306,10 +306,10 @@
 					{L('Welke sport', 'Which sport')}
 					<select bind:value={editing.sport} required class="field mt-1">
 						<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
-						{#if editing.sport && !findSport(editing.sport)}<option value={editing.sport}>{sportLabel(editing.sport)}</option>{/if}
+						{#if editing.sport && !isListedSport(editing.sport)}<option value={editing.sport}>{sportLabel(editing.sport)}</option>{/if}
 						{#each groupedSports() as group (group.label)}
 							<optgroup label={L(sportGroupNl(group.label), group.label)}>
-								{#each group.sports as sport (sport.value)}<option value={sport.value}>{t.sports[sport.translationKey]}</option>{/each}
+								{#each group.sports as sport (sport.value)}<option value={sport.value}>{t.sports[sport.translationKey] ?? sport.englishLabel}</option>{/each}
 							</optgroup>
 						{/each}
 					</select>

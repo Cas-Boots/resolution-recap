@@ -17,8 +17,10 @@ import {
 	getGoal,
 	getAllMetrics,
 	checkAndUnlockAchievements,
-	ACHIEVEMENTS
+	ACHIEVEMENTS,
+	resolveSportTag
 } from '$lib/server/db';
+import { announceEntry } from '$lib/server/push';
 import { checkAuth } from '$lib/server/handlers';
 import { decodePhoto, removePhoto, savePhoto } from '$lib/server/photos';
 import { localDateString, photoRequired } from '$lib/seasonRules';
@@ -53,12 +55,14 @@ function parseTagList(rawTags: unknown): string[] {
 		.filter(Boolean);
 }
 
+function isSporting(metricId: number): boolean {
+	return getAllMetrics().find((m) => m.id === metricId)?.name.toLowerCase() === 'sporting';
+}
+
 function normalizeSingleSportTag(metricId: number, rawTags: unknown): { ok: true; tags: string | null } | { ok: false; error: string } {
-	const metric = getAllMetrics().find((item) => item.id === metricId);
-	const isSporting = (metric?.name || '').toLowerCase() === 'sporting';
 	const parsedTags = parseTagList(rawTags);
 
-	if (!isSporting) {
+	if (!isSporting(metricId)) {
 		return { ok: true, tags: parsedTags.length > 0 ? parsedTags.join(',') : null };
 	}
 
@@ -126,7 +130,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const parsed = v.safeParse(EntryCreateSchema, await request.json());
 	if (!parsed.success) return json({ error: 'Invalid input', issues: v.flatten(parsed.issues) }, { status: 400 });
-	const { personId, metricId, entryDate, notes, tags, photo } = parsed.output;
+	const { personId, metricId, entryDate, notes, tags, photo, caption } = parsed.output;
 
 	// The date decides the season, so a late 2026 entry (or one queued offline) doesn't end up in 2027
 	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
@@ -156,15 +160,21 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'A photo is required as proof' }, { status: 400 });
 	}
 
+	// Last check, because this may add a new sport
+	const sportTag = isSporting(metricId) && normalized.tags ? resolveSportTag(normalized.tags) : normalized.tags;
+	if (isSporting(metricId) && !sportTag) return json({ error: 'This cannot be the name of a sport' }, { status: 400 });
+
 	const photoName = photoBytes ? savePhoto(photoBytes) : undefined;
 	let entry;
 	try {
-		entry = createEntry(season.id, personId, metricId, entryDate, notes, normalized.tags || undefined, photoName, locals.personId);
+		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoName, locals.personId, caption);
 	} catch (e) {
 		if (photoName) removePhoto(photoName);
 		throw e;
 	}
 	
+	if (photoName) announceEntry(entry.id);
+
 	// Check for new achievements
 	const newAchievements = checkAndUnlockAchievements(season.id, personId);
 	const unlockedDetails = newAchievements.map(key => ACHIEVEMENTS.find(a => a.key === key)).filter(Boolean);
@@ -184,7 +194,10 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 		return json({ error: normalized.error }, { status: 400 });
 	}
 
-	updateEntry(id, personId, metricId, entryDate, locals.role === 'admin' ? 'admin' : 'tracker', normalized.tags);
+	const sportTag = isSporting(metricId) && normalized.tags ? resolveSportTag(normalized.tags) : normalized.tags;
+	if (isSporting(metricId) && !sportTag) return json({ error: 'This cannot be the name of a sport' }, { status: 400 });
+
+	updateEntry(id, personId, metricId, entryDate, locals.role === 'admin' ? 'admin' : 'tracker', sportTag);
 	return json({ success: true });
 };
 

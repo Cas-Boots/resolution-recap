@@ -5,20 +5,17 @@
 	import { base } from '$app/paths';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import {
-		createEntryWithOfflineFallback,
-		getPendingEntriesCount,
 		initOfflineSupport,
 		syncPendingEntries
 	} from '$lib/stores/offlineQueue.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { metricEmoji, sportFirst } from '$lib/metrics';
-	import { localDateString, MAX_GOAL, parseGoal, photoRequired } from '$lib/seasonRules';
+	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
-	import SportPicker from '$lib/components/SportPicker.svelte';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
+	import NotifyCard from '$lib/components/NotifyCard.svelte';
+	import LogForm from './LogForm.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
 	import ChangePin from './ChangePin.svelte';
@@ -27,29 +24,15 @@
 
 	const t = $derived(getT());
 	const locale = $derived(getLocale());
-	const pending = $derived(getPendingEntriesCount());
 
 	let goalInput = $state('');
 	const newGoal = $derived(parseGoal(goalInput));
 	let editingGoal = $state(false);
-	let metricId = $state<number | null>(null);
-	let sport = $state('');
-	let entryDate = $state(localDateString());
-	let photo = $state<string | null>(null);
+	let showAll = $state(false);
 	let busy = $state(false);
-	let message = $state('');
 	let error = $state('');
 
-	const isSporting = $derived(metricId !== null && metricId === data.sportingMetricId);
-	const needsPhoto = $derived(!!data.season && photoRequired(data.season.year));
 	const needsGoal = $derived(data.sportingMetricId !== null && data.goal === null);
-	const canSubmit = $derived(
-		!busy && metricId !== null && !!entryDate && (!isSporting || !!sport) && (!needsPhoto || !!photo)
-	);
-	const maxDate = $derived(
-		data.season && localDateString() > `${data.season.year}-12-31` ? `${data.season.year}-12-31` : localDateString()
-	);
-
 	onMount(() => {
 		const cleanup = initOfflineSupport();
 		const onSynced = () => void invalidateAll();
@@ -102,36 +85,6 @@
 		}
 	}
 
-	async function submit(event: SubmitEvent) {
-		event.preventDefault();
-		if (!canSubmit || metricId === null) return;
-		busy = true;
-		error = '';
-		message = '';
-		try {
-			const result = await createEntryWithOfflineFallback(
-				data.personId,
-				metricId,
-				entryDate,
-				undefined,
-				isSporting ? sport : undefined,
-				photo ?? undefined
-			);
-			if (!result.success) {
-				error = t.log.saveFailed;
-				return;
-			}
-			message = result.offline ? t.log.savedOffline : t.log.saved;
-			photo = null;
-			sport = '';
-			if (!result.offline) await invalidateAll();
-		} catch {
-			error = t.log.saveFailed;
-		} finally {
-			busy = false;
-		}
-	}
-
 	async function remove(id: number) {
 		if (!confirm(t.log.confirmDelete)) return;
 		const res = await fetch(`${base}/api/entries`, {
@@ -143,7 +96,6 @@
 		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
 	}
 
-	const recentSports = $derived(data.entries.flatMap((e) => (e.tags && e.metric_id === data.sportingMetricId ? [e.tags] : [])));
 	const left = $derived(data.goal === null ? 0 : data.goal - data.sportingCount);
 	const progress = $derived(
 		left > 0
@@ -175,13 +127,16 @@
 	</form>
 {/snippet}
 
-<PageHeader title={data.person.name} person={data.person} subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
+<PageHeader title={data.person.name} person={data.person} subtitle={data.season && data.goal === null ? `${t.log.season} ${data.season.year}` : undefined}>
 	{#if data.season && data.goal !== null}
-		<p class="mt-5 flex flex-wrap items-baseline gap-x-3">
-			<span class="score text-6xl">{data.sportingCount}</span>
-			<span class="text-lg">{L('van de', 'of')} {data.goal} {L('keer gesport.', 'sessions.')} {progress}</span>
+		<p class="mt-3 flex items-center gap-x-3">
+			<span class="score text-5xl">{data.sportingCount}</span>
+			<span class="leading-snug">
+				{L(`van de ${data.goal} keer gesport in ${data.season.year}.`, `of ${data.goal} sessions in ${data.season.year}.`)}
+				<strong class="block">{progress}</strong>
+			</span>
 		</p>
-		<Tally count={data.sportingCount} target={data.goal} size={20} class="mt-4" />
+		<Tally count={data.sportingCount} target={data.goal} size={16} class="mt-3" />
 	{/if}
 </PageHeader>
 
@@ -209,36 +164,8 @@
 					date={formatDate(request.entry_date)}
 				/>
 			{/each}
-			<form onsubmit={submit} class="card p-4 sm:p-6 space-y-7">
-				<fieldset>
-					<legend class="font-semibold mb-2">{t.log.what}</legend>
-					<div class="grid grid-cols-2 gap-2">
-						{#each sportFirst(data.metrics) as metric (metric.id)}
-							<button type="button" class="chip" aria-pressed={metricId === metric.id} onclick={() => (metricId = metric.id)}>
-								<span aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
-								<span class="truncate">{translateMetric(metric.name, locale, metric.name_nl)}</span>
-							</button>
-						{/each}
-					</div>
-				</fieldset>
-
-				{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
-
-				<div>
-					<label for="date" class="block font-semibold mb-2">{t.log.when}</label>
-					<input id="date" type="date" required bind:value={entryDate} min="{data.season.year}-01-01" max={maxDate} class="field" />
-				</div>
-
-				{#if needsPhoto}<PhotoInput bind:photo />{/if}
-
-				<button type="submit" disabled={!canSubmit} class="btn btn-solid w-full h-14 text-lg">
-					{busy ? L('Opslaan…', 'Saving…') : t.log.submit}
-				</button>
-				<div role="status" class="empty:hidden">
-					{#if message}<p class="font-semibold text-brand-700">{message}</p>{/if}
-					{#if pending > 0}<p class="text-gray-600">{pending} {t.log.waiting}</p>{/if}
-				</div>
-			</form>
+			<LogForm {data} year={data.season.year} />
+			<NotifyCard inviting />
 
 			<section class="card p-4 sm:p-6">
 				<h2 class="text-lg font-bold">{L('Jouw logs', 'Your entries')}</h2>
@@ -246,7 +173,7 @@
 					<p class="mt-1 text-gray-600">{L('Nog niets gelogd. Je eerste streepje zet je hierboven.', 'Nothing logged yet. Add your first mark above.')}</p>
 				{:else}
 					<ul class="mt-2 divide-y divide-gray-200">
-						{#each data.entries as entry (entry.id)}
+						{#each showAll ? data.entries : data.entries.slice(0, 5) as entry (entry.id)}
 							<li class="py-2 flex items-center gap-3">
 								{#if entry.hasPhoto}
 									<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener">
@@ -268,6 +195,9 @@
 							</li>
 						{/each}
 					</ul>
+					{#if !showAll && data.entries.length > 5}
+						<button type="button" class="btn btn-quiet mt-2 w-full" onclick={() => (showAll = true)}>{L('Meer logs tonen', 'Show more entries')}</button>
+					{/if}
 				{/if}
 			</section>
 

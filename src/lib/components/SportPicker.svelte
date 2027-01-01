@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { getT, L } from '$lib/stores/locale.svelte';
-	import { canonicalSportTag, findSport, groupedSports, sportGroupNl } from '$lib/sports';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
+	import NewSport from './NewSport.svelte';
 
 	interface Props {
 		/** Value of the chosen sport, or '' */
@@ -13,6 +14,7 @@
 
 	const COMMON = ['gym', 'running', 'cycling', 'swimming', 'tennis', 'football'];
 	const t = $derived(getT());
+	let newSport: NewSport;
 
 	// Six taps away at most: this person's own sports first, then the usual ones
 	const shortcuts = $derived(
@@ -38,9 +40,17 @@
 		class="field mt-2"
 		aria-label={L('Andere sport', 'Another sport')}
 		value={inShortcuts ? '' : sport}
-		onchange={(e) => (sport = e.currentTarget.value)}
+		onchange={(e) => {
+			if (e.currentTarget.value !== '+new') sport = e.currentTarget.value;
+			else {
+				e.currentTarget.value = inShortcuts ? '' : sport;
+				newSport.open();
+			}
+		}}
 	>
 		<option value="">{L('Andere sport…', 'Another sport…')}</option>
+		<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
+		{#if sport && !inShortcuts && !isListedSport(sport)}<option value={sport}>{findSport(sport)?.englishLabel ?? sport}</option>{/if}
 		{#each groupedSports() as group}
 			<optgroup label={L(sportGroupNl(group.label), group.label)}>
 				{#each group.sports as s}
@@ -49,4 +59,5 @@
 			</optgroup>
 		{/each}
 	</select>
+	<NewSport bind:this={newSport} onchoose={(chosen) => (sport = chosen)} />
 </fieldset>

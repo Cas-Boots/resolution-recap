@@ -4,7 +4,7 @@
 	import { base } from '$app/paths';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import { seasonDayOfYear } from '$lib/seasonRules';
-	import { SPORTS } from '$lib/sports';
+	import { allSports } from '$lib/sports';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import RankingCard from './RankingCard.svelte';
 	import { decimal, formatDate, isSport, joinNames, parseDate, rankPeople, times, type Metric, type RankRow, type StatsData } from './stats';
@@ -86,8 +86,8 @@
 	const sportMax = $derived(data.sportTotals[0]?.total ?? 1);
 
 	function sportLabel(name: string): string {
-		const sport = SPORTS.find((s) => s.englishLabel === name);
-		if (sport) return t.sports[sport.translationKey];
+		const sport = allSports().find((s) => s.englishLabel === name);
+		if (sport) return t.sports[sport.translationKey] ?? sport.englishLabel;
 		if (getLocale() === 'nl' && name === 'Walking') return 'Wandelen';
 		return name;
 	}

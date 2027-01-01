@@ -5,7 +5,7 @@
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { metricEmoji } from '$lib/metrics';
-	import { findSport, groupedSports, sportGroupNl } from '$lib/sports';
+	import { groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
 	import { day, firstTag, num, sport } from './text';
 
 	interface Props {
@@ -175,12 +175,12 @@
 				<div>
 					<label for="edit-sport" class="mb-1 block font-medium text-gray-900">{t.log.sport}</label>
 					<select id="edit-sport" bind:value={editSport} class="field">
-						{#if !findSport(editSport)}
+						{#if !isListedSport(editSport)}
 							<option value={editSport}>{editSport ? sport(editSport).name : L('Kies een sport', 'Pick a sport')}</option>
 						{/if}
 						{#each groupedSports() as group}
 							<optgroup label={L(sportGroupNl(group.label), group.label)}>
-								{#each group.sports as s}<option value={s.value}>{s.emoji} {t.sports[s.translationKey]}</option>{/each}
+								{#each group.sports as s}<option value={s.value}>{s.emoji} {t.sports[s.translationKey] ?? s.englishLabel}</option>{/each}
 							</optgroup>
 						{/each}
 					</select>

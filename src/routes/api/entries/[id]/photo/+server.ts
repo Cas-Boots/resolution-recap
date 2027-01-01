@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { getEntry, replaceEntryPhoto } from '$lib/server/db';
+import { getEntry, getFeedEntry, replaceEntryPhoto } from '$lib/server/db';
 import { checkAuth } from '$lib/server/handlers';
 import { decodePhoto, readPhoto, removePhoto, savePhoto } from '$lib/server/photos';
 import { needsNewPhoto } from '$lib/seasonRules';
@@ -15,7 +15,8 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
 	const deny = checkAuth(locals, 'tracker', 'participant');
 	if (deny) return deny;
 
-	const entry = findEntry(params.id, locals);
+	// Other people's photos only while they are in the feed
+	const entry = findEntry(params.id, locals) ?? getFeedEntry(Number(params.id));
 	if (!entry?.photo) return json({ error: 'Not found' }, { status: 404 });
 
 	// The browser may keep the photo, but asks every time whether it may still show it

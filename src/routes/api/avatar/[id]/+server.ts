@@ -4,7 +4,7 @@ import { getAllPeople, setPersonPhoto } from '$lib/server/db';
 import { checkAuth } from '$lib/server/handlers';
 import { decodePhoto, readPhoto, removePhoto, savePhoto } from '$lib/server/photos';
 
-// A participant can only reach their own profile photo, the tracker everyone's.
+// Everybody sees everybody's profile photo (in the feed), but a participant can only change their own.
 function findPerson(id: string, locals: App.Locals) {
 	if (locals.role === 'participant' && Number(id) !== locals.personId) return undefined;
 	return getAllPeople().find((p) => p.id === Number(id));
@@ -14,7 +14,7 @@ export const GET: RequestHandler = async ({ params, locals, request }) => {
 	const deny = checkAuth(locals, 'tracker', 'admin', 'participant');
 	if (deny) return deny;
 
-	const person = findPerson(params.id, locals);
+	const person = getAllPeople().find((p) => p.id === Number(params.id));
 	if (!person?.photo) return json({ error: 'Not found' }, { status: 404 });
 
 	const headers = { 'Cache-Control': 'private, no-cache', ETag: `"${person.photo}"` };

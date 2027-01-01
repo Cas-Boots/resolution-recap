@@ -1,5 +1,6 @@
 import * as v from 'valibot';
 import { MAX_GOAL } from '$lib/seasonRules';
+import { MAX_CAPTION } from '$lib/feed';
 
 export const EntryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
@@ -8,7 +9,9 @@ export const EntryCreateSchema = v.object({
 	notes: v.optional(v.string()),
 	tags: v.optional(v.union([v.string(), v.array(v.string())])),
 	/** Photo proof: base64 JPEG */
-	photo: v.optional(v.string())
+	photo: v.optional(v.string()),
+	/** Text on the photo in the feed */
+	caption: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(MAX_CAPTION)))
 });
 
 export const EntryUpdateSchema = v.object({
@@ -67,6 +70,24 @@ export const ProofReviewSchema = v.object({
 	status: v.picklist(['ok', 'rejected']),
 	note: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200)))
 });
+
+export const PushSubscriptionSchema = v.object({
+	endpoint: v.pipe(v.string(), v.maxLength(1000)),
+	keys: v.object({
+		p256dh: v.pipe(v.string(), v.regex(/^[\w-]{80,100}=*$/)),
+		auth: v.pipe(v.string(), v.regex(/^[\w-]{20,30}=*$/))
+	})
+});
+
+export const SportReviewSchema = v.variant('action', [
+	v.object({
+		action: v.literal('approve'),
+		id: v.pipe(v.number(), v.integer()),
+		name: v.string(),
+		emoji: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(12))
+	}),
+	v.object({ action: v.literal('merge'), id: v.pipe(v.number(), v.integer()), into: v.string() })
+]);
 
 export const CountryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),

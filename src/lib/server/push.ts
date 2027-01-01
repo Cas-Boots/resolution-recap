@@ -1,0 +1,126 @@
+import { generateVAPIDKeys, sendNotification } from 'web-push';
+import { translateMetric } from '$lib/i18n';
+import { localDateString } from '$lib/seasonRules';
+import { canonicalSportTag, findSport } from '$lib/sports';
+import { translations } from '$lib/i18n';
+import { isCake } from '$lib/metrics';
+import { getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
+
+// Long enough to undo an entry before everybody hears about it
+const DELAY_MS = 30_000;
+const REACTION_DELAY_MS = 8_000;
+const REPLY_DELAY_MS = 3_000;
+
+// The only places browsers hand out push addresses for. Without this list a participant
+// could make the server send requests to any address.
+const PUSH_HOSTS = [/^fcm\.googleapis\.com$/, /\.push\.services\.mozilla\.com$/, /\.push\.apple\.com$/, /\.notify\.windows\.com$/];
+
+export function isPushEndpoint(endpoint: string): boolean {
+	try {
+		const url = new URL(endpoint);
+		return url.protocol === 'https:' && !url.port && PUSH_HOSTS.some((host) => host.test(url.hostname));
+	} catch {
+		return false;
+	}
+}
+
+/** The key pair that identifies this app to the push services; made once and kept in the database. */
+function vapidKeys(): { publicKey: string; privateKey: string } {
+	const stored = getSetting('vapid_keys');
+	if (stored) return JSON.parse(stored);
+	const keys = generateVAPIDKeys();
+	setSetting('vapid_keys', JSON.stringify(keys));
+	return keys;
+}
+
+export function pushPublicKey(): string {
+	return vapidKeys().publicKey;
+}
+
+/** Tells everybody else about a new photo in the feed. Does not hold up the request. */
+export function announceEntry(id: number): void {
+	setTimeout(() => void send(id).catch((e) => console.error('Push failed:', (e as Error).message)), DELAY_MS).unref();
+}
+
+async function send(id: number): Promise<void> {
+	const entry = getFeedEntry(id);
+	if (!entry) return; // undone in the meantime
+	// Catching up on last week is no news
+	const yesterday = new Date();
+	yesterday.setDate(yesterday.getDate() - 1);
+	if (entry.entry_date < localDateString(yesterday)) return;
+
+	const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
+	await deliver(getPushSubscriptions(entry.person_id), `entry-${id}`, (nl) => {
+		const what = sport
+			? `${sport.emoji} ${translations[nl ? 'nl' : 'en'].sports[sport.translationKey] ?? sport.englishLabel}`
+			: translateMetric(entry.metric_name, nl ? 'nl' : 'en', entry.metric_name_nl);
+		const title = sport
+			? nl ? `${entry.person_name} heeft gesport!` : `${entry.person_name} worked out!`
+			: isCake(entry.metric_name)
+				? nl ? `${entry.person_name} heeft taart gegeten!` : `${entry.person_name} had cake!`
+				: entry.person_name;
+		const body = entry.caption ? `${sport ? `${what}: ` : ''}${entry.caption}` : sport ? what : nl ? 'Bekijk de foto.' : 'See the photo.';
+		return { title, body };
+	});
+}
+
+const waiting = new Set<string>();
+
+/** Tells somebody that their photo got a reaction. Waits a moment, so changing your mind gives one notification. */
+export function announceReaction(entryId: number, personId: number): void {
+	const key = `${entryId}-${personId}`;
+	if (waiting.has(key)) return;
+	waiting.add(key);
+	setTimeout(() => {
+		waiting.delete(key);
+		const entry = getFeedEntry(entryId);
+		const reaction = getFeedReactions(entryId).find((r) => r.person_id === personId);
+		if (!entry || !reaction) return;
+		const subscriptions = getPushSubscriptionsOf(entry.person_id);
+		void deliver(subscriptions, `reaction-${key}`, (nl) => ({
+			title: nl ? `${reaction.name} reageert met ${reaction.emoji}` : `${reaction.name} reacted with ${reaction.emoji}`,
+			body: nl ? 'Op jouw foto in de feed.' : 'To your photo in the feed.'
+		})).catch((e) => console.error('Push failed:', (e as Error).message));
+	}, REACTION_DELAY_MS).unref();
+}
+
+/** Tells who posted the photo, and everybody who already said something about it. */
+export function announceReply(entryId: number, replyId: number): void {
+	setTimeout(() => {
+		const entry = getFeedEntry(entryId);
+		const replies = getFeedReplies(entryId);
+		const reply = replies.find((r) => r.id === replyId);
+		if (!entry || !reply) return; // taken back
+		const listeners = new Set([entry.person_id, ...replies.map((r) => r.person_id)]);
+		listeners.delete(reply.person_id);
+		for (const personId of listeners) {
+			const own = personId === entry.person_id;
+			void deliver(getPushSubscriptionsOf(personId), `reply-${replyId}`, (nl) => ({
+				title: own ? (nl ? `${reply.name} bij jouw foto` : `${reply.name} on your photo`) : nl ? `${reply.name} bij de foto van ${entry.person_name}` : `${reply.name} on ${entry.person_name}’s photo`,
+				body: reply.text
+			})).catch((e) => console.error('Push failed:', (e as Error).message));
+		}
+	}, REPLY_DELAY_MS).unref();
+}
+
+async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }): Promise<void> {
+	const origin = process.env.ORIGIN ?? '';
+	const { publicKey, privateKey } = vapidKeys();
+	const vapidDetails = { subject: origin.startsWith('https://') ? origin : 'mailto:noreply@example.com', publicKey, privateKey };
+	await Promise.all(
+		subscriptions.map(async (sub) => {
+			try {
+				await sendNotification(
+					{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
+					JSON.stringify({ ...text(sub.locale !== 'en'), tag }),
+					{ vapidDetails, TTL: 12 * 3600, timeout: 10_000 }
+				);
+			} catch (e) {
+				const status = (e as { statusCode?: number }).statusCode;
+				if (status === 404 || status === 410) removePushSubscription(sub.endpoint); // switched off on that phone
+				else console.error('Push not delivered:', status ?? (e as Error).message);
+			}
+		})
+	);
+}

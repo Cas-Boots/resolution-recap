@@ -58,7 +58,7 @@
 		const sportName = (tags: string | null) => {
 			if (!tags) return '';
 			const sport = findSport(canonicalSportTag(tags));
-			return sport ? t.sports[sport.translationKey] : tags;
+			return sport ? (t.sports[sport.translationKey] ?? sport.englishLabel) : tags;
 		};
 		const metricName = (name: string) => {
 			const metric = data.metrics.find((m) => m.name === name);
