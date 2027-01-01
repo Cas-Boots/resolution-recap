@@ -1,6 +1,6 @@
 // Shared by server and browser.
 
-/** How long the group can see a photo. Short, so nobody can count along: the standings stay a surprise. */
+/** How long a photo stays in the feed. After that it is in the album. */
 export const FEED_DAYS = 7;
 
 export const REACTIONS = ['🔥', '💪', '👏', '😂'] as const;
@@ -8,3 +8,9 @@ export const REACTIONS = ['🔥', '💪', '👏', '😂'] as const;
 export const MAX_CAPTION = 80;
 
 export const MAX_REPLY = 200;
+
+/** Photos per entry. More would not fit in one request, see BODY_SIZE_LIMIT in the Dockerfile. */
+export const MAX_PHOTOS = 5;
+
+/** With this many votes against it, an entry no longer counts. */
+export const VOTES_NEEDED = 3;

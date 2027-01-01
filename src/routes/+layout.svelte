@@ -2,9 +2,7 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
-	import { LogOut } from '@lucide/svelte';
-	import { disablePush } from '$lib/push';
-	import { getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { L, setServerLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
 	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
@@ -50,8 +48,6 @@
 		void ensureRolePath(newRole, page.url.pathname);
 	}
 
-	const t = $derived(getT());
-
 	// A dot on "Feed" until the newest photo of somebody else has been seen on this phone
 	const SEEN = 'feed-seen';
 	let feedSeen = $state(Infinity);
@@ -67,14 +63,10 @@
 	const participantLinks = $derived([
 		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
 		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen },
+		{ href: `${base}/stand`, label: L('Stand', 'Standings'), dot: false },
+		{ href: `${base}/album`, label: 'Album', dot: false },
 		...(data.keepsBoardGames ? [{ href: `${base}/boardgames`, label: L('Spellen', 'Games'), dot: false }] : [])
 	]);
-
-	async function logoutParticipant() {
-		await disablePush().catch(() => {});
-		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
-		if (res.ok) handleLogout();
-	}
 
 	function handleLogout() {
 		role = undefined;
@@ -131,32 +123,24 @@
 		{/if}
 		
 		{#if role === 'participant'}
-			<header class="bg-field text-white border-b border-white/25">
-				<div class="max-w-4xl mx-auto px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
-					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-4">
+			<header class="sticky top-0 z-30 bg-field text-white border-b border-white/25">
+				<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
+					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 {data.keepsBoardGames ? 'justify-between sm:justify-start sm:gap-6' : 'gap-4 min-[375px]:gap-6'}">
 						{#each participantLinks as link}
 							<a
 								href={link.href}
 								aria-current={page.url.pathname === link.href ? 'page' : undefined}
-								class="relative flex min-h-12 items-center border-b-4 text-lg {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
+								class="relative flex min-h-12 items-center border-b-4 {data.keepsBoardGames ? 'text-[0.9375rem] min-[375px]:text-base sm:text-lg' : 'min-[375px]:text-lg'} {page.url.pathname === link.href ? 'border-gold font-extrabold' : 'border-transparent font-semibold text-white/85'}"
 							>
 								{link.label}
 								{#if link.dot}<span class="absolute -right-2.5 top-2.5 h-2.5 w-2.5 rounded-full bg-gold"><span class="sr-only">{L('nieuwe foto’s', 'new photos')}</span></span>{/if}
 							</a>
 						{/each}
 					</nav>
-					{#if data.keepsBoardGames}
-						<!-- A third link leaves no room for words on a small phone -->
-						<button onclick={toggleLocale} aria-label={t.log.switchLanguage} class="min-h-11 min-w-11 text-sm font-semibold">{L('EN', 'NL')}</button>
-						<button onclick={logoutParticipant} aria-label={t.log.logout} class="-mr-2 flex min-h-11 min-w-11 items-center justify-center"><LogOut size={20} aria-hidden="true" /></button>
-					{:else}
-						<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold">{t.log.switchLanguage}</button>
-						<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
-					{/if}
 				</div>
 			</header>
 		{:else}
-			<Navigation {role} proofToReview={data.proofToReview} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
+			<Navigation {role} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">

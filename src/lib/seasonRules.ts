@@ -5,7 +5,7 @@ export type Role = 'tracker' | 'admin' | 'participant';
 
 const RULES_FROM_YEAR = 2027;
 
-/** Every entry needs photo proof. */
+/** Every entry needs a photo. */
 export function photoRequired(year: number): boolean {
 	return year >= RULES_FROM_YEAR;
 }
@@ -40,9 +40,9 @@ export function seasonDayOfYear(year: number, now = new Date()): number {
 	return Math.min(daysInYear(year), Math.max(1, days));
 }
 
-/** True while an entry still needs a (new) photo from the person who logged it. */
-export function needsNewPhoto(entry: { photo: string | null; proof_status: string | null; entry_date: string }): boolean {
-	return photoRequired(Number(entry.entry_date.slice(0, 4))) && (!entry.photo || entry.proof_status === 'rejected');
+/** True while an entry still needs a photo from the person who logged it. */
+export function missesPhoto(entry: { photo: string | null; entry_date: string }): boolean {
+	return photoRequired(Number(entry.entry_date.slice(0, 4))) && !entry.photo;
 }
 
 export const MAX_GOAL = 999;

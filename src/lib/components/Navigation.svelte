@@ -12,6 +12,7 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import MapIcon from '@lucide/svelte/icons/map';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import Film from '@lucide/svelte/icons/film';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import FileDown from '@lucide/svelte/icons/file-down';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -28,15 +29,13 @@
 	interface Props {
 		role: 'tracker' | 'admin';
 		onLogout: () => void;
-		/** Photos the tracker still has to look at */
-		proofToReview?: number;
 		/** New sports the admin still has to sort out */
 		sportsToReview?: number;
 	}
 
 	type Link = { href: string; label: string; icon: typeof House; badge?: number };
 
-	let { role, onLogout, proofToReview = 0, sportsToReview = 0 }: Props = $props();
+	let { role, onLogout, sportsToReview = 0 }: Props = $props();
 
 	const t = $derived(getT());
 	let darkMode = $state(false);
@@ -65,10 +64,11 @@
 	]);
 
 	const secondaryLinks = $derived<Link[]>([
-		{ href: `${base}/feed`, label: 'Feed', icon: Images },
-		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera, badge: proofToReview },
+		{ href: `${base}/feed`, label: 'Feed', icon: Camera },
+		{ href: `${base}/album`, label: 'Album', icon: Images },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
+		{ href: `${base}/film`, label: L('Jaarfilm', 'Year film'), icon: Film },
 		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
 		{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown },
 		{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }
@@ -173,7 +173,6 @@
 		>
 			<span class="relative">
 				<Menu size={24} strokeWidth={moreActive ? 2.5 : 1.9} aria-hidden="true" />
-				{#if moreLinks.length > 0}{@render count(proofToReview, 'absolute -top-1.5 left-3.5')}{/if}
 			</span>
 			<span class="text-xs">{L('Meer', 'More')}</span>
 		</button>

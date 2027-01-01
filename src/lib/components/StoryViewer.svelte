@@ -1,10 +1,14 @@
 <script lang="ts" module>
 	export interface Story {
+		/** The entry; one entry can have several photos */
 		id: number;
+		photo: string;
 		person: { name: string; emoji: string };
 		what: string;
 		when: string;
 		src: string;
+		/** Square, for lists */
+		small: string;
 		alt: string;
 	}
 </script>
@@ -12,6 +16,7 @@
 <script lang="ts">
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import { groupBy } from '$lib/groupBy';
 	import { L } from '$lib/stores/locale.svelte';
 	import X from '@lucide/svelte/icons/x';
 
@@ -20,8 +25,10 @@
 		onseen: (id: number) => void;
 		/** Shown under the photo */
 		reactions: Snippet<[Story]>;
+		/** An album: nothing moves on by itself, and a counter instead of bars */
+		album?: boolean;
 	}
-	let { stories, onseen, reactions }: Props = $props();
+	let { stories, onseen, reactions, album = false }: Props = $props();
 
 	const SECONDS = 6;
 	let dialog: HTMLDialogElement;
@@ -36,16 +43,18 @@
 	let calm = $state(false);
 
 	// By id, because the feed may refresh while this is open
-	const list = $derived(ids.flatMap((id) => stories.find((s) => s.id === id) ?? []));
+	const byId = $derived(groupBy(stories, (s) => s.id));
+	const list = $derived(ids.flatMap((id) => byId.get(id) ?? []));
 	const story = $derived(list[index]);
 	/** The bars only count the photos of this one person */
 	const same = $derived(list.filter((s) => s.person.name === story?.person.name));
-	const place = $derived(same.findIndex((s) => s.id === story?.id));
+	const place = $derived(same.indexOf(story));
 
-	export function play(queue: number[]) {
+	/** `photo`: start with this one instead of the first */
+	export function play(queue: number[], photo?: string) {
 		calm = matchMedia('(prefers-reduced-motion: reduce)').matches;
 		ids = queue;
-		index = 0;
+		index = Math.max(0, list.findIndex((s) => s.photo === photo));
 		loaded = held = writing = false;
 		open = true;
 		dialog.showModal();
@@ -53,7 +62,8 @@
 
 	$effect(() => {
 		if (open && story) onseen(story.id);
-		else if (open) dialog.close(); // the last one was deleted
+		else if (open && list.length > 0) index = list.length - 1; // the last one was deleted
+		else if (open) dialog.close();
 	});
 
 	function go(step: number) {
@@ -87,23 +97,24 @@
 
 <dialog bind:this={dialog} onclose={() => (open = false)} aria-label={L('Foto’s bekijken', 'View photos')} class="story">
 	{#if open && story}
-		<div class="bars" aria-hidden="true">
-			{#each same as s, i (s.id)}
+		{#if !album}<div class="bars" aria-hidden="true">
+			{#each same as s, i (s.src)}
 				<span><i class:done={i < place} class:now={i === place && loaded} style="animation-duration: {SECONDS}s; animation-play-state: {held || writing ? 'paused' : 'running'}" onanimationend={() => !calm && go(1)}></i></span>
 			{/each}
-		</div>
+		</div>{/if}
 		<header class="flex items-center gap-3 px-3 py-2">
 			<span class="text-3xl leading-none"><Avatar name={story.person.name} emoji={story.person.emoji} size="2.5rem" /></span>
 			<p class="min-w-0 flex-1 leading-tight" aria-live="polite">
 				<strong class="block truncate text-lg">{story.person.name}</strong>
 				{story.what}, {story.when}
 			</p>
+			{#if album}<p class="shrink-0 text-sm">{index + 1} {L('van', 'of')} {list.length}</p>{/if}
 			<button type="button" onclick={() => dialog.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/15"><X size={26} aria-hidden="true" /></button>
 		</header>
 		<!-- The arrow keys and the buttons below do the same -->
 		<!-- svelte-ignore a11y_no_static_element_interactions -->
 		<div class="photo" onpointerdown={down} onpointerup={up} onpointercancel={() => (held = false)} oncontextmenu={(e) => e.preventDefault()}>
-			{#key story.id}<img src={story.src} alt={story.alt} draggable="false" onload={() => (loaded = true)} onerror={() => (loaded = true)} />{/key}
+			{#key story.src}<img src={story.src} alt={story.alt} draggable="false" onload={() => (loaded = true)} onerror={() => (loaded = true)} />{/key}
 			{#if list[index + 1]}<img src={list[index + 1].src} alt="" class="hidden" />{/if}
 		</div>
 		<div class="sr-only">

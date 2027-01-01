@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { MAX_GOAL } from '$lib/seasonRules';
-import { MAX_CAPTION } from '$lib/feed';
+import { MAX_CAPTION, MAX_PHOTOS } from '$lib/feed';
 import { MAX_TIMES, parseGameName } from '$lib/boardGames';
 
 export const EntryCreateSchema = v.object({
@@ -9,8 +9,11 @@ export const EntryCreateSchema = v.object({
 	entryDate: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'entryDate must be YYYY-MM-DD')),
 	notes: v.optional(v.string()),
 	tags: v.optional(v.union([v.string(), v.array(v.string())])),
-	/** Photo proof: base64 JPEG */
+	/** Base64 JPEGs; `photo` is what older versions of the app send */
 	photo: v.optional(v.string()),
+	photos: v.optional(v.pipe(v.array(v.string()), v.maxLength(MAX_PHOTOS))),
+	/** Made by the phone; the same one again means that it is the same entry */
+	clientId: v.optional(v.pipe(v.string(), v.uuid())),
 	/** Text on the photo in the feed */
 	caption: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(MAX_CAPTION)))
 });
@@ -66,12 +69,6 @@ export const GoalCreateSchema = v.object({
 	target: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_GOAL))
 });
 
-export const ProofReviewSchema = v.object({
-	ids: v.pipe(v.array(v.pipe(v.number(), v.integer())), v.minLength(1), v.maxLength(5000)),
-	status: v.picklist(['ok', 'rejected']),
-	note: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200)))
-});
-
 export const PushSubscriptionSchema = v.object({
 	endpoint: v.pipe(v.string(), v.maxLength(1000)),
 	keys: v.object({
@@ -79,6 +76,8 @@ export const PushSubscriptionSchema = v.object({
 		auth: v.pipe(v.string(), v.regex(/^[\w-]{20,30}=*$/))
 	})
 });
+
+export const PushChoicesSchema = v.object({ endpoint: v.string(), photos: v.boolean(), reminders: v.boolean() });
 
 export const SportReviewSchema = v.variant('action', [
 	v.object({

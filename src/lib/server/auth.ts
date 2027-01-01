@@ -30,8 +30,8 @@ export function authCookieOptions() {
 export interface Session {
 	role: Role;
 	personId?: number;
-	/** Participant sessions are only valid while this matches the person's current PIN. */
-	pinFingerprint?: string;
+	/** A session is only valid while this matches the current PIN: a new PIN logs out every device. */
+	pinFingerprint: string;
 }
 
 function sign(payload: string): string {
@@ -39,15 +39,15 @@ function sign(payload: string): string {
 	return `${payload}.${mac}`;
 }
 
-export function signRole(role: 'tracker' | 'admin'): string {
-	return sign(role);
+export function signRole(role: 'tracker' | 'admin', pinFingerprint: string): string {
+	return sign(`${role}:${pinFingerprint}`);
 }
 
 export function signParticipant(personId: number, pinFingerprint: string): string {
 	return sign(`participant:${personId}:${pinFingerprint}`);
 }
 
-/** Checks the signature only; the caller must still compare a participant's pinFingerprint. */
+/** Checks the signature only; the caller must still compare the pinFingerprint. */
 export function verifySession(cookieValue: string | undefined): Session | undefined {
 	if (!cookieValue) return undefined;
 	const dotIdx = cookieValue.lastIndexOf('.');
@@ -61,7 +61,8 @@ export function verifySession(cookieValue: string | undefined): Session | undefi
 	} catch {
 		return undefined;
 	}
-	if (payload === 'tracker' || payload === 'admin') return { role: payload };
+	const manager = /^(tracker|admin):([0-9a-f]+)$/.exec(payload);
+	if (manager) return { role: manager[1] as 'tracker' | 'admin', pinFingerprint: manager[2] };
 	const participant = /^participant:(\d+):([0-9a-f]+)$/.exec(payload);
 	if (!participant) return undefined;
 	return { role: 'participant', personId: Number(participant[1]), pinFingerprint: participant[2] };

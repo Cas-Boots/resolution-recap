@@ -1,15 +1,15 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
-	import { MAX_REPLY, REACTIONS } from '$lib/feed';
+	import { MAX_REPLY, REACTIONS, VOTES_NEEDED } from '$lib/feed';
 	import { L } from '$lib/stores/locale.svelte';
 	import Eye from '@lucide/svelte/icons/eye';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
 	import X from '@lucide/svelte/icons/x';
-	import type { PageData } from './$types';
+	import type { Post } from '$lib/server/posts';
 
 	interface Props {
-		post: PageData['posts'][number];
+		post: Post;
 		/** null for the tracker, who reads along but is not a person in the group */
 		personId: number | null;
 		/** In the full-screen viewer, on black */
@@ -21,6 +21,9 @@
 	let busy = $state(false);
 	let error = $state('');
 	const mine = $derived(post.reactions.find((r) => r.person_id === personId)?.emoji);
+
+	const against = $derived(post.votes.some((v) => v.person_id === personId));
+	const voters = $derived(post.votes.map((v) => v.name).join(', '));
 
 	async function call(path: string, method: 'POST' | 'DELETE', body: unknown): Promise<boolean> {
 		error = '';
@@ -64,6 +67,16 @@
 			{/each}
 		</ul>
 	{/if}
+	{#if post.votedOut}
+		<p class="font-semibold {dark ? 'text-gold' : 'text-danger-700'}">{L('Telt niet mee. Tegen: ', 'Does not count. Against: ')}{voters}</p>
+	{:else if post.overruled}
+		<p>{L('De tracker heeft beslist: dit telt mee.', 'The tracker decided: this counts.')}</p>
+	{:else if post.votes.length > 0}
+		<p>{L(`${post.votes.length} van de ${VOTES_NEEDED} stemmen tegen: `, `${post.votes.length} of ${VOTES_NEEDED} votes against: `)}{voters}</p>
+	{/if}
+	{#if post.votable && personId === null && (post.overruled || post.votes.length > 0)}
+		<button type="button" class="vote" onclick={() => call('vote', 'POST', { overrule: !post.overruled })}>{post.overruled ? L('Laat de groep beslissen', 'Let the group decide') : L('Telt toch mee', 'Counts anyway')}</button>
+	{/if}
 	{#if error}<p role="alert" class="font-semibold {dark ? 'text-gold' : 'text-danger-700'}">{error}</p>{/if}
 	{#if personId !== null}
 		{#if !post.own}
@@ -72,6 +85,9 @@
 					<button type="button" aria-pressed={mine === emoji} onclick={() => call('reaction', 'POST', { emoji: mine === emoji ? null : emoji })} class="reaction">{emoji}</button>
 				{/each}
 			</div>
+			{#if post.votable && !post.overruled}
+				<button type="button" class="vote" onclick={() => call('vote', 'POST', { against: !against })}>{against ? L('Trek je stem in', 'Take back your vote') : L('Vind je dat dit niet telt? Stem tegen', 'Think this should not count? Vote against')}</button>
+			{/if}
 		{/if}
 		<form onsubmit={reply} class="flex gap-2">
 			<input
@@ -99,6 +115,12 @@
 		border-radius: 0.75rem;
 		font-size: 1.375rem;
 		line-height: 1;
+	}
+	.vote {
+		min-height: 2.75rem;
+		text-align: left;
+		text-decoration: underline;
+		text-underline-offset: 4px;
 	}
 	.reaction:active {
 		transform: scale(0.94);

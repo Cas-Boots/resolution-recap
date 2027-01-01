@@ -1,6 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
+import sharp from 'sharp';
+import { markPhotoRemoved } from './db';
 
 // Photos live next to the database on the same volume, not inside it: the daily
 // backup commits a full copy of the database to git, which photos would bloat.
@@ -25,6 +27,18 @@ export function savePhoto(bytes: Buffer): string {
 	return name;
 }
 
+export const hasPhoto = (name: string) => PHOTO_NAME.test(name) && existsSync(path.join(photoDir(), name));
+
+/** Puts a photo from the backup back in its place */
+export function restorePhoto(name: string, bytes: Buffer): void {
+	if (!PHOTO_NAME.test(name)) return;
+	mkdirSync(photoDir(), { recursive: true });
+	// In two steps, so a full disk never leaves half a photo under the real name
+	const target = path.join(photoDir(), name);
+	writeFileSync(`${target}.part`, bytes);
+	renameSync(`${target}.part`, target);
+}
+
 export function readPhoto(name: string): Buffer | null {
 	if (!PHOTO_NAME.test(name)) return null;
 	try {
@@ -34,6 +48,33 @@ export function readPhoto(name: string): Buffer | null {
 	}
 }
 
+// The server is small: one picture at a time, nothing kept in memory
+sharp.concurrency(1);
+sharp.cache(false);
+
+const thumbPath = (name: string) => path.join(photoDir(), 'thumbs', name.replace(/jpg$/, 'webp'));
+
+/** A small square for lists and the album, made the first time somebody asks for it. Null when that fails. */
+export async function readThumb(name: string): Promise<Buffer | null> {
+	if (!PHOTO_NAME.test(name)) return null;
+	try {
+		return readFileSync(thumbPath(name));
+	} catch {
+		// Not made yet
+	}
+	try {
+		const thumb = await sharp(path.join(photoDir(), name)).resize(360, 360).webp({ quality: 70 }).toBuffer();
+		mkdirSync(path.join(photoDir(), 'thumbs'), { recursive: true });
+		writeFileSync(thumbPath(name), thumb);
+		return thumb;
+	} catch {
+		return null;
+	}
+}
+
 export function removePhoto(name: string): void {
-	if (PHOTO_NAME.test(name)) rmSync(path.join(photoDir(), name), { force: true });
+	if (!PHOTO_NAME.test(name)) return;
+	rmSync(path.join(photoDir(), name), { force: true });
+	rmSync(thumbPath(name), { force: true });
+	markPhotoRemoved(name);
 }

@@ -96,6 +96,20 @@ Notes:
 6. Configure your subdomain in Dokploy's Domains section
 7. Deploy!
 
+### Photo Backup (optional)
+
+The photos are only on the server and are not part of the GitHub backup. To keep a copy in Cloudflare R2 (any other S3 storage works too):
+
+1. In Cloudflare, open R2 and create a **private** bucket, for example `recap-photos`.
+2. Create an R2 API token with *Object Read & Write* for only that bucket. Copy the Access Key ID and the Secret Access Key; the secret is shown once.
+3. Set these environment variables in Dokploy and redeploy:
+   - `PHOTO_BACKUP_URL` - `https://<account id>.r2.cloudflarestorage.com/recap-photos`
+   - `PHOTO_BACKUP_KEY_ID` - the Access Key ID
+   - `PHOTO_BACKUP_SECRET` - the Secret Access Key
+4. After a minute, the settings page of the tracker shows how many photos are safe.
+
+New photos are copied every hour. Photos that are in the database but missing on the server are brought back automatically, so after restoring the database the photos return by themselves.
+
 ### GitHub Actions Backup
 
 1. Go to your repository Settings → Secrets and variables → Actions

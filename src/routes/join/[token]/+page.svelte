@@ -84,7 +84,7 @@
 		{:else}
 			<h1 class="text-5xl font-extrabold leading-none">Recap</h1>
 			{#if data.people.length > 0}
-				<p class="mt-3 text-lg text-white/85">{L('Een jaar lang turven, op oudjaarsavond de uitslag. Wie ben jij?', 'A year of tallies, the results on New Year’s Eve. Who are you?')}</p>
+				<p class="mt-3 text-lg text-white/85">{L('Sporten, turven en elkaar aanmoedigen, een jaar lang. Wie ben jij?', 'A year of workouts, tallies and cheering each other on. Who are you?')}</p>
 				<ul class="mt-6 grid grid-cols-2 gap-3">
 					{#each data.people as person (person.id)}
 						<li>

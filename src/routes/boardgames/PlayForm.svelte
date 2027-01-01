@@ -219,7 +219,7 @@
 <!-- SvelteKit puts page.state right just after this event -->
 <svelte:window onpopstate={() => setTimeout(onpopstate)} />
 
-<form bind:this={card} onsubmit={save} tabindex="-1" style="outline: none !important" class="card screen scroll-mt-4">
+<form bind:this={card} onsubmit={save} tabindex="-1" style="outline: none !important" class="card screen scroll-mt-[calc(4rem+env(safe-area-inset-top))]">
 	<div class="space-y-5 p-4 pb-5 sm:p-6">
 		{#if editing || message || !choosing}
 		<div class="space-y-3">

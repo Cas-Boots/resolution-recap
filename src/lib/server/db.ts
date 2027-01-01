@@ -1,5 +1,6 @@
 import { translations } from '$lib/i18n';
-import { FEED_DAYS } from '$lib/feed';
+import { groupBy } from '$lib/groupBy';
+import { FEED_DAYS, VOTES_NEEDED } from '$lib/feed';
 import { findCatalogueGame, gameKey } from '$lib/boardGames';
 import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, findSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
 import Database from 'better-sqlite3';
@@ -51,6 +52,9 @@ function getDb(): DatabaseType {
 		seedDatabase(_db, dbPath);
 		startSeason2027(_db);
 		assignBoardGameKeeper(_db);
+		// Somebody may have typed a sport that is on the fixed list by now; its entries already have the right tag
+		const forget = _db.prepare('DELETE FROM custom_sports WHERE value = ?');
+		for (const sport of SPORTS) forget.run(sport.value);
 		loadCustomSports(_db);
 		
 		console.log('✅ Database initialized successfully');
@@ -159,7 +163,7 @@ function initializeSchema(database: DatabaseType) {
 		database.exec(`ALTER TABLE entries ADD COLUMN photo TEXT DEFAULT NULL`);
 	}
 	if (!hasColumn(database, 'entries', 'proof_status')) {
-		// What the tracker thinks of the photo: NULL = not looked at yet, 'ok' or 'rejected' (with an optional reason)
+		// Does it count? NULL = yes, 'rejected' = voted out by the group, 'ok' = the tracker decided that it counts
 		database.exec(`ALTER TABLE entries ADD COLUMN proof_status TEXT DEFAULT NULL`);
 	}
 	if (!hasColumn(database, 'entries', 'proof_note')) {
@@ -170,6 +174,15 @@ function initializeSchema(database: DatabaseType) {
 	}
 	if (!hasColumn(database, 'entries', 'shared')) {
 		database.exec(`ALTER TABLE entries ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`);
+	}
+	if (!hasColumn(database, 'entries', 'client_id')) {
+		// Made by the phone, so an entry that is sent twice over a bad connection is stored once
+		database.exec(`ALTER TABLE entries ADD COLUMN client_id TEXT DEFAULT NULL`);
+	}
+	database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_entries_client ON entries(client_id)`);
+	if (!database.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'entry_votes'`).get()) {
+		// Until the group could vote, the tracker used this to ask for a new photo and such an entry still counted
+		database.exec(`UPDATE entries SET proof_status = NULL, proof_note = NULL WHERE proof_status IS NOT NULL`);
 	}
 	// No foreign keys: an import replaces people and entries one by one, which would empty these tables
 	database.exec(`
@@ -191,6 +204,22 @@ function initializeSchema(database: DatabaseType) {
 			person_id INTEGER NOT NULL,
 			PRIMARY KEY (entry_id, person_id)
 		);
+		-- Everybody who thinks this entry should not count
+		CREATE TABLE IF NOT EXISTS entry_votes (
+			entry_id INTEGER NOT NULL,
+			person_id INTEGER NOT NULL,
+			PRIMARY KEY (entry_id, person_id)
+		);
+		-- The second photo and further; the first one is entries.photo
+		CREATE TABLE IF NOT EXISTS entry_photos (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			entry_id INTEGER NOT NULL,
+			photo TEXT NOT NULL
+		);
+		CREATE INDEX IF NOT EXISTS idx_entry_photos_entry ON entry_photos(entry_id);
+		-- Every total, streak and ranking reads from this
+		CREATE VIEW IF NOT EXISTS counted_entries AS
+			SELECT * FROM entries WHERE deleted_at IS NULL AND proof_status IS NOT 'rejected';
 		CREATE TABLE IF NOT EXISTS push_subscriptions (
 			endpoint TEXT PRIMARY KEY,
 			person_id INTEGER,
@@ -199,7 +228,21 @@ function initializeSchema(database: DatabaseType) {
 			locale TEXT NOT NULL DEFAULT 'nl',
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
+		CREATE TABLE IF NOT EXISTS photo_backups (
+			name TEXT PRIMARY KEY,
+			removed INTEGER NOT NULL DEFAULT 0
+		);
+		CREATE TABLE IF NOT EXISTS reminders_sent (
+			person_id INTEGER NOT NULL,
+			key TEXT NOT NULL,
+			sent_on TEXT NOT NULL,
+			PRIMARY KEY (person_id, key)
+		);
 	`);
+	for (const kind of ['photos', 'reminders']) {
+		// What this phone wants to hear about
+		if (!hasColumn(database, 'push_subscriptions', kind)) database.exec(`ALTER TABLE push_subscriptions ADD COLUMN ${kind} INTEGER NOT NULL DEFAULT 1`);
+	}
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS entry_audit (
@@ -955,6 +998,7 @@ export function updateMetric(id: number, name: string, isActive: boolean, emoji?
 	}
 }
 
+/** What counts; `includeDeleted` gives really everything, also what the group voted out. */
 export function getEntriesForSeason(seasonId: number, includeDeleted = false): EntryWithNames[] {
 	const sql = `
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
@@ -966,7 +1010,7 @@ export function getEntriesForSeason(seasonId: number, includeDeleted = false): E
 	`;
 	const sqlActive = `
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.deleted_at IS NULL
@@ -990,7 +1034,7 @@ export function getRecentEntries(seasonId: number, limit = 10): EntryWithNames[]
 export function getEntriesForSeasonInRange(seasonId: number, startDate: string, endDate: string): EntryWithNames[] {
 	return db.prepare(`
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.entry_date >= ? AND e.entry_date <= ? AND e.deleted_at IS NULL
@@ -1003,7 +1047,7 @@ export function getTodayEntries(seasonId: number): EntryWithNames[] {
 	const today = localDateString();
 	return db.prepare(`
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.entry_date = ? AND e.deleted_at IS NULL
@@ -1053,7 +1097,7 @@ export function getWeeklyComparison(seasonId: number): { person_id: number; metr
 			COALESCE(SUM(CASE WHEN e.entry_date >= ? AND e.entry_date <= ? THEN 1 ELSE 0 END), 0) as last_week
 		FROM people p
 		CROSS JOIN metrics m
-		LEFT JOIN entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.deleted_at IS NULL
+		LEFT JOIN counted_entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.deleted_at IS NULL
 		WHERE p.is_active = 1 AND m.is_active = 1
 		GROUP BY p.id, m.id
 	`).all(thisMondayStr, todayStr, lastMondayStr, lastSundayStr, seasonId) as { person_id: number; metric_id: number; this_week: number; last_week: number }[];
@@ -1073,7 +1117,7 @@ export function getStreaksSimple(seasonId: number): { person_id: number; metric_
 			// Get all entry dates for this person/metric, ordered descending
 			const entries = db.prepare(`
 				SELECT DISTINCT entry_date 
-				FROM entries 
+				FROM counted_entries 
 				WHERE season_id = ? AND person_id = ? AND metric_id = ? AND deleted_at IS NULL
 				ORDER BY entry_date DESC
 			`).all(seasonId, person.id, metric.id) as { entry_date: string }[];
@@ -1150,7 +1194,7 @@ export function getGoalsWithProgress(seasonId: number): { person_id: number; met
 		FROM goals g
 		JOIN people p ON g.person_id = p.id
 		JOIN metrics m ON g.metric_id = m.id
-		LEFT JOIN entries e ON e.person_id = g.person_id AND e.metric_id = g.metric_id AND e.season_id = g.season_id AND e.deleted_at IS NULL
+		LEFT JOIN counted_entries e ON e.person_id = g.person_id AND e.metric_id = g.metric_id AND e.season_id = g.season_id AND e.deleted_at IS NULL
 		WHERE g.season_id = ?
 		GROUP BY g.person_id, g.metric_id
 		ORDER BY p.name, m.name
@@ -1193,7 +1237,7 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 			COUNT(e.id) as count
 		FROM people p
 		CROSS JOIN metrics m
-		LEFT JOIN entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.entry_date >= ? AND e.entry_date <= ? AND e.deleted_at IS NULL
+		LEFT JOIN counted_entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.entry_date >= ? AND e.entry_date <= ? AND e.deleted_at IS NULL
 		WHERE p.is_active = 1 AND m.is_active = 1
 		GROUP BY p.id, m.id
 		ORDER BY p.name, m.name
@@ -1231,16 +1275,7 @@ export function getEntry(id: number): Entry | undefined {
 	return db.prepare('SELECT * FROM entries WHERE id = ?').get(id) as Entry | undefined;
 }
 
-/** Photos of active people that the tracker has not looked at yet. */
-export function countProofToReview(seasonId: number): number {
-	const row = db.prepare(`
-		SELECT COUNT(*) as count FROM entries e JOIN people p ON e.person_id = p.id
-		WHERE e.season_id = ? AND e.deleted_at IS NULL AND p.is_active = 1 AND e.photo IS NOT NULL AND e.proof_status IS NULL
-	`).get(seasonId) as { count: number };
-	return row.count;
-}
-
-// The feed: everybody sees each other's photos for a few days
+// Photos the whole group can see: the last days in the feed, the whole year in the album
 export interface FeedEntry extends Entry {
 	person_name: string;
 	person_emoji: string;
@@ -1249,12 +1284,13 @@ export interface FeedEntry extends Entry {
 	metric_emoji: string;
 }
 
-const FEED_QUERY = `
+const GROUP_QUERY = `
 	SELECT e.*, p.name AS person_name, p.emoji AS person_emoji, m.name AS metric_name, m.name_nl AS metric_name_nl, m.emoji AS metric_emoji
 	FROM entries e JOIN people p ON p.id = e.person_id JOIN metrics m ON m.id = e.metric_id
-	WHERE e.shared = 1 AND e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1
-		AND (e.proof_status IS NULL OR e.proof_status != 'rejected') AND e.created_at >= datetime('now', '-${FEED_DAYS} days')
+	WHERE e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1
 `;
+const SHARED = 'AND e.shared = 1';
+const IN_FEED = `AND e.created_at >= datetime('now', '-${FEED_DAYS} days')`;
 
 export interface FeedReply {
 	id: number;
@@ -1263,41 +1299,60 @@ export interface FeedReply {
 	text: string;
 }
 
-export function getFeed(): (FeedEntry & { reactions: { person_id: number; name: string; emoji: string }[]; replies: FeedReply[]; seenBy: string[] })[] {
-	const entries = db.prepare(`${FEED_QUERY} ORDER BY e.id DESC LIMIT 100`).all() as FeedEntry[];
-	const reactions = db.prepare(`
-		SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id ORDER BY p.name
-	`).all() as { entry_id: number; person_id: number; name: string; emoji: string }[];
-	const replies = db.prepare(`
-		SELECT r.entry_id, r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id ORDER BY r.id
-	`).all() as (FeedReply & { entry_id: number })[];
-	const views = db.prepare('SELECT v.entry_id, p.name FROM feed_views v JOIN people p ON p.id = v.person_id ORDER BY p.name').all() as { entry_id: number; name: string }[];
+export interface Post extends FeedEntry {
+	photos: string[];
+	reactions: { person_id: number; name: string; emoji: string }[];
+	replies: FeedReply[];
+	votes: { person_id: number; name: string }[];
+	seenBy: string[];
+}
+
+/** Adds everything that hangs on an entry */
+function asPosts(entries: FeedEntry[]): Post[] {
+	type Row = { entry_id: number; person_id: number; name: string };
+	const byEntry = <T extends { entry_id: number }>(sql: string) => groupBy(db.prepare(sql).all() as T[], (row) => row.entry_id);
+	const photos = byEntry<{ entry_id: number; photo: string }>('SELECT entry_id, photo FROM entry_photos ORDER BY id');
+	const reactions = byEntry<Row & { emoji: string }>('SELECT r.entry_id, r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id ORDER BY p.name');
+	const replies = byEntry<Row & FeedReply>('SELECT r.entry_id, r.id, r.person_id, p.name, r.text FROM feed_replies r JOIN people p ON p.id = r.person_id ORDER BY r.id');
+	const votes = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM entry_votes v JOIN people p ON p.id = v.person_id WHERE p.is_active = 1 ORDER BY p.name');
+	const views = byEntry<Row>('SELECT v.entry_id, v.person_id, p.name FROM feed_views v JOIN people p ON p.id = v.person_id ORDER BY p.name');
 	return entries.map((e) => ({
 		...e,
-		reactions: reactions.filter((r) => r.entry_id === e.id).map(({ person_id, name, emoji }) => ({ person_id, name, emoji })),
-		replies: replies.filter((r) => r.entry_id === e.id).map(({ id, person_id, name, text }) => ({ id, person_id, name, text })),
-		seenBy: views.filter((v) => v.entry_id === e.id).map((v) => v.name)
+		photos: [e.photo!, ...(photos.get(e.id) ?? []).map((p) => p.photo)],
+		reactions: (reactions.get(e.id) ?? []).map(({ person_id, name, emoji }) => ({ person_id, name, emoji })),
+		replies: (replies.get(e.id) ?? []).map(({ id, person_id, name, text }) => ({ id, person_id, name, text })),
+		votes: (votes.get(e.id) ?? []).map(({ person_id, name }) => ({ person_id, name })),
+		seenBy: (views.get(e.id) ?? []).map((v) => v.name)
 	}));
 }
 
-/** The entry if the group may see it now */
+export function getFeed(): Post[] {
+	return asPosts(db.prepare(`${GROUP_QUERY} ${SHARED} ${IN_FEED} ORDER BY e.id DESC LIMIT 100`).all() as FeedEntry[]);
+}
+
+/** All photos of a season, newest day first. `all`: also those from before people knew that the group would see them */
+export function getAlbum(seasonId: number, all: boolean): Post[] {
+	return asPosts(db.prepare(`${GROUP_QUERY} ${all ? '' : SHARED} AND e.season_id = ? ORDER BY e.entry_date DESC, e.id DESC`).all(seasonId) as FeedEntry[]);
+}
+
+/** The entry if the group may see it */
 export function getFeedEntry(id: number): FeedEntry | undefined {
-	return db.prepare(`${FEED_QUERY} AND e.id = ?`).get(id) as FeedEntry | undefined;
+	return db.prepare(`${GROUP_QUERY} ${SHARED} AND e.id = ?`).get(id) as FeedEntry | undefined;
 }
 
 /** Id of the newest photo somebody else posted, for the dot in the menu */
 export function getLatestFeedId(personId?: number): number {
-	return (db.prepare(`SELECT MAX(id) AS id FROM (${FEED_QUERY} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;
+	return (db.prepare(`SELECT MAX(id) AS id FROM (${GROUP_QUERY} ${SHARED} ${IN_FEED} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;
 }
 
 /**
- * Days in a row that somebody in the group posted a photo. For the group as a whole, because a
- * streak per person would give away the standings. Today does not break it until the day is over.
+ * Days in a row that somebody in the group posted a photo. For the group as a whole:
+ * they keep it going together. Today does not break it until the day is over.
  */
 export function getGroupStreak(): { days: number; today: boolean } {
 	const times = db.prepare(`
 		SELECT e.created_at FROM entries e JOIN people p ON p.id = e.person_id
-		WHERE e.shared = 1 AND e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1 AND (e.proof_status IS NULL OR e.proof_status != 'rejected')
+		WHERE e.shared = 1 AND e.photo IS NOT NULL AND e.deleted_at IS NULL AND p.is_active = 1
 	`).pluck().all() as string[];
 	const posted = new Set(times.map((time) => localDateString(new Date(`${time.replace(' ', 'T')}Z`))));
 	const day = new Date();
@@ -1319,9 +1374,8 @@ export function countReplies(entryId: number, personId: number): number {
 	return db.prepare('SELECT COUNT(*) FROM feed_replies WHERE entry_id = ? AND person_id = ?').pluck().get(entryId, personId) as number;
 }
 
-/** Returns the id. Words disappear together with the photo they belong to. */
+/** Returns the id */
 export function addReply(entryId: number, personId: number, text: string): number {
-	db.prepare(`DELETE FROM feed_replies WHERE created_at < datetime('now', '-${FEED_DAYS * 2} days')`).run();
 	return Number(db.prepare('INSERT INTO feed_replies (entry_id, person_id, text) VALUES (?, ?, ?)').run(entryId, personId, text).lastInsertRowid);
 }
 
@@ -1353,8 +1407,41 @@ export interface PushSubscriptionRow {
 
 /** One per phone or browser. Whoever logs in there last gets the notifications. */
 export function savePushSubscription(sub: PushSubscriptionRow, personId?: number): void {
-	db.prepare('INSERT OR REPLACE INTO push_subscriptions (endpoint, person_id, p256dh, auth, locale) VALUES (?, ?, ?, ?, ?)')
-		.run(sub.endpoint, personId ?? null, sub.p256dh, sub.auth, sub.locale);
+	db.prepare(`
+		INSERT INTO push_subscriptions (endpoint, person_id, p256dh, auth, locale) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(endpoint) DO UPDATE SET person_id = excluded.person_id, p256dh = excluded.p256dh, auth = excluded.auth, locale = excluded.locale
+	`).run(sub.endpoint, personId ?? null, sub.p256dh, sub.auth, sub.locale);
+}
+
+export interface PushChoices {
+	photos: boolean;
+	reminders: boolean;
+}
+
+export function getPushChoices(endpoint: string): PushChoices | undefined {
+	const row = db.prepare('SELECT photos, reminders FROM push_subscriptions WHERE endpoint = ?').get(endpoint) as { photos: number; reminders: number } | undefined;
+	return row && { photos: !!row.photos, reminders: !!row.reminders };
+}
+
+export function setPushChoices(endpoint: string, choices: PushChoices): boolean {
+	return db.prepare('UPDATE push_subscriptions SET photos = ?, reminders = ? WHERE endpoint = ?').run(Number(choices.photos), Number(choices.reminders), endpoint).changes > 0;
+}
+
+export function getReminderSubscriptions(personId: number): PushSubscriptionRow[] {
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id = ? AND reminders = 1').all(personId) as PushSubscriptionRow[];
+}
+
+/** False when this one was sent before, or when this person already got another one today. */
+export function claimReminder(personId: number, key: string, today: string): boolean {
+	return db.transaction(() => {
+		if (db.prepare('SELECT 1 FROM reminders_sent WHERE person_id = ? AND (key = ? OR sent_on = ?)').get(personId, key, today)) return false;
+		db.prepare('INSERT INTO reminders_sent (person_id, key, sent_on) VALUES (?, ?, ?)').run(personId, key, today);
+		return true;
+	})();
+}
+
+export function getLastEntryDate(seasonId: number, personId: number): string | null {
+	return db.prepare('SELECT MAX(entry_date) FROM entries WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL').pluck().get(seasonId, personId) as string | null;
 }
 
 export function removePushSubscription(endpoint: string): void {
@@ -1365,31 +1452,112 @@ export function getPushSubscriptionsOf(personId: number): PushSubscriptionRow[] 
 	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id = ?').all(personId) as PushSubscriptionRow[];
 }
 
-/** Everybody's subscriptions except those of the person it is about */
+/** Who wants to hear about new photos, except the person it is about */
 export function getPushSubscriptions(exceptPersonId: number): PushSubscriptionRow[] {
-	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE photos = 1 AND person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
 }
 
-/** The tracker's verdict. Only entries that have a photo can get one. */
-export function setProofStatus(ids: number[], status: ProofStatus, note: string | null): void {
-	const update = db.prepare('UPDATE entries SET proof_status = ?, proof_note = ? WHERE id = ? AND photo IS NOT NULL AND deleted_at IS NULL');
-	db.transaction(() => {
-		for (const id of ids) update.run(status, note, id);
+/** Follows the votes, unless the tracker already decided */
+function applyVotes(entryId: number): void {
+	db.prepare(`
+		UPDATE entries SET proof_status = CASE WHEN (
+			SELECT COUNT(*) FROM entry_votes v JOIN people p ON p.id = v.person_id WHERE v.entry_id = entries.id AND p.is_active = 1
+		) >= ? THEN 'rejected' END
+		WHERE id = ? AND proof_status IS NOT 'ok'
+	`).run(VOTES_NEEDED, entryId);
+}
+
+/** Somebody thinks this should not count, or changes their mind. Returns whether it counts now. */
+export function voteAgainst(entryId: number, personId: number, against: boolean): boolean {
+	return db.transaction(() => {
+		if (against) db.prepare('INSERT OR IGNORE INTO entry_votes (entry_id, person_id) VALUES (?, ?)').run(entryId, personId);
+		else db.prepare('DELETE FROM entry_votes WHERE entry_id = ? AND person_id = ?').run(entryId, personId);
+		applyVotes(entryId);
+		return getEntry(entryId)?.proof_status !== 'rejected';
 	})();
 }
 
-/** Puts a new photo on an entry; it has to be reviewed again unless the tracker added it. */
-export function replaceEntryPhoto(entry: Entry, photo: string, byPersonId?: number): void {
-	db.prepare('UPDATE entries SET photo = ?, proof_status = ?, proof_note = NULL WHERE id = ?').run(photo, byPersonId ? null : 'ok', entry.id);
-	logAudit(entry.id, 'update', 'tracker', { photo: entry.photo }, { photo }, byPersonId);
+/** The tracker says that it counts whatever the votes are, or leaves it to the group again. */
+export function setOverruled(entryId: number, overruled: boolean): void {
+	db.transaction(() => {
+		db.prepare('UPDATE entries SET proof_status = ? WHERE id = ?').run(overruled ? 'ok' : null, entryId);
+		if (!overruled) applyVotes(entryId);
+	})();
 }
 
-export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photo?: string, byPersonId?: number, caption?: string): Entry {
+export function getEntryByClientId(clientId: string, personId: number): Entry | undefined {
+	return db.prepare('SELECT * FROM entries WHERE client_id = ? AND person_id = ?').get(clientId, personId) as Entry | undefined;
+}
+
+/** Every photo that somebody can still get to see */
+export function getPhotosInUse(): string[] {
+	return db.prepare(`
+		SELECT photo FROM entries WHERE photo IS NOT NULL
+		UNION SELECT photo FROM entry_photos
+		UNION SELECT photo FROM people WHERE photo IS NOT NULL
+	`).pluck().all() as string[];
+}
+
+/** What is in the photo backup; `removed` ones still have to be deleted there. */
+export function getPhotoBackups(): { name: string; removed: number }[] {
+	return db.prepare('SELECT name, removed FROM photo_backups').all() as { name: string; removed: number }[];
+}
+
+export function addPhotoBackup(name: string): void {
+	db.prepare('INSERT OR IGNORE INTO photo_backups (name) VALUES (?)').run(name);
+}
+
+export function markPhotoRemoved(name: string): void {
+	db.prepare('UPDATE photo_backups SET removed = 1 WHERE name = ?').run(name);
+}
+
+export function forgetPhotoBackup(name: string): void {
+	db.prepare('DELETE FROM photo_backups WHERE name = ?').run(name);
+}
+
+/** Everything that counts this season, oldest first */
+export function getCountedEntries(seasonId: number): { person_id: number; metric_id: number; entry_date: string; tags: string | null }[] {
+	return db.prepare('SELECT person_id, metric_id, entry_date, tags FROM counted_entries WHERE season_id = ? ORDER BY entry_date, id').all(seasonId) as {
+		person_id: number;
+		metric_id: number;
+		entry_date: string;
+		tags: string | null;
+	}[];
+}
+
+/** File names, in the order in which they were added */
+export function getEntryPhotos(entry: Entry): string[] {
+	if (!entry.photo) return [];
+	return [entry.photo, ...(db.prepare('SELECT photo FROM entry_photos WHERE entry_id = ? ORDER BY id').pluck().all(entry.id) as string[])];
+}
+
+export function addEntryPhoto(entry: Entry, photo: string, byPersonId?: number): void {
+	db.transaction(() => {
+		if (entry.photo) db.prepare('INSERT INTO entry_photos (entry_id, photo) VALUES (?, ?)').run(entry.id, photo);
+		else db.prepare('UPDATE entries SET photo = ?, shared = 1 WHERE id = ?').run(photo, entry.id);
+		logAudit(entry.id, 'update', 'tracker', undefined, { photo }, byPersonId);
+	})();
+}
+
+/** Takes one photo off; if it was the first, the next one takes its place. */
+export function removeEntryPhoto(entry: Entry, photo: string, byPersonId?: number): void {
+	db.transaction(() => {
+		const next = getEntryPhotos(entry)[1];
+		if (photo === entry.photo) db.prepare('UPDATE entries SET photo = ? WHERE id = ?').run(next ?? null, entry.id);
+		db.prepare('DELETE FROM entry_photos WHERE entry_id = ? AND photo = ?').run(entry.id, photo === entry.photo ? next : photo);
+		logAudit(entry.id, 'update', 'tracker', { photo }, undefined, byPersonId);
+	})();
+}
+
+export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photos: string[] = [], byPersonId?: number, caption?: string, clientId?: string): Entry {
+	return db.transaction(() => {
+	const [photo, ...extra] = photos;
 	const result = db.prepare(`
-		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, proof_status, caption, shared)
+		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, caption, shared, client_id)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, photo && !byPersonId ? 'ok' : null, caption || null, photo ? 1 : 0); // the tracker has seen a photo they add themselves
-	
+	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, caption || null, photo ? 1 : 0, clientId ?? null);
+	for (const name of extra) db.prepare('INSERT INTO entry_photos (entry_id, photo) VALUES (?, ?)').run(result.lastInsertRowid, name);
+
 	const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(result.lastInsertRowid) as Entry;
 	
 	// Log the creation
@@ -1404,6 +1572,7 @@ export function createEntry(seasonId: number, personId: number, metricId: number
 	}, byPersonId);
 	
 	return entry;
+	})();
 }
 
 export function updateEntry(id: number, personId: number, metricId: number, entryDate: string, performedBy: 'tracker' | 'admin' = 'tracker', tags?: string | null): void {
@@ -1415,6 +1584,11 @@ export function updateEntry(id: number, personId: number, metricId: number, entr
 		} else {
 			db.prepare('UPDATE entries SET person_id = ?, metric_id = ?, entry_date = ? WHERE id = ?')
 				.run(personId, metricId, entryDate, id);
+		}
+		if (metricId !== oldEntry.metric_id || (tags !== undefined && tags !== oldEntry.tags)) {
+			// The votes were about another sport
+			db.prepare('DELETE FROM entry_votes WHERE entry_id = ?').run(id);
+			db.prepare('UPDATE entries SET proof_status = NULL WHERE id = ?').run(id);
 		}
 		logAudit(id, 'update', performedBy, {
 			person_id: oldEntry.person_id,
@@ -1511,7 +1685,7 @@ export function getSeasonStats(seasonId: number): { person_id: number; person_na
 			COUNT(e.id) as count
 		FROM people p
 		CROSS JOIN metrics m
-		LEFT JOIN entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.deleted_at IS NULL
+		LEFT JOIN counted_entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.deleted_at IS NULL
 		WHERE p.is_active = 1 AND m.is_active = 1
 		GROUP BY p.id, m.id
 		ORDER BY p.name, m.name
@@ -1529,7 +1703,7 @@ export function getSeasonStatsInRange(seasonId: number, startDate: string, endDa
 			COUNT(e.id) as count
 		FROM people p
 		CROSS JOIN metrics m
-		LEFT JOIN entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.entry_date >= ? AND e.entry_date <= ? AND e.deleted_at IS NULL
+		LEFT JOIN counted_entries e ON e.person_id = p.id AND e.metric_id = m.id AND e.season_id = ? AND e.entry_date >= ? AND e.entry_date <= ? AND e.deleted_at IS NULL
 		WHERE p.is_active = 1 AND m.is_active = 1
 		GROUP BY p.id, m.id
 		ORDER BY p.name, m.name
@@ -1550,6 +1724,8 @@ export function exportAllData() {
 		countries_visited: db.prepare('SELECT * FROM countries_visited').all(),
 		custom_sports: db.prepare('SELECT * FROM custom_sports').all(),
 		...Object.fromEntries(BOARD_GAME_TABLES.map(([table]) => [table, db.prepare(`SELECT * FROM ${table}`).all()])),
+		entry_photos: db.prepare('SELECT * FROM entry_photos').all(),
+		entry_votes: db.prepare('SELECT * FROM entry_votes').all(),
 		exportedAt: new Date().toISOString()
 	};
 }
@@ -1570,6 +1746,8 @@ export interface ImportData {
 	board_game_players?: Record<string, string | number>[];
 	board_game_messages?: Record<string, string | number>[];
 	board_game_distinct?: Record<string, string | number>[];
+	entry_photos?: Array<{ id: number; entry_id: number; photo: string }>;
+	entry_votes?: Array<{ entry_id: number; person_id: number }>;
 	exportSchemaVersion?: number;
 	exportedAt?: string;
 }
@@ -1584,7 +1762,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		if (mode === 'replace') {
 			// Clear existing data (in reverse order of dependencies)
 			db.exec('DELETE FROM entry_audit');
-			db.exec('DELETE FROM feed_reactions; DELETE FROM feed_replies; DELETE FROM feed_views');
+			db.exec('DELETE FROM feed_reactions; DELETE FROM feed_replies; DELETE FROM feed_views; DELETE FROM entry_votes; DELETE FROM entry_photos');
 			db.exec('DELETE FROM entries');
 			db.exec('DELETE FROM goals');
 			db.exec('DELETE FROM achievements');
@@ -1747,6 +1925,22 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 				}
 			}
 		}
+		for (const row of data.entry_photos ?? []) {
+			try {
+				db.prepare('INSERT OR REPLACE INTO entry_photos (id, entry_id, photo) VALUES (?, ?, ?)').run(row.id, row.entry_id, row.photo);
+				imported.entry_photos = (imported.entry_photos || 0) + 1;
+			} catch (e) {
+				errors.push(`Photo ${row.id}: ${(e as Error).message}`);
+			}
+		}
+		for (const row of data.entry_votes ?? []) {
+			try {
+				db.prepare('INSERT OR REPLACE INTO entry_votes (entry_id, person_id) VALUES (?, ?)').run(row.entry_id, row.person_id);
+				imported.entry_votes = (imported.entry_votes || 0) + 1;
+			} catch (e) {
+				errors.push(`Vote ${row.entry_id}: ${(e as Error).message}`);
+			}
+		}
 
 		// A PIN belongs to a person id; drop it if that id now is somebody else
 		const namesAfter = new Map(getAllPeople().map((p) => [p.id, p.name]));
@@ -1771,15 +1965,11 @@ function loadCustomSports(database: DatabaseType = db): void {
 	setCustomSports(database.prepare(`SELECT value, name, emoji, status FROM custom_sports WHERE status != 'merged' ORDER BY name`).all() as CustomSport[]);
 }
 
-/** Custom sports for the browser. A participant gets the approved ones and their own, as new ones tell what others did. */
-export function getCustomSports(personId?: number): CustomSport[] {
+/** Custom sports for the browser, also the new ones: everybody sees them in the feed and can vote on them. */
+export function getCustomSports(): CustomSport[] {
 	return db.prepare(`
-		SELECT value, name, emoji, status FROM custom_sports c
-		WHERE status = 'approved' OR (status = 'new' AND (@person IS NULL OR EXISTS (
-			SELECT 1 FROM entries e WHERE e.person_id = @person AND lower(e.tags) = c.value
-		)))
-		ORDER BY name
-	`).all({ person: personId ?? null }) as CustomSport[];
+		SELECT value, name, emoji, status FROM custom_sports WHERE status IN ('approved', 'new') ORDER BY name
+	`).all() as CustomSport[];
 }
 
 /** The tag to store for a sport as it was chosen or typed; adds it when it is new. Null when it cannot be a sport. */
@@ -1956,11 +2146,18 @@ export function isInviteToken(token: unknown): boolean {
 	return a.length === b.length && timingSafeEqual(a, b);
 }
 
+const fingerprint = (stored: string | null) => (stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null);
+
+/** The same for the tracker and the admin */
+export function getRolePinFingerprint(role: 'tracker' | 'admin'): string | null {
+	return fingerprint(getSetting(`${role}_pin`));
+}
+
 /** Changes whenever the PIN does, so sessions signed with it end when the PIN is replaced or the person deactivated. */
 export function getPersonPinFingerprint(personId: number): string | null {
 	const active = db.prepare('SELECT 1 FROM people WHERE id = ? AND is_active = 1').get(personId);
 	const stored = active ? getSetting(personPinKey(personId)) : null;
-	return stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null;
+	return fingerprint(stored);
 }
 
 export function changeTrackerPin(newPin: string): { success: boolean; error?: string } {
@@ -2106,7 +2303,7 @@ export function getMonthlyStats(seasonId: number): { month: string; person_id: n
 			m.id as metric_id,
 			m.name as metric_name,
 			COUNT(e.id) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.deleted_at IS NULL
@@ -2124,7 +2321,7 @@ export function getDailyStats(seasonId: number): { date: string; person_id: numb
 			m.id as metric_id,
 			m.name as metric_name,
 			COUNT(e.id) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.deleted_at IS NULL
@@ -2140,7 +2337,7 @@ export function getWeeklyStats(seasonId: number): { week: string; person_id: num
 			e.person_id,
 			e.metric_id,
 			COUNT(e.id) as count
-		FROM entries e
+		FROM counted_entries e
 		WHERE e.season_id = ? AND e.deleted_at IS NULL
 		GROUP BY week, e.person_id, e.metric_id
 		ORDER BY week
@@ -2179,7 +2376,7 @@ export function getStreaks(seasonId: number, metricId: number): StreakData[] {
 	// Get all entries for this metric, ordered by person and date
 	const entries = db.prepare(`
 		SELECT e.person_id, p.name as person_name, p.emoji as person_emoji, e.entry_date
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		WHERE e.season_id = ? AND e.metric_id = ? AND e.deleted_at IS NULL
 		ORDER BY e.person_id, e.entry_date
@@ -2507,7 +2704,7 @@ export function checkAndUnlockAchievements(seasonId: number, personId: number): 
 	// Get person's entries
 	const entries = db.prepare(`
 		SELECT e.*, m.name as metric_name
-		FROM entries e
+		FROM counted_entries e
 		JOIN metrics m ON e.metric_id = m.id
 		WHERE e.season_id = ? AND e.person_id = ? AND e.deleted_at IS NULL
 		ORDER BY e.entry_date
@@ -2675,7 +2872,7 @@ export function getDayOfWeekStats(seasonId: number): DayOfWeekStats[] {
 		SELECT 
 			CAST(strftime('%w', entry_date) AS INTEGER) as day_index,
 			COUNT(*) as count
-		FROM entries
+		FROM counted_entries
 		WHERE season_id = ? AND deleted_at IS NULL
 		GROUP BY day_index
 		ORDER BY day_index
@@ -2706,7 +2903,7 @@ export function getPersonalBests(seasonId: number): Record<number, PersonalBest[
 		// Best single day (most entries in one day)
 		const bestDay = db.prepare(`
 			SELECT entry_date, COUNT(*) as count
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			GROUP BY entry_date
 			ORDER BY count DESC
@@ -2725,7 +2922,7 @@ export function getPersonalBests(seasonId: number): Record<number, PersonalBest[
 		// Best week
 		const bestWeek = db.prepare(`
 			SELECT strftime('%Y-W%W', entry_date) as week, COUNT(*) as count
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			GROUP BY week
 			ORDER BY count DESC
@@ -2743,7 +2940,7 @@ export function getPersonalBests(seasonId: number): Record<number, PersonalBest[
 		// Best month
 		const bestMonth = db.prepare(`
 			SELECT strftime('%Y-%m', entry_date) as month, COUNT(*) as count
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			GROUP BY month
 			ORDER BY count DESC
@@ -2761,7 +2958,7 @@ export function getPersonalBests(seasonId: number): Record<number, PersonalBest[
 		// Longest gap between entries
 		const entries = db.prepare(`
 			SELECT DISTINCT entry_date
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			ORDER BY entry_date
 		`).all(seasonId, person.id) as { entry_date: string }[];
@@ -2810,7 +3007,7 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 		// Get weekly entry counts
 		const weeklyStats = db.prepare(`
 			SELECT strftime('%Y-W%W', entry_date) as week, COUNT(*) as count
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			GROUP BY week
 		`).all(seasonId, person.id) as { week: string; count: number }[];
@@ -2821,7 +3018,7 @@ export function getConsistencyScores(seasonId: number): ConsistencyData[] {
 		// Get all entry dates for gap calculation
 		const entries = db.prepare(`
 			SELECT DISTINCT entry_date
-			FROM entries
+			FROM counted_entries
 			WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 			ORDER BY entry_date
 		`).all(seasonId, person.id) as { entry_date: string }[];
@@ -2900,7 +3097,7 @@ export function getSportProgression(seasonId: number): SportProgressionData[] {
 			tags,
 			strftime('%Y-%m', entry_date) as month,
 			COUNT(*) as count
-		FROM entries 
+		FROM counted_entries 
 		WHERE season_id = ? 
 			AND metric_id = ?
 			AND deleted_at IS NULL
@@ -2947,7 +3144,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 		SELECT 
 			tags,
 			COUNT(*) as total
-		FROM entries 
+		FROM counted_entries 
 		WHERE season_id = ? 
 			AND metric_id = ?
 			AND deleted_at IS NULL
@@ -3043,7 +3240,7 @@ export function getSportProgressionByPerson(seasonId: number): SportProgressionB
 			p.emoji as person_emoji,
 			e.entry_date as date,
 			COUNT(*) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		WHERE e.season_id = ? 
 			AND e.metric_id = ?
@@ -3136,7 +3333,7 @@ export function getHistoricalSeasons(): HistoricalSeason[] {
 		.map((s): HistoricalSeason => {
 			const scores = db.prepare(`
 				SELECT p.name as person_name, p.emoji as person_emoji, SUM(LOWER(m.name) = 'sporting') as score
-				FROM entries e
+				FROM counted_entries e
 				JOIN people p ON p.id = e.person_id
 				JOIN metrics m ON m.id = e.metric_id
 				WHERE e.season_id = ? AND e.deleted_at IS NULL
@@ -3349,7 +3546,7 @@ export function getYearOverYearComparison(seasonId: number, currentDayOfYear: nu
 	
 	const currentStats = db.prepare(`
 		SELECT p.name as person_name, p.emoji as person_emoji, COUNT(*) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		WHERE e.season_id = ? AND e.metric_id = ? AND e.deleted_at IS NULL
 		GROUP BY p.id
@@ -3409,7 +3606,7 @@ export function getPersonalRecords(seasonId: number, currentDayOfYear: number): 
 	
 	const currentStats = db.prepare(`
 		SELECT p.name as person_name, p.emoji as person_emoji, COUNT(*) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		WHERE e.season_id = ? AND e.metric_id = ? AND e.deleted_at IS NULL
 		GROUP BY p.id
@@ -3603,7 +3800,7 @@ export function getPredictions(seasonId: number, currentDayOfYear: number): Pred
 	
 	const currentStats = db.prepare(`
 		SELECT p.name as person_name, p.emoji as person_emoji, COUNT(*) as count
-		FROM entries e
+		FROM counted_entries e
 		JOIN people p ON e.person_id = p.id
 		WHERE e.season_id = ? AND e.metric_id = ? AND e.deleted_at IS NULL
 		GROUP BY p.id
@@ -3662,7 +3859,7 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	// Get total entries
 	const entriesResult = db.prepare(`
 		SELECT COUNT(*) as count
-		FROM entries
+		FROM counted_entries
 		WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 	`).get(seasonId, personId) as { count: number };
 	const totalEntries = entriesResult.count;
@@ -3670,7 +3867,7 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	// Get unique dates for streak calculation
 	const dates = db.prepare(`
 		SELECT DISTINCT entry_date
-		FROM entries
+		FROM counted_entries
 		WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 		ORDER BY entry_date
 	`).all(seasonId, personId) as { entry_date: string }[];
@@ -3713,7 +3910,7 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	// Get goals completion status
 	const goals = db.prepare(`
 		SELECT g.target, 
-			(SELECT COUNT(*) FROM entries e WHERE e.season_id = g.season_id AND e.person_id = g.person_id AND e.metric_id = g.metric_id AND e.deleted_at IS NULL) as current
+			(SELECT COUNT(*) FROM counted_entries e WHERE e.season_id = g.season_id AND e.person_id = g.person_id AND e.metric_id = g.metric_id AND e.deleted_at IS NULL) as current
 		FROM goals g
 		WHERE g.season_id = ? AND g.person_id = ?
 	`).all(seasonId, personId) as { target: number; current: number }[];
@@ -3732,7 +3929,7 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	// Get unique sports
 	const sports = db.prepare(`
 		SELECT COUNT(DISTINCT tags) as count
-		FROM entries
+		FROM counted_entries
 		WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL AND tags IS NOT NULL AND tags != ''
 	`).get(seasonId, personId) as { count: number };
 	const uniqueSports = sports.count;
@@ -3740,7 +3937,7 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	// Get weeks with activity
 	const weeks = db.prepare(`
 		SELECT COUNT(DISTINCT strftime('%Y-%W', entry_date)) as count
-		FROM entries
+		FROM counted_entries
 		WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL
 	`).get(seasonId, personId) as { count: number };
 	const weeksWithActivity = weeks.count;

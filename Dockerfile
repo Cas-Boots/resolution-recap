@@ -50,6 +50,8 @@ ENV NODE_ENV=production
 ENV TZ=Europe/Amsterdam
 ENV HOST=0.0.0.0
 ENV PORT=3000
+# Room for an entry with five photos (the default is 512K)
+ENV BODY_SIZE_LIMIT=3M
 ENV DB_PATH=/app/data/resolution-recap.db
 
 # Expose port

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
-import { test } from 'node:test';
-import { favouriteGames, gameKey, parseGameName, searchGames, similarGames, withCatalogue } from '../src/lib/boardGames.ts';
-import { findGames, indexGames, parseChat, readChatFile, readMessage, selectMessages } from '../src/lib/whatsapp.ts';
+import { test } from 'vitest';
+import { favouriteGames, gameKey, parseGameName, searchGames, similarGames, withCatalogue } from './boardGames';
+import { findGames, indexGames, parseChat, readChatFile, readMessage, selectMessages } from './whatsapp';
 
 const people = ['Bastiaan', 'Cas', 'Eva', 'Joris', 'Liz', 'Rik'].map((name, i) => ({ id: i + 1, name }));
 const game = (name: string, count = 1, names = [name]) => ({ name, names, count });

@@ -130,7 +130,7 @@
 					{#if entry.photo}
 						<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener" class="shrink-0">
 							<img
-								src="{base}/api/entries/{entry.id}/photo"
+								src="{base}/api/entries/{entry.id}/photo?v={entry.photo.slice(0, 8)}&small"
 								alt={L(`Foto bij ${what.name}, ${day(entry.entry_date)}`, `Photo of ${what.name}, ${day(entry.entry_date)}`)}
 								loading="lazy"
 								class="size-12 rounded-lg object-cover"

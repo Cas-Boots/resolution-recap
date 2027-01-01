@@ -1,6 +1,6 @@
 // Reads copied or exported WhatsApp messages, to fill in which board games were played.
 // Runs in the browser: the messages themselves are never sent to the server.
-import { AMBIGUOUS_GAMES, distance, gameKey, type GameOption } from './boardGames.ts';
+import { AMBIGUOUS_GAMES, distance, gameKey, type GameOption } from './boardGames';
 
 export interface ChatMessage {
 	/** Recognises the message when the same chat is read again; null for text without a date */
