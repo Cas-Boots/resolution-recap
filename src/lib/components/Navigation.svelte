@@ -12,11 +12,11 @@
 		me: Me;
 		/** The newest photo in the feed of somebody else */
 		latestFeedId: number;
-		/** New sports that a manager still has to sort out */
-		sportsToReview: number;
+		/** Pages where a manager has to look at something, with how many things */
+		attention: Record<string, number>;
 	}
 
-	let { me, latestFeedId, sportsToReview }: Props = $props();
+	let { me, latestFeedId, attention }: Props = $props();
 
 	let menu: ManagerMenu | undefined = $state();
 	const path = $derived(page.url.pathname);
@@ -65,7 +65,7 @@
 		{#if me.isManager}
 			<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="relative -mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-white/15 {managing ? 'text-gold' : ''}">
 				<Menu size={24} aria-hidden="true" /><span class="max-sm:sr-only">{L('Beheer', 'Manage')}</span>
-				{#if sportsToReview > 0}<span class="absolute right-0 top-0"><CountBadge count={sportsToReview} /></span>{/if}
+				<span class="absolute right-0 top-0"><CountBadge count={Object.values(attention).reduce((sum, n) => sum + n, 0)} /></span>
 			</button>
 		{/if}
 	</div>
@@ -75,7 +75,7 @@
 				{#each manageLinks() as link (link.href)}
 					{const active = $derived(isOpen(link.href, path))}
 					<a href={link.href} {@attach active && showInRow} aria-current={active ? 'page' : undefined} class="flex min-h-11 shrink-0 items-center gap-1 px-2 {active ? 'font-extrabold underline decoration-gold decoration-4 underline-offset-8' : 'font-medium text-white/85'}">
-						{link.label}{#if link.href === `${base}/admin/sports`}<CountBadge count={sportsToReview} />{/if}
+						{link.label}<CountBadge count={attention[link.href.slice(base.length)] ?? 0} />
 					</a>
 				{/each}
 			</div>
@@ -83,7 +83,7 @@
 	{/if}
 	<UpdateBar />
 </header>
-{#if me.isManager}<ManagerMenu bind:this={menu} {sportsToReview} />{/if}
+{#if me.isManager}<ManagerMenu bind:this={menu} {attention} />{/if}
 
 <style>
 	.row {

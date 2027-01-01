@@ -1,4 +1,5 @@
 import type { LayoutServerLoad } from './$types';
+import { photoBackupFailed } from '$lib/server/photoBackup';
 import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '$lib/server/db';
 
 /** Profile photos by name, as the last part of their URL. */
@@ -12,6 +13,12 @@ function avatars(): Record<string, string> {
 	return result;
 }
 
+/** Pages where a manager has to look at something, with how many things. */
+const attention = (): Record<string, number> => ({
+	'/admin/sports': getCustomSportsWithUse().filter((s) => s.status === 'new').length,
+	'/admin/export': photoBackupFailed() ? 1 : 0
+});
+
 export const load: LayoutServerLoad = async ({ locals }) => {
 	const { personId, isManager, usesReserveKey, locale } = locals;
 	const loggedIn = personId !== undefined || isManager;
@@ -22,7 +29,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		avatars: loggedIn ? avatars() : {},
 		customSports: loggedIn ? getCustomSports() : [],
 		latestFeedId: personId !== undefined ? getLatestFeedId(personId) : 0,
-		sportsToReview: isManager ? getCustomSportsWithUse().filter((s) => s.status === 'new').length : 0,
+		attention: isManager ? attention() : {},
 		seasonSwitch: isManager
 			? {
 					seasons: getAllSeasons().map(({ id, year, name }) => ({ id, year, name })),

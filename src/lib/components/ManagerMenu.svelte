@@ -13,7 +13,7 @@
 	import Moon from '@lucide/svelte/icons/moon';
 	import Languages from '@lucide/svelte/icons/languages';
 
-	let { sportsToReview }: { sportsToReview: number } = $props();
+	let { attention }: { attention: Record<string, number> } = $props();
 
 	let sheet: HTMLDialogElement | undefined = $state();
 	let darkMode = $state(false);
@@ -55,7 +55,7 @@
 				<li>
 					<a href={link.href} onclick={() => sheet?.close()} aria-current={active ? 'page' : undefined} class="link {active ? 'bg-brand-50 text-brand-700 font-bold' : ''}">
 						<Icon size={20} aria-hidden="true" class="shrink-0" />{link.label}
-						{#if link.href === `${base}/admin/sports`}<CountBadge count={sportsToReview} />{/if}
+						<CountBadge count={attention[link.href.slice(base.length)] ?? 0} />
 					</a>
 				</li>
 			{/each}

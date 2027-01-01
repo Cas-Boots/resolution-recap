@@ -31,7 +31,7 @@
 				<div class="h-full bg-gold animate-loading-bar"></div>
 			</div>
 		{/if}
-		<Navigation me={data.me} latestFeedId={data.latestFeedId} sportsToReview={data.sportsToReview} />
+		<Navigation me={data.me} latestFeedId={data.latestFeedId} attention={data.attention} />
 		<CelebrationToaster />
 		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">
 			{@render children()}
