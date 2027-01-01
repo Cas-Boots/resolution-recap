@@ -104,16 +104,31 @@ export function announceReply(entryId: number, replyId: number): void {
 	}, REPLY_DELAY_MS).unref();
 }
 
-async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }): Promise<void> {
+/** Tells somebody that the group voted their entry out, unless votes were taken back in the meantime. */
+export function announceVotedOut(entryId: number): void {
+	setTimeout(() => {
+		const entry = getFeedEntry(entryId);
+		if (entry?.proof_status !== 'rejected') return;
+		void deliver(getPushSubscriptionsOf(entry.person_id), `vote-${entryId}`, (nl) => ({
+			title: nl ? 'De groep keurt een log van je af' : 'The group voted out one of your entries',
+			body: nl ? 'Hij telt niet meer mee. Bekijk hem in het album.' : 'It no longer counts. See it in the album.'
+		}), '/album').catch((e) => console.error('Push failed:', (e as Error).message));
+	}, DELAY_MS).unref();
+}
+
+export async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }, url = '/feed'): Promise<void> {
 	const origin = process.env.ORIGIN ?? '';
 	const { publicKey, privateKey } = vapidKeys();
+	// At night it is there when you wake up, without a sound
+	const hour = new Date().getHours();
+	const silent = hour >= 22 || hour < 8;
 	const vapidDetails = { subject: origin.startsWith('https://') ? origin : 'mailto:noreply@example.com', publicKey, privateKey };
 	await Promise.all(
 		subscriptions.map(async (sub) => {
 			try {
 				await sendNotification(
 					{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-					JSON.stringify({ ...text(sub.locale !== 'en'), tag }),
+					JSON.stringify({ ...text(sub.locale !== 'en'), tag, url, silent }),
 					{ vapidDetails, TTL: 12 * 3600, timeout: 10_000 }
 				);
 			} catch (e) {

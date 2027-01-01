@@ -5,6 +5,7 @@
 	import CountriesCard from './CountriesCard.svelte';
 	import MetricsCard from './MetricsCard.svelte';
 	import InviteCard from './InviteCard.svelte';
+	import PhotoBackupCard from './PhotoBackupCard.svelte';
 	import PeopleCard from './PeopleCard.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -20,4 +21,5 @@
 	<PeopleCard {data} />
 	{#if data.season}<CountriesCard {data} />{/if}
 	<MetricsCard {data} />
+	<PhotoBackupCard status={data.photoBackup} />
 </div>

@@ -1,10 +1,10 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
-import { removePushSubscription, savePushSubscription } from '$lib/server/db';
+import { getPushChoices, removePushSubscription, savePushSubscription, setPushChoices } from '$lib/server/db';
 import { checkAuth } from '$lib/server/handlers';
 import { isPushEndpoint, pushPublicKey } from '$lib/server/push';
-import { PushSubscriptionSchema } from '$lib/server/schemas';
+import { PushChoicesSchema, PushSubscriptionSchema } from '$lib/server/schemas';
 
 export const GET: RequestHandler = ({ locals }) => {
 	const deny = checkAuth(locals, 'tracker', 'participant');
@@ -20,7 +20,17 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	if (!parsed.success || !isPushEndpoint(parsed.output.endpoint)) return json({ error: 'Invalid subscription' }, { status: 400 });
 	const { endpoint, keys } = parsed.output;
 	savePushSubscription({ endpoint, ...keys, locale: locals.locale }, locals.personId);
-	return json({ success: true }, { status: 201 });
+	return json(getPushChoices(endpoint), { status: 201 });
+};
+
+/** What this phone wants to hear about */
+export const PATCH: RequestHandler = async ({ request, locals }) => {
+	const deny = checkAuth(locals, 'tracker', 'participant');
+	if (deny) return deny;
+	const parsed = v.safeParse(PushChoicesSchema, await request.json());
+	if (!parsed.success) return json({ error: 'Invalid input' }, { status: 400 });
+	const { endpoint, ...choices } = parsed.output;
+	return setPushChoices(endpoint, choices) ? json({ success: true }) : json({ error: 'Not found' }, { status: 404 });
 };
 
 // The address itself is the secret: whoever knows it, has the phone

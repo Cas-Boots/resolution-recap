@@ -100,7 +100,7 @@
 				entryDate,
 				notes.trim() || undefined,
 				isSporting ? sport : undefined,
-				photo ?? undefined
+				photo ? [photo] : undefined
 			);
 			if (!result.success) {
 				error = t.log.saveFailed;

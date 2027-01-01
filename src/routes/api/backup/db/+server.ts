@@ -3,6 +3,7 @@ import type { RequestHandler } from './$types';
 import { gzipSync } from 'node:zlib';
 import { readFileSync, unlinkSync, existsSync } from 'node:fs';
 import { randomBytes } from 'node:crypto';
+import Database from 'better-sqlite3';
 import { db } from '$lib/server/db';
 import { isAuthorizedBackup } from '$lib/server/backup-auth';
 
@@ -27,6 +28,16 @@ export const GET: RequestHandler = async ({ request, url, locals }) => {
 	try {
 		// Create SQLite backup to temp file
 		await (db as any).backup(tempFile);
+
+		// This copy leaves the server, so it holds no PINs, invite link, keys or addresses of phones.
+		// VACUUM, because deleted rows otherwise stay readable in the file.
+		const copy = new Database(tempFile);
+		try {
+			copy.pragma('journal_mode = DELETE');
+			copy.exec(`DELETE FROM settings WHERE key != 'season_2027_started'; DELETE FROM push_subscriptions; VACUUM`);
+		} finally {
+			copy.close();
+		}
 
 		// Read and gzip the backup
 		let gzipped: Buffer;

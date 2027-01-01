@@ -9,7 +9,7 @@
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
-	import { FEED_DAYS, MAX_CAPTION } from '$lib/feed';
+	import { MAX_CAPTION, MAX_PHOTOS } from '$lib/feed';
 	import { photoIsDark } from '$lib/photo';
 	import { noEdits, renderPhoto, textOf } from '$lib/photoEdit';
 	import NewSport from '$lib/components/NewSport.svelte';
@@ -17,6 +17,7 @@
 	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import Plus from '@lucide/svelte/icons/plus';
 	import X from '@lucide/svelte/icons/x';
 	import type { PageData } from './$types';
@@ -113,40 +114,78 @@
 	);
 
 	// --- Photo ---
-	/** As taken; what was put on it stays apart until it is posted */
-	let photo = $state<string | null>(null);
-	let edits = $state(noEdits());
+	type Shot = {
+		id: number;
+		/** As taken; what was put on it stays apart until it is posted */
+		photo: string;
+		edits: ReturnType<typeof noEdits>;
+		thumbnail: string;
+		dark: boolean;
+		takenAt: string;
+	};
+	let shots = $state<Shot[]>([]);
+	/** The one that is shown large */
+	let at = $state(0);
+	const shot = $derived<Shot | undefined>(shots[at]);
+	let nextShot = 0;
 	let editor: PhotoEditor | undefined = $state();
-	let thumbnail = $state<string | null>(null);
-	let dark = $state(false);
 	let viewer: HTMLDialogElement | undefined = $state();
 
 	/** The photo came first: choose what it shows right under it */
 	let chooseHere = $state(false);
-	let takenAt = $state('');
 	let buttons: PhotoButtons | undefined = $state();
+	let adder: PhotoButtons | undefined = $state();
 
-	function onphoto(chosen: string, takenOn: string | null, live = false) {
-		if (!viewer?.open) chooseHere = !choice;
-		takenAt = live ? new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' }) : '';
-		photo = thumbnail = chosen;
-		edits = noEdits();
+	function makeShot(photo: string, live: boolean): Shot {
+		const id = nextShot++;
+		void photoIsDark(photo).then((dark) => {
+			const made = shots.find((s) => s.id === id);
+			if (made) made.dark = dark;
+		});
+		return { id, photo, edits: noEdits(), thumbnail: photo, dark: false, takenAt: live ? new Date().toLocaleTimeString(getDateLocale(), { hour: '2-digit', minute: '2-digit' }) : '' };
+	}
+
+	/** Show it large right away: this is what everybody will see */
+	function shown(takenOn: string | null) {
 		error = '';
 		done = null;
-		dark = false;
-		void photoIsDark(chosen).then((isDark) => (dark = isDark));
-		// Show it large right away: this photo is the proof
-		if (!viewer?.open) viewer?.showModal();
-		if (takenOn && !dayChosen && takenOn !== day && inSeason(takenOn)) {
+		if (!viewer?.open) {
+			chooseHere = !choice;
+			viewer?.showModal();
+		}
+		// The first photo decides the day
+		if (at === 0 && takenOn && !dayChosen && takenOn !== day && inSeason(takenOn)) {
 			day = takenOn;
 			dayFromPhoto = true;
 		}
 	}
-	function makeThumbnail() {
-		editor?.finish();
-		if (photo) void renderPhoto(photo, edits).then((made) => (thumbnail = made)).catch(() => (thumbnail = photo));
+	function addPhoto(photo: string, takenOn: string | null, live = false) {
+		if (shots.length >= MAX_PHOTOS) return;
+		leaveShot();
+		shots.push(makeShot(photo, live));
+		at = shots.length - 1;
+		shown(takenOn);
 	}
-	const proofTip = $derived.by(() => {
+	function replacePhoto(photo: string, takenOn: string | null, live = false) {
+		shots[at] = makeShot(photo, live);
+		shown(takenOn);
+	}
+	function removeShot() {
+		shots.splice(at, 1);
+		at = Math.max(0, at - 1);
+		if (shots.length === 0) viewer?.close();
+	}
+	function showShot(index: number) {
+		leaveShot();
+		at = index;
+	}
+	/** Finishes what is being typed or drawn and updates the small version */
+	function leaveShot() {
+		editor?.finish();
+		const left = shots[at];
+		if (left) void renderPhoto(left.photo, left.edits).then((made) => (left.thumbnail = made)).catch(() => {});
+	}
+	const photoTip = $derived.by(() => {
 		const metric = data.metrics.find((m) => m.id === choice?.metricId);
 		if (metric && isCake(metric.name)) return L('Zet je taart erop.', 'Get your cake in it.');
 		return L('Laat zien wat je doet of waar je bent.', 'Show what you do or where you are.');
@@ -157,20 +196,22 @@
 	};
 
 	// --- Save and undo ---
-	type Done = { choice: Choice; day: string; photo: string | null; edits: ReturnType<typeof noEdits>; name: string; id: number | null; queueId: string | null };
+	type Done = { choice: Choice; day: string; shots: Shot[]; name: string; id: number | null; queueId: string | null };
 	let done = $state.raw<Done | null>(null);
 	let busy = $state(false);
 	let error = $state('');
 
 	async function save() {
-		if (!choice || busy || (needsPhoto && !photo)) return;
+		if (!choice || busy || (needsPhoto && shots.length === 0)) return;
 		busy = true;
 		error = '';
 		editor?.finish();
-		const saved = { choice, day, photo, edits: $state.snapshot(edits), name: choiceName };
+		const saved = { choice, day, shots: $state.snapshot(shots), name: choiceName };
 		try {
-			const posted = photo ? await renderPhoto(photo, edits) : undefined;
-			const result = await createEntryWithOfflineFallback(data.personId, choice.metricId, day, undefined, choice.sport || undefined, posted, textOf(edits, MAX_CAPTION) || undefined);
+			const posted: string[] = [];
+			for (const s of saved.shots) posted.push(await renderPhoto(s.photo, s.edits));
+			const caption = saved.shots.map((s) => textOf(s.edits, MAX_CAPTION)).find(Boolean);
+			const result = await createEntryWithOfflineFallback(data.personId, choice.metricId, day, undefined, choice.sport || undefined, posted.length > 0 ? posted : undefined, caption);
 			if (!result.success) {
 				error = t.log.saveFailed;
 				return;
@@ -178,8 +219,8 @@
 			if (!result.offline) await invalidateAll();
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
-			photo = null;
-			edits = noEdits();
+			shots = [];
+			at = 0;
 			day = maxDay;
 			dayChosen = dayFromPhoto = false;
 			navigator.vibrate?.(30);
@@ -209,8 +250,9 @@
 				if (!res.ok) throw new Error();
 				await invalidateAll();
 			}
-			({ choice, day, photo, edits } = last);
-			makeThumbnail();
+			({ choice, day } = last);
+			shots = last.shots;
+			at = 0;
 			dayChosen = true;
 			done = null;
 		} catch {
@@ -240,7 +282,7 @@
 		const wake = () => {
 			const now = localDateString();
 			if (document.hidden || now === today) return;
-			if (day === maxDay && !photo) day = now > lastDay ? lastDay : now;
+			if (day === maxDay && shots.length === 0) day = now > lastDay ? lastDay : now;
 			today = now;
 		};
 		// A queued entry that has been sent can no longer be taken out of the queue
@@ -377,19 +419,20 @@
 		</div>
 		{#if error}<p role="alert" class="mb-2 font-medium text-danger-700">{error}</p>{/if}
 
-		{#if needsPhoto && !photo}
+		{#if needsPhoto && !shot}
 			{#if !done}
 				<p class="tip mb-2">
-					<strong class="block">{L('Bewijsfoto', 'Photo proof')}</strong>
-					<span class="text-gray-700">{proofTip}</span>
+					<strong class="block">{L('Foto', 'Photo')}</strong>
+					<span class="text-gray-700">{photoTip}</span>
 				</p>
 			{/if}
-			<PhotoButtons bind:this={buttons} {onphoto} {onfail} primary />
+			<PhotoButtons bind:this={buttons} onphoto={addPhoto} {onfail} primary max={MAX_PHOTOS} />
 		{:else}
 			<div class="flex gap-3">
-				{#if photo}
-					<button type="button" onclick={() => viewer?.showModal()} aria-label={L('Foto bekijken of vervangen', 'View or replace photo')} class="shrink-0 rounded-lg">
-						<img src="data:image/jpeg;base64,{thumbnail}" alt="" class="h-14 w-14 rounded-lg object-cover" />
+				{#if shot}
+					<button type="button" onclick={() => viewer?.showModal()} aria-label={L('Foto’s bekijken of toevoegen', 'View or add photos')} class="relative shrink-0 rounded-lg">
+						<img src="data:image/jpeg;base64,{shot.thumbnail}" alt="" class="h-14 w-14 rounded-lg object-cover" />
+						{#if shots.length > 1}<span class="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-solid text-sm font-bold text-white">{shots.length}</span>{/if}
 					</button>
 				{/if}
 				<button type="button" onclick={save} disabled={!choice || busy} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
@@ -406,17 +449,31 @@
 	</div>
 </section>
 
-<dialog bind:this={viewer} onclose={makeThumbnail} aria-labelledby="proof-title" class="proof">
+<dialog bind:this={viewer} onclose={leaveShot} aria-labelledby="photo-title" class="viewer">
 	<div class="flex items-center gap-2 py-1 pl-4 pr-1">
-		<h2 id="proof-title" class="min-w-0 flex-1 truncate text-lg font-extrabold">{choice ? `${choiceName}, ${dayName.toLowerCase()}` : L('Je bewijsfoto', 'Your photo proof')}</h2>
+		<h2 id="photo-title" class="min-w-0 flex-1 truncate text-lg font-extrabold">{choice ? `${choiceName}, ${dayName.toLowerCase()}` : L('Je foto', 'Your photo')}</h2>
 		<button type="button" onclick={() => viewer?.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/15"><X size={24} aria-hidden="true" /></button>
 	</div>
 	<div class="stage">
-		{#if photo}
-			{#key photo}<PhotoEditor {photo} bind:this={editor} bind:edits labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(takenAt ? [`🕒 ${takenAt}`] : []), `📅 ${dayName}`]} />{/key}
+		{#if shot}
+			<!-- The fallback is only used while the editor of a removed photo closes -->
+			{#key shot.id}<PhotoEditor photo={shot.photo} bind:this={editor} bind:edits={() => shots[at]?.edits ?? noEdits(), (edits) => shots[at] && (shots[at].edits = edits)} labels={[...(choice ? [`${choiceEmoji} ${choiceName}`] : []), ...(shot.takenAt ? [`🕒 ${shot.takenAt}`] : []), `📅 ${dayName}`]} />{/key}
 		{/if}
 	</div>
 	<div class="foot">
+		<div class="shots" role="group" aria-label={L('Foto’s', 'Photos')}>
+			{#if shots.length > 1}
+				{#each shots as s, i (s.id)}
+					<button type="button" aria-pressed={i === at} aria-label={L(`Foto ${i + 1} van ${shots.length}`, `Photo ${i + 1} of ${shots.length}`)} onclick={() => showShot(i)}><img src="data:image/jpeg;base64,{s.thumbnail}" alt="" /></button>
+				{/each}
+			{/if}
+			{#if shots.length < MAX_PHOTOS}
+				<button type="button" class="more" aria-label={L('Nog een foto', 'Another photo')} onclick={() => adder?.openCamera()}><Plus size={22} aria-hidden="true" />{#if shots.length < 2}{L('Nog een foto', 'Another photo')}{/if}</button>
+			{/if}
+			{#if shots.length > 1}
+				<button type="button" class="more ml-auto" aria-label={L('Deze foto weghalen', 'Remove this photo')} onclick={removeShot}><Trash2 size={20} aria-hidden="true" /></button>
+			{/if}
+		</div>
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
 				{#each sports as s (s.value)}
@@ -433,20 +490,21 @@
 				{/if}
 			</div>
 		{/if}
-		{#if dark}
+		{#if shot?.dark}
 			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
 			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
-			<p>{L(`Iedereen ziet deze foto ${FEED_DAYS} dagen in de feed.`, `Everybody sees this photo in the feed for ${FEED_DAYS} days.`)}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
+			<p>{shots.length > 1 ? L('Iedereen ziet deze foto’s in de feed en het album.', 'Everybody sees these photos in the feed and the album.') : L('Iedereen ziet deze foto in de feed en het album.', 'Everybody sees this photo in the feed and the album.')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
 		{/if}
 		<div class="mt-2 flex gap-2">
-			<PhotoButtons {onphoto} {onfail} again />
+			<PhotoButtons onphoto={replacePhoto} {onfail} again />
 			<!-- svelte-ignore a11y_autofocus -->
 			<button type="button" autofocus disabled={busy || !choice} onclick={save} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
 				<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Tik aan wat je deed', 'Tap what you did')}</span>
 			</button>
 		</div>
 	</div>
+	<PhotoButtons bind:this={adder} onphoto={addPhoto} {onfail} hidden max={MAX_PHOTOS - shots.length} />
 </dialog>
 
 <NewSport bind:this={newSport} onchoose={(sport) => choose(data.sportingMetricId!, sport)} />
@@ -537,7 +595,7 @@
 		outline: 3px solid var(--color-gold);
 		outline-offset: 2px;
 	}
-	.proof {
+	.viewer {
 		width: min(34rem, 100%);
 		max-width: none;
 		height: min(52rem, 100dvh);
@@ -547,11 +605,11 @@
 		background: #0c1712;
 		color: #fff;
 	}
-	.proof[open] {
+	.viewer[open] {
 		display: flex;
 		flex-direction: column;
 	}
-	.proof::backdrop {
+	.viewer::backdrop {
 		background: rgb(5 20 14 / 0.75);
 	}
 	/* The whole photo, as large as the screen allows */
@@ -586,6 +644,38 @@
 		background: #fff;
 		color: #101a15;
 	}
+	.shots {
+		display: flex;
+		gap: 0.4rem;
+		margin-bottom: 0.5rem;
+	}
+	.shots button {
+		flex: none;
+		width: 2.75rem;
+		height: 2.75rem;
+		overflow: hidden;
+		border: 2px solid transparent;
+		border-radius: 0.5rem;
+	}
+	.shots [aria-pressed='true'] {
+		border-color: #fff;
+	}
+	.shots img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.shots .more {
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.4rem;
+		width: auto;
+		min-width: 2.75rem;
+		padding-inline: 0.6rem;
+		border-color: rgb(255 255 255 / 0.4);
+		font-weight: 600;
+	}
 	.pick-other:focus-within {
 		outline: 3px solid var(--color-gold);
 		outline-offset: 2px;
@@ -594,12 +684,12 @@
 		padding: 0.6rem 0.75rem max(0.75rem, env(safe-area-inset-bottom));
 	}
 	@media (max-width: 639px) {
-		.proof {
+		.viewer {
 			height: 100dvh;
 		}
 	}
 	@media (min-width: 640px) {
-		.proof {
+		.viewer {
 			border-radius: 0.75rem;
 		}
 	}

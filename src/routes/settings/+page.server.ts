@@ -2,6 +2,7 @@ import type { PageServerLoad } from './$types';
 import { getInviteToken, getPersonIdsWithPin, getAllPeople, getAllMetrics, getViewedSeason, getGoalsForSeason, getCountriesVisitedForSeason } from '$lib/server/db';
 import { getSortedCountries } from '$lib/countries';
 import { goalChangeDeadline, goalsLocked, localDateString } from '$lib/seasonRules';
+import { photoBackupStatus } from '$lib/server/photoBackup';
 import { requireRole } from '$lib/server/auth';
 
 export const load: PageServerLoad = async ({ locals }) => {
@@ -21,6 +22,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalsLocked: season ? goalsLocked(season.year, localDateString()) : false,
 		metrics,
+		photoBackup: photoBackupStatus(),
 		season,
 		goals,
 		countriesVisited,

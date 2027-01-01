@@ -153,15 +153,15 @@ sw.addEventListener('fetch', (event) => {
 	);
 });
 
-// Somebody posted a photo in the feed
+// From deliver() in push.ts
 sw.addEventListener('push', (event) => {
-	const { title, body, tag } = event.data?.json() ?? {};
-	event.waitUntil(sw.registration.showNotification(title ?? 'Recap', { body, tag, icon: `${base}/icon-192.png`, badge: `${base}/icon-192.png` }));
+	const { title, body, tag, url, silent } = event.data?.json() ?? {};
+	event.waitUntil(sw.registration.showNotification(title ?? 'Recap', { body, tag, silent: !!silent, data: url, icon: `${base}/icon-192.png`, badge: `${base}/icon-192.png` }));
 });
 
 sw.addEventListener('notificationclick', (event) => {
 	event.notification.close();
-	const url = new URL(`${base}/feed`, location.origin).href;
+	const url = new URL(`${base}${event.notification.data ?? '/feed'}`, location.origin).href;
 	event.waitUntil(
 		sw.clients.matchAll({ type: 'window' }).then(async (windows) => {
 			const open = windows[0];

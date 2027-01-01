@@ -7,31 +7,21 @@
 	import StoryViewer from '$lib/components/StoryViewer.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { FEED_DAYS } from '$lib/feed';
-	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
+	import { postStories, postTitle } from '$lib/posts';
 	import { localDateString } from '$lib/seasonRules';
-	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
+	import { getDateLocale, L } from '$lib/stores/locale.svelte';
 	import Camera from '@lucide/svelte/icons/camera';
-	import PostTalk from './PostTalk.svelte';
+	import PostTalk from '$lib/components/PostTalk.svelte';
 	import type { PageData } from './$types';
 
 	let { data }: { data: PageData } = $props();
 	type Post = PageData['posts'][number];
-
-	const t = $derived(getT());
 
 	onMount(() => {
 		const refresh = () => void (document.hidden || invalidateAll());
 		document.addEventListener('visibilitychange', refresh);
 		return () => document.removeEventListener('visibilitychange', refresh);
 	});
-
-	function what(post: Post): string {
-		const sport = post.sport && post.metric.id === data.sportingMetricId ? findSport(canonicalSportTag(post.sport)) : undefined;
-		if (sport) return `${sport.emoji} ${t.sports[sport.translationKey] ?? sport.englishLabel}`;
-		return `${metricEmoji(post.metric.name, post.metric.emoji)} ${translateMetric(post.metric.name, getLocale(), post.metric.name_nl)}`;
-	}
 
 	// --- Stories: per person, oldest first, like they happened ---
 	const SEEN = 'stories-seen';
@@ -54,9 +44,7 @@
 			// Private mode
 		}
 	}
-	const src = (post: Post) => `${base}/api/entries/${post.id}/photo?v=${post.photo}`;
-	const alt = (post: Post) => L(`Foto van ${post.person.name}: ${what(post)}`, `Photo by ${post.person.name}: ${what(post)}`) + (post.caption ? `. ${post.caption}` : '');
-	const stories = $derived(data.posts.map((p) => ({ id: p.id, person: p.person, what: what(p), when: ago(p), src: src(p), alt: alt(p) })));
+	const stories = $derived(data.posts.flatMap((p) => postStories(p, ago(p))));
 	const people = $derived.by(() => {
 		const names = [...new Set(data.posts.map((p) => p.person.name))];
 		const list = names.map((name) => {
@@ -131,7 +119,7 @@
 	}
 </script>
 
-<PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen.`, `Everybody’s photos from the last ${FEED_DAYS} days.`)} seasonMenu={false}>
+<PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen. Oudere staan in het album.`, `Everybody’s photos from the last ${FEED_DAYS} days. Older ones are in the album.`)} seasonMenu={false}>
 	{#if data.streak.days > 1}
 		<p class="mt-3 flex items-center gap-3">
 			<span class="text-4xl" aria-hidden="true">🔥</span>
@@ -162,13 +150,16 @@
 				<span class="text-3xl leading-none"><Avatar name={post.person.name} emoji={post.person.emoji} size="2.75rem" /></span>
 				<div class="min-w-0 flex-1">
 					<h2 class="truncate text-lg font-extrabold leading-tight">{post.person.name}</h2>
-					<p class="text-gray-700">{what(post)} {otherDay(post)}</p>
+					<p class="text-gray-700">{postTitle(post)} {otherDay(post)}</p>
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
-			<button type="button" use:watch={post.id} onclick={() => viewer.play([post.id])} class="block w-full bg-[#0c1712]">
-				<img src={src(post)} alt={alt(post)} loading="lazy" class="photo" />
-			</button>
+			<div class="strip" use:watch={post.id}>
+				{#each stories.filter((s) => s.id === post.id) as s (s.photo)}
+					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src={s.src} alt={s.alt} loading="lazy" class="photo" /></button>
+				{/each}
+			</div>
+			{#if post.photos.length > 1}<p class="px-3 pt-2 text-sm text-gray-600">{L(`${post.photos.length} foto’s, veeg om ze te zien`, `${post.photos.length} photos, swipe to see them`)}</p>{/if}
 			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3"><PostTalk {post} personId={data.personId} /></footer>{/if}
 		</article>
 	{:else}
@@ -193,6 +184,22 @@
 </StoryViewer>
 
 <style>
+	.strip {
+		display: flex;
+		align-items: center;
+		overflow-x: auto;
+		scroll-snap-type: x mandatory;
+		background: #0c1712;
+	}
+	.strip button {
+		flex: 0 0 100%;
+		scroll-snap-align: start;
+	}
+	/* The edge of the next photo shows that there is more */
+	.strip button:not(:only-child) {
+		flex-basis: 92%;
+		padding-right: 4px;
+	}
 	.photo {
 		display: block;
 		width: 100%;

@@ -151,6 +151,7 @@ export interface Translations {
 		tableTennis: string;
 		korfball: string;
 		paddleboarding: string;
+		golf: string;
 		other: string;
 	};
 	
@@ -296,7 +297,7 @@ export const translations: Record<Locale, Translations> = {
 			what: 'What?',
 			sport: 'Which sport?',
 			when: 'When?',
-			photo: 'Photo proof (required)',
+			photo: 'Photo (required)',
 			addPhoto: 'Take or choose a photo',
 			changePhoto: 'Choose another photo',
 			photoFailed: 'This photo could not be read. Try another one.',
@@ -355,6 +356,7 @@ export const translations: Record<Locale, Translations> = {
 			tableTennis: 'Table Tennis',
 			korfball: 'Korfball',
 			paddleboarding: 'Paddleboarding',
+			golf: 'Golf',
 			other: 'Other',
 		},
 		
@@ -495,7 +497,7 @@ export const translations: Record<Locale, Translations> = {
 			what: 'Wat?',
 			sport: 'Welke sport?',
 			when: 'Wanneer?',
-			photo: 'Fotobewijs (verplicht)',
+			photo: 'Foto (verplicht)',
 			addPhoto: 'Maak of kies een foto',
 			changePhoto: 'Andere foto kiezen',
 			photoFailed: 'Deze foto kan niet worden gelezen. Probeer een andere.',
@@ -554,6 +556,7 @@ export const translations: Record<Locale, Translations> = {
 			tableTennis: 'Tafeltennis',
 			korfball: 'Korfbal',
 			paddleboarding: 'Suppen',
+			golf: 'Golfen',
 			other: 'Anders',
 		},
 		

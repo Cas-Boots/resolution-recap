@@ -8,6 +8,8 @@ interface QueuedEntry {
 	entryDate: string;
 	notes?: string;
 	tags?: string;
+	photos?: string[];
+	/** Queued by an older version of the app */
 	photo?: string;
 	caption?: string;
 	timestamp: number;
@@ -59,13 +61,12 @@ async function initDB(): Promise<IDBDatabase> {
 	return dbInitPromise;
 }
 
-export async function queueEntry(entry: Omit<QueuedEntry, 'id' | 'timestamp'>): Promise<string> {
+export async function queueEntry(entry: Omit<QueuedEntry, 'timestamp'>): Promise<string> {
 	if (!browser) return '';
 
 	const database = await initDB();
 	const queuedEntry: QueuedEntry = {
 		...entry,
-		id: crypto.randomUUID(),
 		timestamp: Date.now(),
 		attempts: 0
 	};
@@ -149,12 +150,13 @@ export async function syncPendingEntries(): Promise<{ synced: number; failed: nu
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify({
+						clientId: entry.id,
 						personId: entry.personId,
 						metricId: entry.metricId,
 						entryDate: entry.entryDate,
 						notes: entry.notes,
 						tags: entry.tags,
-						photo: entry.photo,
+						photos: entry.photos ?? (entry.photo ? [entry.photo] : undefined),
 						caption: entry.caption
 					})
 				});
@@ -242,17 +244,19 @@ export async function createEntryWithOfflineFallback(
 	entryDate: string,
 	notes?: string,
 	tags?: string,
-	photo?: string,
+	photos?: string[],
 	caption?: string
 ): Promise<{ success: boolean; offline: boolean; data?: unknown; queueId?: string }> {
 	if (!browser) return { success: false, offline: false };
 
+	// Lets the server recognise it when it arrives twice: now, and later from the queue
+	const id = crypto.randomUUID();
 	if (navigator.onLine) {
 		try {
 			const res = await fetch(`${base}/api/entries`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId, metricId, entryDate, notes, tags, photo, caption })
+				body: JSON.stringify({ clientId: id, personId, metricId, entryDate, notes, tags, photos, caption })
 			});
 			if (res.ok) {
 				const data = await res.json();
@@ -266,6 +270,6 @@ export async function createEntryWithOfflineFallback(
 		}
 	}
 
-	const queueId = await queueEntry({ personId, metricId, entryDate, notes, tags, photo, caption });
+	const queueId = await queueEntry({ id, personId, metricId, entryDate, notes, tags, photos, caption });
 	return { success: true, offline: true, queueId };
 }

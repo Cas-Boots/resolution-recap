@@ -26,19 +26,35 @@ export async function enablePush(): Promise<PushState> {
 	return 'on';
 }
 
-async function register(subscription: PushSubscription): Promise<void> {
+export interface PushChoices {
+	photos: boolean;
+	reminders: boolean;
+}
+
+async function register(subscription: PushSubscription): Promise<PushChoices> {
 	const res = await fetch(`${base}/api/push`, {
 		method: 'POST',
 		headers: { 'Content-Type': 'application/json' },
 		body: JSON.stringify(subscription)
 	});
 	if (!res.ok) throw new Error('Subscription refused');
+	return res.json();
 }
 
 /** Tells the server again who uses this phone and in which language; it may have forgotten, or somebody else logged in. */
-export async function refreshPush(): Promise<void> {
+export async function refreshPush(): Promise<PushChoices | null> {
 	const subscription = await (await registration())?.pushManager?.getSubscription();
-	if (subscription) await register(subscription);
+	return subscription ? register(subscription) : null;
+}
+
+export async function choosePush(choices: PushChoices): Promise<void> {
+	const subscription = await (await registration())?.pushManager.getSubscription();
+	const res = await fetch(`${base}/api/push`, {
+		method: 'PATCH',
+		headers: { 'Content-Type': 'application/json' },
+		body: JSON.stringify({ endpoint: subscription?.endpoint, ...choices })
+	});
+	if (!res.ok) throw new Error('Not saved');
 }
 
 /** Also needed before logging out, or this phone keeps getting the group's photos. */
