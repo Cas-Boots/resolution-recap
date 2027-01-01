@@ -1,6 +1,7 @@
 <script lang="ts">
 	import type { PlayerStats } from '$lib/leveling';
 	import type { GoalWithNames, Metric, Prediction, StreakData, YearOverYearComparison } from '$lib/server/db';
+	import { PACE_FROM } from '$lib/forecast';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { isCake, metricEmoji } from '$lib/metrics';
@@ -47,7 +48,7 @@
 	const level = $derived(playerStats.level);
 
 	// In the first two weeks the pace says nothing yet
-	const early = $derived(!finished && dayOfYear < 14);
+	const early = $derived(!finished && dayOfYear < PACE_FROM);
 	const versus = $derived.by(() => {
 		if (!yearOverYear || yearOverYear.difference === null || early) return null;
 		const { difference, previous_year: year, previous_score: score } = yearOverYear;
@@ -97,8 +98,8 @@
 	<section class="card p-4 sm:p-5">
 		<h2 class="mb-1 text-lg font-bold text-gray-900">{finished ? L('Zo liep het jaar', 'How the year went') : L('Hoe het nu gaat', 'How it is going')}</h2>
 		<dl class="divide-y divide-gray-200">
-			{#if !finished && prediction && !early}
-				{@render row(L('Prognose eindstand', 'Forecast total'), num(prediction.projected_final), L('bij dit tempo', 'at this pace'))}
+			{#if !finished && prediction}
+				{@render row(L('Prognose eindstand', 'Forecast total'), num(prediction.projected_final), L(`waarschijnlijk ${prediction.projected_low} tot ${prediction.projected_high}`, `probably ${prediction.projected_low} to ${prediction.projected_high}`))}
 			{/if}
 			{#if versus}{@render row(versus.label, versus.value, versus.note)}{/if}
 			{#if consistency}

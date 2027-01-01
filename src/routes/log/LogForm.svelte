@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount, tick } from 'svelte';
+	import { onMount, tick, untrack } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
 	import { base } from '$app/paths';
@@ -7,6 +7,7 @@
 	import { isCake, metricEmoji } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
+	import { sportInText } from '$lib/sportText';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
 	import { MAX_CAPTION, MAX_PHOTOS } from '$lib/feed';
@@ -59,8 +60,12 @@
 		return metric ? metricEmoji(metric.name, metric.emoji) : '';
 	});
 
+	/** The sport comes from the text on the photo, so other text may change it */
+	let fromText = $state(false);
+
 	function choose(metricId: number, sport = '') {
 		choice = { metricId, sport };
+		fromText = false;
 		error = '';
 		done = null;
 	}
@@ -185,6 +190,17 @@
 		const left = shots[at];
 		if (left) void renderPhoto(left.photo, left.edits).then((made) => (left.thumbnail = made)).catch(() => {});
 	}
+	// "Lekker gepadeld" on the photo: then it was padel. What was tapped always wins.
+	const written = $derived(sportInText(shots.map((s) => textOf(s.edits, MAX_CAPTION)).join(' ')));
+	$effect(() => {
+		const sport = written;
+		untrack(() => {
+			if (data.sportingMetricId === null || (choice && !fromText)) return;
+			if (sport) choice = { metricId: data.sportingMetricId, sport };
+			else if (fromText) choice = null;
+			fromText = !!sport;
+		});
+	});
 	const photoTip = $derived.by(() => {
 		const metric = data.metrics.find((m) => m.id === choice?.metricId);
 		if (metric && isCake(metric.name)) return L('Zet je taart erop.', 'Get your cake in it.');
@@ -219,6 +235,7 @@
 			if (!result.offline) await invalidateAll();
 			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
 			choice = null;
+			fromText = false;
 			shots = [];
 			at = 0;
 			day = maxDay;
@@ -251,6 +268,7 @@
 				await invalidateAll();
 			}
 			({ choice, day } = last);
+			fromText = false;
 			shots = last.shots;
 			at = 0;
 			dayChosen = true;
@@ -493,6 +511,7 @@
 		{#if shot?.dark}
 			<p role="status" class="font-semibold text-gold">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
 		{:else}
+			{#if fromText}<p role="status" class="font-semibold">{L(`${choiceName}, want dat staat op je foto.`, `${choiceName}, because your photo says so.`)}</p>{/if}
 			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
 			<p>{shots.length > 1 ? L('Iedereen ziet deze foto’s in de feed en het album.', 'Everybody sees these photos in the feed and the album.') : L('Iedereen ziet deze foto in de feed en het album.', 'Everybody sees this photo in the feed and the album.')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
 		{/if}

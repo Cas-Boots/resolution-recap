@@ -1,9 +1,10 @@
 <script lang="ts">
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PersonalRecord, Prediction, YearOverYearComparison } from '$lib/server/db';
+	import { PACE_FROM } from '$lib/forecast';
 	import { L } from '$lib/stores/locale.svelte';
 	import { daysInYear } from '$lib/seasonRules';
-	import { num, unit } from '$lib/components/person/text';
+	import { num } from '$lib/components/person/text';
 
 	interface Props {
 		year: number;
@@ -17,8 +18,8 @@
 
 	let { year, dayOfYear, finished, predictions, yearOverYear, records, onshowseasons }: Props = $props();
 
-	// Two workouts in the first week would forecast a hundred: wait until the pace means something
-	const early = $derived(!finished && dayOfYear < 14);
+	// Two workouts in the first week say nothing about the pace; the forecast still leans on last year then
+	const early = $derived(!finished && dayOfYear < PACE_FROM);
 	const previousYear = $derived(yearOverYear[0]?.previous_year);
 	const rows = $derived(
 		predictions.map((p) => {
@@ -28,11 +29,11 @@
 				name: p.person_name,
 				emoji: p.person_emoji,
 				current: p.current_score,
-				final: finished || early ? p.current_score : p.projected_final,
+				final: finished ? p.current_score : p.projected_final,
 				perWeek: (p.current_score / p.days_elapsed) * 7,
 				difference: early ? null : (previous?.difference ?? null),
 				record,
-				beats: record && !early ? (finished ? p.current_score : record.current_pace) > record.record_score : false
+				beats: record ? (finished ? p.current_score : p.projected_final) > record.record_score : false
 			};
 		})
 	);
@@ -69,10 +70,8 @@
 			<p class="text-sm text-gray-700">
 				{#if finished}
 					{L('Aantal keer gesport, vergeleken met het jaar ervoor.', 'Number of workouts, compared with the year before.')}
-				{:else if early}
-					{L('Vanaf 14 januari zie je hier een prognose. Tot die tijd: de stand naast ieders record.', 'From 14 January this shows a forecast. Until then: the score next to everyone\'s record.')}
 				{:else}
-					{L(`Dag ${dayOfYear} van ${daysInYear(year)}. De prognose gaat uit van het tempo tot nu toe.`, `Day ${dayOfYear} of ${daysInYear(year)}. The forecast assumes everyone keeps their current pace.`)}
+					{L(`Dag ${dayOfYear} van ${daysInYear(year)}. De prognose gaat uit van het tempo tot nu toe en dat van vorig jaar.`, `Day ${dayOfYear} of ${daysInYear(year)}. The forecast is based on the pace so far and that of last year.`)}
 					{#if dayOfYear < 90}{L('Zo vroeg in het jaar kan die nog flink veranderen.', 'This early in the year it can still change a lot.')}{/if}
 				{/if}
 			</p>
@@ -91,7 +90,7 @@
 						<p class="text-right">
 							<span class="score block text-3xl text-gray-900">{num(row.final)}</span>
 							<span class="text-sm text-gray-600">
-								{#if finished}{L(`${num(row.perWeek)} per week`, `${num(row.perWeek)} a week`)}{:else if early}{unit('Sporting', row.current)}{:else}{L(`verwacht, nu ${row.current}`, `expected, ${row.current} now`)}{/if}
+								{#if finished}{L(`${num(row.perWeek)} per week`, `${num(row.perWeek)} a week`)}{:else}{L(`verwacht, nu ${row.current}`, `expected, ${row.current} now`)}{/if}
 							</span>
 						</p>
 					</div>

@@ -3,6 +3,7 @@
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
+	import { forecastTotal } from '$lib/forecast';
 	import { seasonDayOfYear } from '$lib/seasonRules';
 	import { allSports } from '$lib/sports';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
@@ -37,15 +38,11 @@
 		return Math.max(1, Math.round((Date.parse(end) - Date.parse(data.startDate)) / 86400000) + 1);
 	});
 
-	/**
-	 * Expected total on 31 December: last season's result weighs most in January and
-	 * makes way for the current pace (half and half after 30 days).
-	 */
+	/** Expected total on 31 December. New people have no baseline: then the group's average counts. */
 	function projected(row: RankRow, baseline: number | undefined): number {
-		const pace = (row.count / day) * 365;
-		if (!baseline) return Math.round(pace);
-		const weight = day / (day + 30);
-		return Math.round((1 - weight) * baseline + weight * pace);
+		const known = Object.values(data.baselines);
+		const usual = (baseline ?? known.reduce((sum, n) => sum + n, 0) / Math.max(1, known.length)) / 365;
+		return forecastTotal({ count: row.count, dayOfYear: day, year, usual }).expected;
 	}
 
 	function detailFor(metric: Metric) {
