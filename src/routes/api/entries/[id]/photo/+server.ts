@@ -6,7 +6,7 @@ import { removePhoto, withSavedPhotos } from '$lib/server/photos';
 import { PhotoSchema } from '$lib/server/schemas';
 import { sendPhoto } from '$lib/server/sendPhoto';
 
-// The tracker may change every entry, a participant only their own. Admins don't see photos, just like notes.
+// A manager may change every entry, others only their own.
 function findOwn(id: string, locals: App.Locals) {
 	const entry = getEntry(Number(id));
 	return entry && (locals.isManager || entry.person_id === locals.personId) ? entry : undefined;

@@ -52,11 +52,9 @@
 		drawStrokes(ink, edits.strokes);
 	});
 
-	function preview(canvas: HTMLCanvasElement, filter: number) {
-		$effect(() => {
-			if (image) drawPhoto(canvas, image, filter);
-		});
-	}
+	const preview = (filter: number) => (canvas: HTMLCanvasElement) => {
+		if (image) drawPhoto(canvas, image, filter);
+	};
 
 	// --- Adding ---
 	let nextId = Math.max(0, ...edits.items.map((i) => i.id)) + 1;
@@ -266,7 +264,7 @@
 			>{#each item.lines as line}<span>{line || ' '}</span>{/each}</button>
 		{/each}
 		{#if active !== null && moved}
-			<div class="trash" class:over={overTrash}><Trash2 size={26} aria-hidden="true" /></div>
+			<div class={['trash', { over: overTrash }]}><Trash2 size={26} aria-hidden="true" /></div>
 		{/if}
 	</div>
 
@@ -280,7 +278,7 @@
 		<div class="filters scrollbar-hide" role="group" aria-label={L('Filter', 'Filter')}>
 			{#each FILTERS as filter, i}
 				<button type="button" aria-pressed={edits.filter === i} onclick={() => (edits.filter = i)}>
-					<canvas use:preview={i} width="96" height="96" aria-hidden="true"></canvas>
+					<canvas {@attach preview(i)} width="96" height="96" aria-hidden="true"></canvas>
 					<span>{L(filter.nl, filter.en)}</span>
 				</button>
 			{/each}

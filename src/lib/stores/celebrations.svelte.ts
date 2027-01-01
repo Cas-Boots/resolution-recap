@@ -21,7 +21,7 @@ const TOAST_DURATION_MS = 5000;
 const DEDUPE_TTL_MS = 1000 * 60 * 60 * 12;
 const DEDUPE_STORAGE_KEY = 'celebration_dedupe_map';
 
-export let celebrations = $state<CelebrationToast[]>([]);
+export const celebrations = $state<CelebrationToast[]>([]);
 
 function readDedupeMap(): Record<string, number> {
 	if (!browser) return {};

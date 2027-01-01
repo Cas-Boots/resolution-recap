@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 	import type { PageData } from './$types';
 	import { onMount } from 'svelte';
@@ -85,14 +86,10 @@
 		busy = true;
 		error = '';
 		try {
-			const res = await fetch(`${base}/api/goals`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ personId: data.personId, metricId: data.sportingMetricId, seasonId: data.season?.id, target: newGoal })
-			});
+			const res = await callApi('goals', 'POST', { personId: data.personId, metricId: data.sportingMetricId, seasonId: data.season?.id, target: newGoal });
 			if (!res.ok) error = t.log.saveFailed;
 			else editingGoal = false;
-			await invalidateAll();
+			if (res.status) await invalidateAll();
 		} catch {
 			error = t.log.saveFailed;
 		} finally {
@@ -102,12 +99,8 @@
 
 	async function remove(id: number) {
 		if (!confirm(t.log.confirmDelete)) return;
-		const res = await fetch(`${base}/api/entries`, {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id })
-		}).catch(() => null);
-		if (res?.ok) await invalidateAll();
+		const res = await callApi('entries', 'DELETE', { id });
+		if (res.ok) await invalidateAll();
 		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
 	}
 
@@ -121,12 +114,8 @@
 	async function sendPhoto(photo: string) {
 		if (!addTo) return;
 		error = '';
-		const res = await fetch(`${base}/api/entries/${addTo.id}/photo`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ photo })
-		}).catch(() => null);
-		if (res?.ok) await invalidateAll();
+		const res = await callApi(`entries/${addTo.id}/photo`, 'POST', { photo });
+		if (res.ok) await invalidateAll();
 		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
 	}
 

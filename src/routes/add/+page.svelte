@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
@@ -127,12 +128,8 @@
 
 	async function undo() {
 		if (!added?.id) return;
-		const res = await fetch(`${base}/api/entries`, {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id: added.id })
-		}).catch(() => null);
-		if (!res?.ok) {
+		const res = await callApi('entries', 'DELETE', { id: added.id });
+		if (!res.ok) {
 			error = L('Ongedaan maken is niet gelukt. Probeer het opnieuw.', 'Undo failed. Try again.');
 			return;
 		}

@@ -1,7 +1,7 @@
 <script lang="ts">
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 	import MetricsCard from './MetricsCard.svelte';
@@ -32,7 +32,7 @@
 			return;
 		}
 		loading = true;
-		const { ok } = await send('seasons', 'POST', { year: newYear, name: `Season ${newYear}` });
+		const { ok } = await callApi('seasons', 'POST', { year: newYear, name: `Season ${newYear}` });
 		if (ok) {
 			await invalidateAll();
 			newYear = data.seasons[0].year + 1;
@@ -44,7 +44,7 @@
 		if (!confirm(L(`Seizoen ${season.year} starten? Iedereen logt vanaf nu in ${season.year}. Het vorige seizoen blijft te bekijken.`, `Start season ${season.year}? From now on everyone logs in ${season.year}. The previous season can still be viewed.`))) return;
 		loading = true;
 		error = '';
-		const { ok } = await send('seasons', 'PUT', { id: season.id });
+		const { ok } = await callApi('seasons', 'PUT', { id: season.id });
 		if (ok) await invalidateAll();
 		else error = noConnection();
 		loading = false;

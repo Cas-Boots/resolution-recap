@@ -66,8 +66,8 @@ Add these environment variables in Dokploy:
 
 | Variable | Value | Description |
 |----------|-------|-------------|
-| `TRACKER_PIN` | `your-pin` | PIN for tracker access |
-| `ADMIN_PIN` | `your-admin-pin` | PIN for admin access |
+| `TRACKER_PIN` | `your-pin` | Older name for a second reserve PIN, may be left out |
+| `ADMIN_PIN` | `your-admin-pin` | Reserve PIN to manage the group; only used for an empty database |
 | `BACKUP_TOKEN` | `your-backup-token` | Token for automated backups |
 
 The following are already set in the Dockerfile/docker-compose:

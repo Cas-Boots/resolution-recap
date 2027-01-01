@@ -114,7 +114,7 @@
 </section>
 
 {#if openMonth !== null}
-	{@const { offset, dates } = months[openMonth]}
+	{const { offset, dates } = $derived(months[openMonth])}
 	<section bind:this={detail} class="card scroll-mb-28 p-4 sm:max-w-lg sm:p-6">
 		<div class="flex items-baseline justify-between gap-3">
 			<h2 class="text-lg font-bold first-letter:uppercase">{monthName(openMonth)} {year}</h2>
@@ -123,7 +123,7 @@
 		<div class="mt-3 grid grid-cols-7 gap-1 text-center text-sm">
 			{#each Array(7) as _, day}<span class="text-gray-600">{weekdayName(day, 'short')}</span>{/each}
 			{#each dates as date, i (date)}
-				{@const count = perDay.get(date) ?? 0}
+				{const count = $derived(perDay.get(date) ?? 0)}
 				<button
 					type="button"
 					aria-pressed={openDay === date}

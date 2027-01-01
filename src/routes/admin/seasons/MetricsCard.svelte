@@ -6,7 +6,7 @@
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { PageData } from './$types';
 	import GoalField from '$lib/components/GoalField.svelte';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 
 	let { data }: { data: PageData } = $props();
 
@@ -33,7 +33,7 @@
 		event.preventDefault();
 		busy = true;
 		error = '';
-		const { ok } = await send('metrics', 'POST', {
+		const { ok } = await callApi('metrics', 'POST', {
 			name: created.name.trim(),
 			emoji: created.emoji.trim() || '📊',
 			name_nl: created.nameNl.trim() || undefined
@@ -49,7 +49,7 @@
 	async function update(metric: Metric, change: { name?: string; nameNl?: string; emoji?: string; isActive?: boolean }) {
 		busy = true;
 		error = '';
-		const { ok } = await send('metrics', 'PUT', {
+		const { ok } = await callApi('metrics', 'PUT', {
 			id: metric.id,
 			name: (change.name ?? metric.name).trim() || metric.name,
 			emoji: change.emoji?.trim() || metric.emoji,

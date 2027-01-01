@@ -1,5 +1,5 @@
 import { browser } from '$app/environment';
-import { type Locale, translations, type Translations } from '$lib/i18n';
+import { type Locale, translations } from '$lib/i18n';
 
 // The server writes the locale into <html lang>, so the first client render matches it
 function getInitialLocale(): Locale {
@@ -27,7 +27,7 @@ export function setServerLocale(value: Locale) {
 	if (!browser) _locale = value;
 }
 
-export function setLocale(value: Locale) {
+function setLocale(value: Locale) {
 	_locale = value;
 	if (!browser) return;
 	document.documentElement.lang = value;
@@ -36,14 +36,4 @@ export function setLocale(value: Locale) {
 
 export function toggleLocale() {
 	setLocale(_locale === 'en' ? 'nl' : 'en');
-}
-
-export function getTranslation(transl: Translations, path: string): string {
-	const keys = path.split('.');
-	let value: unknown = transl;
-	for (const key of keys) {
-		value = (value as Record<string, unknown>)[key];
-		if (value === undefined) return path;
-	}
-	return value as string;
 }

@@ -50,8 +50,8 @@
 		<h2 id="menu-{id}" class="px-3 pb-1 font-extrabold">{title}</h2>
 		<ul class="grid grid-cols-2 gap-x-2">
 			{#each links as link (link.href)}
-				{@const Icon = link.icon}
-				{@const active = isOpen(link.href, page.url.pathname)}
+				{const Icon = $derived(link.icon)}
+				{const active = $derived(isOpen(link.href, page.url.pathname))}
 				<li>
 					<a href={link.href} onclick={() => sheet?.close()} aria-current={active ? 'page' : undefined} class="link {active ? 'bg-brand-50 text-brand-700 font-bold' : ''}">
 						<Icon size={20} aria-hidden="true" class="shrink-0" />{link.label}

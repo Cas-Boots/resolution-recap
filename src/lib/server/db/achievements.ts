@@ -56,7 +56,7 @@ export function getPersonAchievements(seasonId: number, personId: number): Unloc
 	`).all(seasonId, personId) as UnlockedAchievement[];
 }
 
-export function unlockAchievement(seasonId: number, personId: number, achievementKey: string): boolean {
+function unlockAchievement(seasonId: number, personId: number, achievementKey: string): boolean {
 	try {
 		db.prepare(`
 			INSERT OR IGNORE INTO achievements (season_id, person_id, achievement_key)

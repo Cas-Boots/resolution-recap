@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { base } from '$app/paths';
+	import { callApi } from '$lib/api';
 	import { getT, L } from '$lib/stores/locale.svelte';
 
 	interface Props {
@@ -15,11 +15,7 @@
 	const activeYear = $derived(seasons.find((s) => s.id === activeId)?.year);
 
 	async function view(seasonId: number) {
-		const res = await fetch(`${base}/api/view-season`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ seasonId })
-		});
+		const res = await callApi('view-season', 'POST', { seasonId });
 		// Full reload: several pages keep season data in local state
 		if (res.ok) location.reload();
 	}
@@ -29,8 +25,7 @@
 	value={viewedId}
 	onchange={(e) => view(Number(e.currentTarget.value))}
 	aria-label={t.log.season}
-	class="season-select"
-	class:past={viewingOther}
+	class={['season-select', { past: viewingOther }]}
 >
 	{#each seasons as season}
 		<option value={season.id}>{season.year}</option>

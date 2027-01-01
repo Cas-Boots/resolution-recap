@@ -109,8 +109,8 @@
 	<PageHeader title={L('Niet gevonden', 'Not found')} subtitle={L('Deze persoon bestaat niet of doet niet meer mee.', 'This person does not exist or no longer takes part.')} actions={back} />
 	{@render otherPeople(L('Kies iemand anders', 'Pick someone else'))}
 {:else}
-	{@const season = data.season}
-	{@const person = data.person}
+	{const season = $derived(data.season)}
+	{const person = $derived(data.person)}
 	<PageHeader title={person.name} {person}>
 		{#snippet actions()}
 			{@render back()}

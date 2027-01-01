@@ -1,4 +1,4 @@
-import { getActiveMetrics, getActiveSeason, getSportingMetric, type Post as Row } from './db';
+import { getActiveSeason, getSportingMetric, type Post as Row } from './db';
 
 /** What a page may know about a photo in the feed or the album */
 export function toPosts(rows: Row[], locals: App.Locals) {

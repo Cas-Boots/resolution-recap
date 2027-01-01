@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 	import { onMount, tick, untrack } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
@@ -260,11 +261,7 @@
 		try {
 			if (last.queueId) await removeFromQueue(last.queueId);
 			else {
-				const res = await fetch(`${base}/api/entries`, {
-					method: 'DELETE',
-					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify({ id: last.id })
-				});
+				const res = await callApi('entries', 'DELETE', { id: last.id });
 				if (!res.ok) throw new Error();
 				await invalidateAll();
 			}
@@ -359,7 +356,7 @@
 					</button>
 				{/each}
 				<!-- The phone's own list opens with one tap: the select lies invisibly on top of the tile -->
-				<div class="tile other" class:on={otherSport}>
+				<div class={['tile other', { on: otherSport }]}>
 					{#if otherSport}
 						<span class="emoji" aria-hidden="true">{otherSport.emoji}</span>
 						<span class="name" aria-hidden="true">{choiceName}</span>
@@ -373,8 +370,7 @@
 			{#each others as metric (metric.id)}
 				<button
 					type="button"
-					class="tile wide"
-					class:cake={isCake(metric.name)}
+					class={['tile wide', { cake: isCake(metric.name) }]}
 					aria-pressed={choice?.metricId === metric.id}
 					onclick={() => choose(metric.id)}
 				>
@@ -390,7 +386,7 @@
 				<button type="button" class="chip" aria-pressed={day === d.date} onclick={() => setDay(d.date)}>{d.label}</button>
 			{/each}
 			{#if maxDay > firstDay}
-				<div class="chip day" class:on={otherDay}>
+				<div class={['chip day', { on: otherDay }]}>
 					<CalendarDays size={18} aria-hidden="true" />
 					<span aria-hidden="true">{otherDay ? dayName : L('Andere dag', 'Other day')}</span>
 					<input
@@ -502,7 +498,7 @@
 					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}>{metricEmoji(metric.name, metric.emoji)} {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
 				{/each}
 				{#if data.sportingMetricId !== null}
-					<div class="pick-other" class:on={otherSport}>
+					<div class={['pick-other', { on: otherSport }]}>
 						<span aria-hidden="true">{otherSport ? `${otherSport.emoji} ${choiceName}` : L('Andere sport', 'Other sport')}</span>
 						{@render otherSelect()}
 					</div>

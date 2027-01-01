@@ -4,7 +4,7 @@ import { getActiveSeason, getAllSeasons } from './seasons';
 
 // Historical seasons data - archived final results from previous years
 // These are static snapshots since we didn't have full tracking back then
-export interface HistoricalSeasonResult {
+interface HistoricalSeasonResult {
 	person_name: string;
 	person_emoji: string;
 	score: number | null; // null means no information
@@ -21,7 +21,7 @@ export interface HistoricalSeason {
 }
 
 // Static historical data - these are final results from past seasons
-export const HISTORICAL_SEASONS: HistoricalSeason[] = [
+const HISTORICAL_SEASONS: HistoricalSeason[] = [
 	{
 		year: 2025,
 		name: 'Season 2025',

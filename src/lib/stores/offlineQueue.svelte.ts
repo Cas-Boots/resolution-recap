@@ -61,7 +61,7 @@ async function initDB(): Promise<IDBDatabase> {
 	return dbInitPromise;
 }
 
-export async function queueEntry(entry: Omit<QueuedEntry, 'timestamp'>): Promise<string> {
+async function queueEntry(entry: Omit<QueuedEntry, 'timestamp'>): Promise<string> {
 	if (!browser) return '';
 
 	const database = await initDB();
@@ -84,7 +84,7 @@ export async function queueEntry(entry: Omit<QueuedEntry, 'timestamp'>): Promise
 	});
 }
 
-export async function getPendingEntries(): Promise<QueuedEntry[]> {
+async function getPendingEntries(): Promise<QueuedEntry[]> {
 	if (!browser) return [];
 
 	const database = await initDB();

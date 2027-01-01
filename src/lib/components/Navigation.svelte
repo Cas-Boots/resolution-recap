@@ -39,13 +39,9 @@
 	});
 
 	/** On a phone the pages of Beheer do not fit next to each other: bring the open one into view */
-	function keepInView(link: HTMLElement, active: boolean) {
-		const show = (is: boolean) => {
-			const row = link.parentElement;
-			if (is && row) row.scrollLeft = link.offsetLeft - row.offsetLeft - (row.clientWidth - link.clientWidth) / 2;
-		};
-		show(active);
-		return { update: show };
+	function showInRow(link: HTMLElement) {
+		const row = link.parentElement;
+		if (row) row.scrollLeft = link.offsetLeft - row.offsetLeft - (row.clientWidth - link.clientWidth) / 2;
 	}
 </script>
 
@@ -53,7 +49,7 @@
 	<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
 		<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 {tight ? 'justify-between sm:justify-start sm:gap-6' : 'gap-4 min-[375px]:gap-6'}">
 			{#each links as link (link.href)}
-				{@const active = isOpen(link.href, path) || (managing && link.href === `${base}/admin`)}
+				{const active = $derived(isOpen(link.href, path) || (managing && link.href === `${base}/admin`))}
 				<a
 					href={link.href}
 					aria-current={active ? 'page' : undefined}
@@ -77,8 +73,8 @@
 		<nav aria-label={L('Beheer', 'Manage')} class="border-t border-white/25">
 			<div class="row max-w-4xl mx-auto px-1 min-[375px]:px-2 flex overflow-x-auto">
 				{#each manageLinks() as link (link.href)}
-					{@const active = isOpen(link.href, path)}
-					<a href={link.href} use:keepInView={active} aria-current={active ? 'page' : undefined} class="flex min-h-11 shrink-0 items-center gap-1 px-2 {active ? 'font-extrabold underline decoration-gold decoration-4 underline-offset-8' : 'font-medium text-white/85'}">
+					{const active = $derived(isOpen(link.href, path))}
+					<a href={link.href} {@attach active && showInRow} aria-current={active ? 'page' : undefined} class="flex min-h-11 shrink-0 items-center gap-1 px-2 {active ? 'font-extrabold underline decoration-gold decoration-4 underline-offset-8' : 'font-medium text-white/85'}">
 						{link.label}{#if link.href === `${base}/admin/sports`}<CountBadge count={sportsToReview} />{/if}
 					</a>
 				{/each}

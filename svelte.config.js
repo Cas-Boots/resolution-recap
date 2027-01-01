@@ -14,8 +14,8 @@ const config = {
 
 	kit: {
 		adapter: adapter(),
-		// Small style sheets go into the page: a request of their own would hold up the first paint
-		inlineStyleThreshold: 2048,
+		// No inlineStyleThreshold: it mixes up style sheets when the files for the browser are put together
+		// in another way than those for the server, as fewerFiles() in vite.config.ts does
 		paths: {
 			base: process.env.BASE_PATH || ''
 		}

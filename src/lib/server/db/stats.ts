@@ -2,7 +2,7 @@ import { localDateString, seasonDayOfYear } from '$lib/seasonRules';
 import { LEGACY_SPORT_DISPLAY, SPORTS, SPORT_ALIASES, allSports, canonicalSportTag } from '$lib/sports';
 import { ACHIEVEMENTS, getPersonAchievements } from './achievements';
 import { db } from './connection';
-import { getActiveMetrics, getSportingMetric } from './metrics';
+import { getSportingMetric } from './metrics';
 import { getActivePeople } from './people';
 import { getSeasonById } from './seasons';
 
@@ -50,13 +50,14 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 		case 'today':
 			startDate = localDateString(now);
 			break;
-		case 'week':
+		case 'week': {
 			const dayOfWeek = now.getDay();
 			const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 			const monday = new Date(now);
 			monday.setDate(now.getDate() + mondayOffset);
 			startDate = localDateString(monday);
 			break;
+		}
 		case 'month':
 			startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
 			break;

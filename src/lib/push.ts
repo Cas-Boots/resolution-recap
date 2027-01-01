@@ -1,4 +1,5 @@
 import { base } from '$app/paths';
+import { callApi } from '$lib/api';
 
 export type PushState = 'on' | 'off' | 'blocked' | 'install' | 'unsupported';
 
@@ -32,13 +33,9 @@ export interface PushChoices {
 }
 
 async function register(subscription: PushSubscription): Promise<PushChoices> {
-	const res = await fetch(`${base}/api/push`, {
-		method: 'POST',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify(subscription)
-	});
-	if (!res.ok) throw new Error('Subscription refused');
-	return res.json();
+	const { ok, body } = await callApi<PushChoices>('push', 'POST', subscription);
+	if (!ok || !body) throw new Error('Subscription refused');
+	return body;
 }
 
 /** Tells the server again who uses this phone and in which language; it may have forgotten, or somebody else logged in. */
@@ -49,22 +46,14 @@ export async function refreshPush(): Promise<PushChoices | null> {
 
 export async function choosePush(choices: PushChoices): Promise<void> {
 	const subscription = await (await registration())?.pushManager.getSubscription();
-	const res = await fetch(`${base}/api/push`, {
-		method: 'PATCH',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ endpoint: subscription?.endpoint, ...choices })
-	});
-	if (!res.ok) throw new Error('Not saved');
+	const { ok } = await callApi('push', 'PATCH', { endpoint: subscription?.endpoint, ...choices });
+	if (!ok) throw new Error('Not saved');
 }
 
 /** Also needed before logging out, or this phone keeps getting the group's photos. */
 export async function disablePush(): Promise<void> {
 	const subscription = await (await registration())?.pushManager?.getSubscription();
 	if (!subscription) return;
-	await fetch(`${base}/api/push`, {
-		method: 'DELETE',
-		headers: { 'Content-Type': 'application/json' },
-		body: JSON.stringify({ endpoint: subscription.endpoint })
-	}).catch(() => {});
+	await callApi('push', 'DELETE', { endpoint: subscription.endpoint });
 	await subscription.unsubscribe();
 }

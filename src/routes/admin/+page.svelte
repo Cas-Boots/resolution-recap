@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
@@ -16,7 +17,7 @@
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { translateMetric } from '$lib/i18n';
 	import { isCake, metricEmoji, sportFirst } from '$lib/metrics';
-	import { localDateString, photoRequired } from '$lib/seasonRules';
+	import { photoRequired } from '$lib/seasonRules';
 	import { getRank } from '$lib/ranking';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
@@ -231,12 +232,8 @@
 	async function undo() {
 		const id = toast?.undoId;
 		if (!id) return;
-		const res = await fetch(`${base}/api/entries`, {
-			method: 'DELETE',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id })
-		}).catch(() => null);
-		if (!res?.ok) {
+		const res = await callApi('entries', 'DELETE', { id });
+		if (!res.ok) {
 			showToast(L('Ongedaan maken is niet gelukt. Verwijder de log bij de persoon.', 'Undo failed. Delete the entry on the person’s page.'));
 			return;
 		}
@@ -384,7 +381,7 @@
 
 		<ul class="card divide-y divide-gray-200">
 			{#each rows as { person, rank } (person.id)}
-				{@const open = openPersonId === person.id}
+				{const open = $derived(openPersonId === person.id)}
 				<li class="p-4">
 					<div class="flex items-center gap-2">
 						<button
@@ -419,7 +416,7 @@
 
 					<div class="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1">
 						{#each metrics as metric}
-							{@const goal = data.selectedPeriod === 'all' ? find(extras?.goals, person.id, metric.id) : undefined}
+							{const goal = $derived(data.selectedPeriod === 'all' ? find(extras?.goals, person.id, metric.id) : undefined)}
 							<p class="text-gray-600">
 								<span class="score text-3xl {isCake(metric.name) ? 'text-berry-600' : 'text-brand-600'}">{countOf(person.id, metric.id)}</span>
 								{metricLabel(metric).toLowerCase()}{#if goal}, {L('doel', 'goal')} {goal.target}{/if}
@@ -431,13 +428,13 @@
 					{/if}
 
 					{#if open}
-						{@const entries = personEntries[person.id]}
+						{const entries = $derived(personEntries[person.id])}
 						<div class="mt-4 pt-4 border-t border-gray-200 space-y-4">
 							{#if data.isCurrent && extras}
 								<dl class="grid gap-3 sm:grid-cols-2">
 									{#each metrics as metric}
-										{@const week = find(extras.weeklyComparison, person.id, metric.id)}
-										{@const streak = find(extras.streaks, person.id, metric.id)}
+										{const week = $derived(find(extras.weeklyComparison, person.id, metric.id))}
+										{const streak = $derived(find(extras.streaks, person.id, metric.id))}
 										<div>
 											<dt class="font-semibold">{metricLabel(metric)}</dt>
 											<dd class="text-gray-600">

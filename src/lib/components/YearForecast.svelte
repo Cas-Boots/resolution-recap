@@ -5,7 +5,7 @@
 
 	interface Props {
 		forecast: YearForecast;
-		/** Whose year it is, for the tracker; left out on your own page */
+		/** Whose year it is, for a manager; left out on your own page */
 		name?: string;
 	}
 	let { forecast: own, name }: Props = $props();
@@ -61,7 +61,7 @@
 	/** Far behind: then show the way to the goal instead of where it goes wrong */
 	const behind = $derived(count < own.goal && own.chance < 0.2);
 	const road = $derived((((own.goal - count) / (days - own.today + 1)) * 7).toLocaleString(getDateLocale(), { maximumFractionDigits: 1, minimumFractionDigits: 1 }));
-	/** What the tracker reads; about yourself it is in the text above the standings */
+	/** What a manager reads; about yourself it is in the text above the standings */
 	const chance = $derived.by(() => {
 		if (count >= own.goal) return L('Het doel is gehaald.', 'The goal is reached.');
 		const now = own.chance < 0.01 ? L('minder dan 1', 'less than 1') : percent(own.chance);

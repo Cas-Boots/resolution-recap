@@ -46,7 +46,7 @@ export interface Entry {
 	created_at: string;
 }
 
-export type ProofStatus = 'ok' | 'rejected';
+type ProofStatus = 'ok' | 'rejected';
 
 export interface EntryWithNames extends Entry {
 	person_name: string;

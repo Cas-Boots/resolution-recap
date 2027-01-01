@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
 	import { page } from '$app/state';
 	import { MAX_REPLY, REACTIONS, VOTES_NEEDED } from '$lib/feed';
 	import { L } from '$lib/stores/locale.svelte';
@@ -29,14 +29,11 @@
 
 	async function call(path: string, method: 'POST' | 'DELETE', body: unknown): Promise<boolean> {
 		error = '';
-		const res = await fetch(`${base}/api/feed/${post.id}/${path}`, {
-			method,
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(body)
-		}).catch(() => null);
-		if (!res?.ok) error = L('Dat is niet verstuurd. Probeer het opnieuw.', 'That was not sent. Try again.');
-		await invalidateAll();
-		return !!res?.ok;
+		const res = await callApi(`feed/${post.id}/${path}`, method, body);
+		if (!res.ok) error = L('Dat is niet verstuurd. Probeer het opnieuw.', 'That was not sent. Try again.');
+		// Without a connection that would replace the page with an error
+		if (res.status) await invalidateAll();
+		return res.ok;
 	}
 
 	async function reply(event: SubmitEvent) {
@@ -48,7 +45,7 @@
 	}
 </script>
 
-<div class="space-y-2" class:dark-talk={dark}>
+<div class={['space-y-2', { 'dark-talk': dark }]}>
 	{#if post.seenBy}
 		<p class="flex items-start gap-2"><Eye size={18} aria-hidden="true" class="mt-0.5 shrink-0" />{post.seenBy.length ? L('Gezien door ', 'Seen by ') + post.seenBy.join(', ') : L('Nog niet bekeken', 'Not seen yet')}</p>
 	{/if}

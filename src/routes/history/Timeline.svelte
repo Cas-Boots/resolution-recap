@@ -52,7 +52,7 @@
 				{#each Array(rowCount) as _, row}
 					<tr>
 						{#each columns as column, col}
-							{@const result = column.results[row]}
+							{const result = $derived(column.results[row])}
 							<td class="relative h-16 px-4 sm:px-14">
 								<!-- Lines fill the gap between this cell and the next -->
 								{#each lines.filter((l) => l.x === col && l.from === row) as line}

@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
 	import { groupedSports, parseSportName, sportGroupNl } from '$lib/sports';
 	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
@@ -34,12 +34,8 @@
 	async function send(body: object, message: string) {
 		busy = true;
 		error = '';
-		const res = await fetch(`${base}/api/sports`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ id: sport.id, ...body })
-		}).catch(() => null);
-		if (res?.ok) {
+		const res = await callApi('sports', 'POST', { id: sport.id, ...body });
+		if (res.ok) {
 			ondone(message);
 			await invalidateAll();
 		} else error = L('Dat is niet gelukt. Probeer het opnieuw.', 'That didn’t work. Try again.');

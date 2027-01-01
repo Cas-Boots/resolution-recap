@@ -186,7 +186,7 @@
 {/snippet}
 
 <dialog bind:this={dialog} {onclose} aria-label={L('Onthulling', 'Reveal')}>
-	<div bind:this={stage} class="stage" class:gold={champion}>
+	<div bind:this={stage} class={['stage', { gold: champion }]}>
 		<div class="pitch" aria-hidden="true"></div>
 		{#if champion}<div class="flood" aria-hidden="true"></div>{/if}
 
@@ -215,7 +215,7 @@
 				{:else if question && slide.type === 'question'}
 					<div class="split">
 						<h2 class="question">{question.question}</h2>
-						<div class="frame" class:open={revealed}>
+						<div class={['frame', { open: revealed }]}>
 							{#if revealed}
 								<p class="score answer wipe" style="--len: {question.answer.length}">{question.answer}</p>
 								<p class="lead">{question.unit}</p>
@@ -234,7 +234,7 @@
 							<h2 class="score title">{award.title}</h2>
 							<p class="lead mt-[1.5vh]">{award.description}</p>
 						</div>
-						<div class="frame" class:open={revealed}>
+						<div class={['frame', { open: revealed }]}>
 							{#if revealed}
 								<div class="plate wipe">{@render names(slide.award.winners, null)}</div>
 								<p class="lead font-bold mt-[2vh]">{award.value}</p>
@@ -257,7 +257,7 @@
 								{:else}<strong class="score count">{slide.place.count}</strong> {L('keer gesport', slide.place.count === 1 ? 'workout' : 'workouts')}{/if}
 							</p>
 						</div>
-						<div class="frame" class:open={revealed}>
+						<div class={['frame', { open: revealed }]}>
 							{#if revealed}
 								<div class="wipe w-full">{@render names(slide.place.people, slide.place.count)}</div>
 							{:else}
@@ -270,7 +270,7 @@
 						<h2 class="score title mb-[2.5vh]">{running ? L(`Tussenstand ${year}`, `Standings ${year}`) : L(`Eindstand ${year}`, `Final ranking ${year}`)}</h2>
 						<ol class="standings" style="--rows: {board.length}">
 							{#each board as person}
-								<li class:first={person.rank === 1}>
+								<li class={{ first: person.rank === 1 }}>
 									<span class="w-[1.6em] shrink-0 text-left score">{person.rank}</span>
 									<span class="flex-1 min-w-0 text-left truncate font-bold"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span>
 									{#if person.goal}
@@ -290,7 +290,7 @@
 		{#if slide.type === 'place'}
 			<ol class="board" aria-label={L('Al onthuld', 'Revealed so far')}>
 				{#each board as person}
-					<li class:filled={person.shown}>
+					<li class={{ filled: person.shown }}>
 						{#if person.shown}
 							<span class="score">{person.rank}</span>
 							<Avatar name={person.name} emoji={person.emoji} />

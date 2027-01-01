@@ -1,8 +1,8 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
 	import { tick } from 'svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tabs from '$lib/components/Tabs.svelte';
@@ -81,18 +81,14 @@
 		loading = true;
 		error = '';
 		status = '';
-		const res = await fetch(`${base}/api/entries`, {
-			method,
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify(payload)
-		}).catch(() => null);
-		if (res?.ok) {
+		const res = await callApi('entries', method, payload);
+		if (res.ok) {
 			selected = [];
 			status = done;
 			await invalidateAll();
 		} else error = failed;
 		loading = false;
-		return !!res?.ok;
+		return res.ok;
 	}
 
 	function remove(ids: number[]) {

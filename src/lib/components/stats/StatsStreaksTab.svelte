@@ -124,7 +124,7 @@
 							<a href="{base}/person/{s.person_id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
 						</th>
 						{#each kinds as kind}
-							{@const best = isRecord(s[kind.best], kind.best)}
+							{const best = $derived(isRecord(s[kind.best], kind.best))}
 							<td class="p-0.5 text-center">
 								<span class="flex min-h-9 items-center justify-center rounded text-lg font-bold {best ? 'bg-gold text-gold-ink' : ''}">
 									{s[kind.best]}{#if best}<span class="sr-only"> ({L('record', 'record')})</span>{/if}

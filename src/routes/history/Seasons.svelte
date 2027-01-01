@@ -29,7 +29,7 @@
 		<section class="card divide-y divide-gray-200">
 			<h2 class="px-4 py-3 text-lg font-bold text-gray-900 sm:px-5">{L('Eerdere seizoenen', 'Earlier seasons')}</h2>
 			{#each earlier as season (season.year)}
-				{@const winner = season.results[0]}
+				{const winner = $derived(season.results[0])}
 				<details class="group">
 					<summary class="flex min-h-16 list-none items-center gap-3 px-4 py-2 hover:bg-gray-50 sm:px-5 [&::-webkit-details-marker]:hidden">
 						<span class="min-w-0 flex-1">

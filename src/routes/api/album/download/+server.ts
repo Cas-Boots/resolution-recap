@@ -6,6 +6,7 @@ import { zipStream } from '$lib/server/zip';
 
 // The whole album. Photos are not in the daily backup, so this is also how to keep a copy.
 export const GET = endpoint({ allow: ['person', 'manager'], season: true }, ({ locals, season }) => {
+	// eslint-disable-next-line no-control-regex -- these are not allowed in a file name either
 	const safe = (text: string) => text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
 	const files = getAlbum(season.id, locals.isManager).flatMap((e) =>
 		e.photos.map((photo, i) => ({

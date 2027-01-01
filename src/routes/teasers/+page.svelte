@@ -42,7 +42,7 @@
 				<h2 class="text-lg font-bold">{section.title}</h2>
 				<ul class="divide-y">
 					{#each section.messages as { text } (text)}
-						{@const [title, body] = text.split('\n')}
+						{const [title, body] = $derived(text.split('\n'))}
 						<li class="py-4 last:pb-0 flex flex-col sm:flex-row sm:items-center gap-3">
 							<p class="flex-1">
 								<strong class="block">{title.replaceAll('*', '')}</strong>

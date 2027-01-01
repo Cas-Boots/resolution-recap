@@ -26,7 +26,7 @@ export function getStreaksSimple(seasonId: number): { person_id: number; metric_
 			
 			// Calculate current streak (from today backwards)
 			let currentStreak = 0;
-			let checkDate = new Date(today);
+			const checkDate = new Date(today);
 			
 			// Check if today has an entry, if not check yesterday
 			const todayStr = localDateString(checkDate);

@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 	import { L } from '$lib/stores/locale.svelte';
 
 	let pin = $state('');
@@ -9,7 +9,7 @@
 	async function change(event: SubmitEvent) {
 		event.preventDefault();
 		busy = true;
-		const { ok, status } = await send('reserve-pin', 'PUT', { newPin: pin });
+		const { ok, status } = await callApi('reserve-pin', 'PUT', { newPin: pin });
 		if (ok) pin = '';
 		message = {
 			ok,

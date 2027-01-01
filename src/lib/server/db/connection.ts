@@ -68,7 +68,7 @@ function getDb(): DatabaseType {
 export const db = new Proxy({} as DatabaseType, {
 	get(_, prop) {
 		const database = getDb();
-		const value = (database as any)[prop];
+		const value = database[prop as keyof DatabaseType];
 		if (typeof value === 'function') {
 			return value.bind(database);
 		}

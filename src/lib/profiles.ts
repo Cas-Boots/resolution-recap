@@ -1,6 +1,6 @@
 import type { Log } from '$lib/yearStory';
 
-export type Trait = 'weekend' | 'weekday' | 'january' | 'summer' | 'finish' | 'steady' | 'variety' | 'specialist' | 'cake' | 'double' | 'allround';
+type Trait = 'weekend' | 'weekday' | 'january' | 'summer' | 'finish' | 'steady' | 'variety' | 'specialist' | 'cake' | 'double' | 'allround';
 
 export interface Profile {
 	person: number;

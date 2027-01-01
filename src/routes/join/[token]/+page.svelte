@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
@@ -20,13 +21,10 @@
 		busy = true;
 		error = '';
 		try {
-			const res = await fetch(`${base}/api/join`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ token: page.params.token, personId: person.id })
-			});
+			const res = await callApi<{ pin: string }>('join', 'POST', { token: page.params.token, personId: person.id });
+			if (res.status === 0) throw new Error();
 			if (res.ok) {
-				pin = (await res.json()).pin;
+				pin = res.body?.pin ?? null;
 			} else {
 				chosen = null;
 				error =
@@ -66,7 +64,7 @@
 			<p class="mt-3 text-lg text-white/85">{L('Vraag om een nieuwe uitnodigingslink, of log in met je PIN.', 'Ask for a new invite link, or log in with your PIN.')}</p>
 			<a href="{base}/" class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">{L('Inloggen met PIN', 'Log in with PIN')}</a>
 		{:else if chosen}
-			{@const person = chosen}
+			{const person = $derived(chosen)}
 			<p class="text-6xl" aria-hidden="true">{person.emoji}</p>
 			<h1 class="mt-3 text-4xl font-extrabold leading-tight">{L(`Ben jij ${person.name}?`, `Are you ${person.name}?`)}</h1>
 			<p class="mt-3 text-lg text-white/85">{L('Hierna kan niemand anders deze naam nog kiezen.', 'After this nobody else can choose this name.')}</p>

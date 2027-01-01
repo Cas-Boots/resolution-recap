@@ -146,8 +146,8 @@
 
 			<dl class="flex flex-wrap gap-x-10 gap-y-5">
 				{#each data.metrics as metric (metric.id)}
-					{@const count = countOf(person.id, metric.id)}
-					{@const goal = goalOf(person.id, metric.id)}
+					{const count = $derived(countOf(person.id, metric.id))}
+					{const goal = $derived(goalOf(person.id, metric.id))}
 					<div>
 						<dt class="text-sm text-gray-600">{metricEmoji(metric.name, metric.emoji)} {label(metric)}</dt>
 						<dd>
@@ -186,7 +186,7 @@
 								<tr>
 									<th scope="row" class="py-1.5 text-left font-normal">{capital(monthName(month))}</th>
 									{#each data.metrics as metric (metric.id)}
-										{@const count = monthCount(month, metric.id)}
+										{const count = $derived(monthCount(month, metric.id))}
 										<td class="py-1.5 pl-3 text-right {count ? 'font-semibold' : 'text-gray-500'}">{count || '–'}</td>
 									{/each}
 								</tr>

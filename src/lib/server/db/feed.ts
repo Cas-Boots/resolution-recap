@@ -132,7 +132,7 @@ export function setReaction(entryId: number, personId: number, emoji: string | n
 	else db.prepare('DELETE FROM feed_reactions WHERE entry_id = ? AND person_id = ?').run(entryId, personId);
 }
 
-/** Follows the votes, unless the tracker already decided */
+/** Follows the votes, unless a manager already decided */
 function applyVotes(entryId: number): void {
 	db.prepare(`
 		UPDATE entries SET proof_status = CASE WHEN (
@@ -152,7 +152,7 @@ export function voteAgainst(entryId: number, personId: number, against: boolean)
 	})();
 }
 
-/** The tracker says that it counts whatever the votes are, or leaves it to the group again. */
+/** A manager says that it counts whatever the votes are, or leaves it to the group again. */
 export function setOverruled(entryId: number, overruled: boolean): void {
 	db.transaction(() => {
 		db.prepare('UPDATE entries SET proof_status = ? WHERE id = ?').run(overruled ? 'ok' : null, entryId);

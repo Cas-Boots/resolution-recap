@@ -75,7 +75,7 @@
 
 		<ul class="mt-3 divide-y">
 			{#each rows as row (row.id)}
-				{@const { text, behind } = status(row.count, row.target)}
+				{const { text, behind } = $derived(status(row.count, row.target))}
 				<li>
 					<a href="{base}/person/{row.id}" class="block py-3">
 						<span class="flex items-baseline justify-between gap-3">

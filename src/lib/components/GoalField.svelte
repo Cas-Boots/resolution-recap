@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { L } from '$lib/stores/locale.svelte';
 	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 
 	interface Props {
 		personId: number;
@@ -38,8 +38,8 @@
 		saving = true;
 		const result =
 			value > 0
-				? await send('goals', 'POST', { personId, metricId, target: value })
-				: await send(`goals?personId=${personId}&metricId=${metricId}`, 'DELETE');
+				? await callApi('goals', 'POST', { personId, metricId, target: value })
+				: await callApi(`goals?personId=${personId}&metricId=${metricId}`, 'DELETE');
 		saving = false;
 		if (result.ok) {
 			saved = true;

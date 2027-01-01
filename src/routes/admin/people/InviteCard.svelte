@@ -5,7 +5,7 @@
 	import ShareButton from '$lib/components/ShareButton.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 	import type { PageData } from './$types';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 
 	let { data }: { data: PageData } = $props();
 
@@ -33,7 +33,7 @@
 		}
 		busy = true;
 		error = '';
-		const { ok } = await send('invite', method);
+		const { ok } = await callApi('invite', method);
 		if (ok) await invalidateAll();
 		else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That didn’t work. Check your internet and try again.');
 		busy = false;

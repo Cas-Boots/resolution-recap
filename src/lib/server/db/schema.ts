@@ -89,7 +89,7 @@ export function createSchema(database: DatabaseType) {
 		database.exec(`ALTER TABLE entries ADD COLUMN photo TEXT DEFAULT NULL`);
 	}
 	if (!hasColumn(database, 'entries', 'proof_status')) {
-		// Does it count? NULL = yes, 'rejected' = voted out by the group, 'ok' = the tracker decided that it counts
+		// Does it count? NULL = yes, 'rejected' = voted out by the group, 'ok' = a manager decided that it counts
 		database.exec(`ALTER TABLE entries ADD COLUMN proof_status TEXT DEFAULT NULL`);
 	}
 	if (!hasColumn(database, 'entries', 'proof_note')) {
@@ -143,7 +143,7 @@ export function createSchema(database: DatabaseType) {
 			photo TEXT NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS idx_entry_photos_entry ON entry_photos(entry_id);
-		-- Photos of a moment such as New Year's Eve, apart from any entry. Without a person the tracker made it.
+		-- Photos of a moment such as New Year's Eve, apart from any entry. Without a person it was made with the reserve PIN.
 		CREATE TABLE IF NOT EXISTS photo_sets (
 			id INTEGER PRIMARY KEY AUTOINCREMENT,
 			season_id INTEGER NOT NULL,

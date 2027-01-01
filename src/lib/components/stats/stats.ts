@@ -8,7 +8,7 @@ import type { PageData } from '../../../routes/stats/$types';
 /** Everything /stats loads once there is a season. */
 export type StatsData = Extract<PageData, { season: { year: number } }>;
 export type Metric = StatsData['metrics'][number];
-export type Person = StatsData['people'][number];
+
 
 export function metricLabel(metric: { name: string; name_nl?: string | null }): string {
 	return translateMetric(metric.name, getLocale(), metric.name_nl);

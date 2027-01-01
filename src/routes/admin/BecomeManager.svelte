@@ -2,7 +2,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { page } from '$app/state';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 	import { login } from '$lib/login';
 	import { L } from '$lib/stores/locale.svelte';
 
@@ -18,11 +18,11 @@
 		error = '';
 		if (personId === null) {
 			error = (await login(pin.trim())) ?? '';
-			await invalidateAll();
+			if (!error) await invalidateAll();
 			if (!error && personId === null) error = L('Dit is de reserve-PIN zelf. Vul je eigen PIN in.', 'This is the reserve PIN itself. Enter your own PIN.');
 		}
 		if (!error && personId !== null) {
-			const { ok } = await send('people/manager', 'POST', { personId, isManager: true });
+			const { ok } = await callApi('people/manager', 'POST', { personId, isManager: true });
 			if (ok) await invalidateAll();
 			else error = L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That failed. Check your internet and try again.');
 		}

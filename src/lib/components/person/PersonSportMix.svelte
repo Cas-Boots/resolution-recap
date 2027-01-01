@@ -15,7 +15,7 @@
 
 <ul class="space-y-3">
 	{#each shown as { tag, count } (tag)}
-		{@const info = sport(tag)}
+		{const info = $derived(sport(tag))}
 		<li>
 			<div class="flex items-baseline justify-between gap-3 text-gray-900">
 				<span>{info.emoji} {info.name}</span>

@@ -46,7 +46,7 @@ export const LINE_HEIGHT = 1.25;
 export const STROKES = [0.007, 0.014, 0.035];
 /** Glow around neon text, in text sizes */
 export const GLOW = 0.35;
-export const FONT = '"Archivo Variable", system-ui, sans-serif';
+const FONT = '"Archivo Variable", system-ui, sans-serif';
 
 /** Rows of [red, green, blue, constant]. Not ctx.filter, because Safari on iPhone does not have that. */
 type Matrix = [number, number, number, number, number, number, number, number, number, number, number, number];

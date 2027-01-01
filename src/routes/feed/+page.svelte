@@ -105,7 +105,7 @@
 		void fetch(`${base}/api/feed/${id}/view`, { method: 'POST' }).then((res) => res.ok || told.delete(id)).catch(() => told.delete(id));
 	}
 	/** Scrolling past does not count: half of the photo, or half a screen of it, for a second */
-	function watch(node: HTMLElement, id: number) {
+	const watch = (id: number) => (node: HTMLElement) => {
 		let timer: ReturnType<typeof setTimeout>;
 		const observer = new IntersectionObserver(
 			([entry]) => {
@@ -116,8 +116,8 @@
 			{ threshold: [0.1, 0.2, 0.3, 0.4, 0.5] }
 		);
 		observer.observe(node);
-		return { destroy: () => (clearTimeout(timer), observer.disconnect()) };
-	}
+		return () => (clearTimeout(timer), observer.disconnect());
+	};
 </script>
 
 <PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen. Oudere staan in het album.`, `Everybody’s photos from the last ${FEED_DAYS} days. Older ones are in the album.`)} seasonMenu={false}>
@@ -137,8 +137,8 @@
 		<section aria-label={L('Verhalen', 'Stories')} class="stories scrollbar-hide">
 			{#each people as p (p.name)}
 				<button type="button" onclick={() => playFrom(p.name)} aria-label={p.fresh ? L(`Nieuwe foto’s van ${p.name} bekijken`, `View new photos by ${p.name}`) : L(`Foto’s van ${p.name} bekijken`, `View photos by ${p.name}`)}>
-					<span class="circle" class:fresh={p.fresh}><Avatar name={p.name} emoji={p.emoji} size="3.5rem" /></span>
-					<span class="max-w-full truncate" class:font-bold={p.fresh}>{p.name}</span>
+					<span class={['circle', { fresh: p.fresh }]}><Avatar name={p.name} emoji={p.emoji} size="3.5rem" /></span>
+					<span class={['max-w-full truncate', { 'font-bold': p.fresh }]}>{p.name}</span>
 				</button>
 			{/each}
 		</section>
@@ -153,9 +153,9 @@
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
-			<div class="strip" use:watch={post.id}>
+			<div class="strip" {@attach watch(post.id)}>
 				{#each stories.filter((s) => s.id === post.id) as s, i (s.photo)}
-					{@const shape = data.shapes[s.photo]}
+					{const shape = $derived(data.shapes[s.photo])}
 					<button type="button" onclick={() => viewer.play([post.id], s.photo)}><img src="{s.src}&medium" alt={s.alt} width={shape?.width} height={shape?.height} loading={n + i === 0 ? 'eager' : 'lazy'} fetchpriority={n + i === 0 ? 'high' : 'auto'} decoding="async" class="photo" /></button>
 				{/each}
 			</div>
@@ -181,7 +181,7 @@
 
 <StoryViewer bind:this={viewer} {stories} onseen={markSeen}>
 	{#snippet reactions(story)}
-		{@const post = data.posts.find((p) => p.id === story.id)}
+		{const post = $derived(data.posts.find((p) => p.id === story.id))}
 		{#if post}<PostTalk {post} personId={data.personId} dark />{/if}
 	{/snippet}
 </StoryViewer>

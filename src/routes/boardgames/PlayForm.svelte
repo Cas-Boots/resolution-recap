@@ -294,7 +294,7 @@
 					<button type="button" class="chip day" aria-pressed={date === data.today} onclick={() => (day = null)}>{L('Vandaag', 'Today')}</button>
 					<button type="button" class="chip day" aria-pressed={date === yesterday} onclick={() => (day = yesterday)}>{L('Gisteren', 'Yesterday')}</button>
 					<!-- The phone's own calendar opens with one tap: the field lies invisibly on top -->
-					<div class="chip day other" class:on={otherDay}>
+					<div class={['chip day other', { on: otherDay }]}>
 						<span aria-hidden="true">{otherDay ? formatDate(date) : L('Andere dag', 'Other day')}</span>
 						<input
 							id="played-on"

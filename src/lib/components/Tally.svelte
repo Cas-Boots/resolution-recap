@@ -44,7 +44,7 @@
 
 <span class="inline-flex flex-wrap gap-x-1.5 gap-y-1 {className}" aria-hidden="true">
 	{#each bundles as bundle, i}
-		{@const still = Math.min(bundle.done, Math.max(0, settled - i * 5))}
+		{const still = $derived(Math.min(bundle.done, Math.max(0, settled - i * 5)))}
 		<svg width={size * 1.15} height={size} viewBox="0 0 23 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
 			{#if still > 0}<path d={marks(i, 0, still)} />{/if}
 			{#each { length: bundle.done - still } as _, n}<path d={mark(i, still + n)} pathLength="1" class="draw" />{/each}

@@ -65,7 +65,7 @@
 	{:else}
 		<ol>
 			{#each top as row (row.id)}
-				{@const first = row.rank === 1}
+				{const first = $derived(row.rank === 1)}
 				<li class={first ? 'bg-gold text-gold-ink' : 'border-t'}>
 					<a href="{base}/person/{row.id}" class="block px-4 {first ? 'py-4' : 'py-3 hover:bg-gray-50'}">
 						<span class="flex items-center gap-3">

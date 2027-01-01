@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { HistoricalSeason } from '$lib/server/db';
 	import { base } from '$app/paths';
@@ -27,11 +28,7 @@
 		opening = true;
 		failed = false;
 		try {
-			const res = await fetch(`${base}/api/view-season`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ seasonId: tracked.id })
-			});
+			const res = await callApi('view-season', 'POST', { seasonId: tracked.id });
 			if (!res.ok) throw new Error();
 			// Full load: several pages keep season data in local state
 			location.href = `${base}/stats`;

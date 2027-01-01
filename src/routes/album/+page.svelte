@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
@@ -43,9 +44,9 @@
 
 	async function removeSetPhoto(id: number, photo: string) {
 		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
-		const res = await fetch(`${base}/api/album/sets/${id}/photo?v=${photo}`, { method: 'DELETE' }).catch(() => null);
-		error = res?.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
-		await invalidateAll();
+		const res = await callApi(`album/sets/${id}/photo?v=${photo}`, 'DELETE');
+		error = res.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
+		if (res.status) await invalidateAll();
 	}
 
 	const day = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'long' });
@@ -77,9 +78,9 @@
 
 	async function removePhoto(id: number, photo: string) {
 		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
-		const res = await fetch(`${base}/api/entries/${id}/photo?v=${photo}`, { method: 'DELETE' }).catch(() => null);
-		error = res?.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
-		await invalidateAll();
+		const res = await callApi(`entries/${id}/photo?v=${photo}`, 'DELETE');
+		error = res.ok ? '' : L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
+		if (res.status) await invalidateAll();
 	}
 </script>
 
@@ -101,7 +102,7 @@
 {:else}
 	<div class="space-y-6">
 		{#if memory}
-			{@const [s] = postStories(memory.posts[0], '')}
+			{const [s] = $derived(postStories(memory.posts[0], ''))}
 			<button type="button" onclick={showMemory} class="card flex w-full items-center gap-4 p-3 text-left">
 				<img src={s.small} alt="" class="h-20 w-20 rounded-lg object-cover" />
 				<span><strong class="block text-lg">{memory.months === 1 ? L('Vandaag een maand geleden', 'A month ago today') : L(`Vandaag ${memory.months} maanden geleden`, `${memory.months} months ago today`)}</strong>{s.person.name}, {s.what}</span>
@@ -126,7 +127,7 @@
 		</div>
 
 		{#each sets as set (set.id)}
-			{@const items = setStories(set, '')}
+			{const items = $derived(setStories(set, ''))}
 			<section class="card p-4" aria-labelledby="set-{set.id}">
 				<h2 id="set-{set.id}" class="break-words text-xl font-extrabold">{set.title}</h2>
 				<p class="text-gray-600">{fullDay(set.takenOn)}, {photoCount(items.length)}{#if set.person}, {L('van', 'by')} {set.person.name}{/if}</p>
@@ -134,7 +135,7 @@
 				{#if items.length > 0}
 					<ul class="mt-3 grid grid-cols-3 gap-1">
 						{#each items.slice(0, PREVIEW) as s, i (s.src)}
-							{@const more = i === PREVIEW - 1 ? items.length - PREVIEW : 0}
+							{const more = $derived(i === PREVIEW - 1 ? items.length - PREVIEW : 0)}
 							<li>
 								<button type="button" class="photo" onclick={() => setViewer.play([set.id], s.photo)} aria-label={more > 0 ? L(`${s.alt} en nog ${more}`, `${s.alt} and ${more} more`) : s.alt}>
 									<img src={s.small} alt="" loading="lazy" decoding="async" width="360" height="360" />
@@ -176,7 +177,7 @@
 
 <StoryViewer bind:this={setViewer} stories={allSetStories} onseen={() => {}} album>
 	{#snippet reactions(story)}
-		{@const set = data.sets.find((s) => s.id === story.id)}
+		{const set = $derived(data.sets.find((s) => s.id === story.id))}
 		{#if set?.text}<p class="max-h-24 overflow-y-auto whitespace-pre-line break-words">{set.text}</p>{/if}
 		{#if set?.photos.find((p) => p.v === story.photo)?.removable}
 			<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removeSetPhoto(story.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>
@@ -187,7 +188,7 @@
 
 <StoryViewer bind:this={viewer} {stories} onseen={() => {}} album>
 	{#snippet reactions(story)}
-		{@const post = posts.get(story.id)}
+		{const post = $derived(posts.get(story.id))}
 		{#if post}
 			{#if post.own && post.votable && post.photos.length > 1}
 				<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removePhoto(post.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>

@@ -5,7 +5,7 @@ import { getCountedEntries, getGoalsForSeason, getUsualPace, getSportingMetric, 
 /** Days between two points of the forecast in the chart */
 const STEP = 7;
 
-/** One person's year so far and where it is heading. Only for that person and the tracker: the others never see it. */
+/** One person's year so far and where it is heading. Only for that person and managers: the others never see it. */
 export function getYearForecast(season: Season, person: { id: number; name: string }, now = new Date()) {
 	const { year } = season;
 	const metric = getSportingMetric()?.id;

@@ -1,6 +1,6 @@
 <script lang="ts">
+	import { callApi } from '$lib/api';
 	import { invalidateAll } from '$app/navigation';
-	import { base } from '$app/paths';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 
@@ -20,12 +20,8 @@
 		if (!photo) return;
 		busy = true;
 		error = '';
-		const res = await fetch(`${base}/api/entries/${request.id}/photo`, {
-			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify({ photo })
-		}).catch(() => null);
-		if (res?.ok) await invalidateAll();
+		const res = await callApi(`entries/${request.id}/photo`, 'POST', { photo });
+		if (res.ok) await invalidateAll();
 		else error = L('De foto is niet verstuurd. Controleer je internet en probeer het opnieuw.', 'The photo was not sent. Check your internet and try again.');
 		busy = false;
 	}

@@ -9,7 +9,7 @@
 	import type { PageData } from './$types';
 	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
 	import GoalField from '$lib/components/GoalField.svelte';
-	import { send } from '$lib/api';
+	import { callApi } from '$lib/api';
 	import { formatDay } from '$lib/dates';
 
 	let { data }: { data: PageData } = $props();
@@ -53,7 +53,7 @@
 		if (!name) return;
 		if (nameTaken(name)) return void (error = { personId: 'new', text: takenText(name) });
 		busy = true;
-		const { ok } = await send('people', 'POST', { name, emoji: created.emoji.trim() || undefined });
+		const { ok } = await callApi('people', 'POST', { name, emoji: created.emoji.trim() || undefined });
 		if (ok) {
 			created = { name: '', emoji: '' };
 			await invalidateAll();
@@ -67,7 +67,7 @@
 		if (!name) return void (error = { personId: person.id, text: L('Vul een naam in.', 'Enter a name.') });
 		if (nameTaken(name, person.id)) return void (error = { personId: person.id, text: takenText(name) });
 		busy = true;
-		const { ok } = await send('people', 'PUT', {
+		const { ok } = await callApi('people', 'PUT', {
 			id: person.id,
 			name,
 			emoji: change.emoji?.trim() || person.emoji,
@@ -91,8 +91,8 @@
 		busy = true;
 		error = null;
 		newPin = null;
-		const { ok, body } = await send('people/pin', action === 'create' ? 'POST' : 'DELETE', { personId: person.id });
-		if (ok && action === 'create') newPin = { personId: person.id, pin: body.pin };
+		const { ok, body } = await callApi<{ pin: string }>('people/pin', action === 'create' ? 'POST' : 'DELETE', { personId: person.id });
+		if (ok && action === 'create') newPin = { personId: person.id, pin: body!.pin };
 		if (ok) {
 			editing = null;
 			await invalidateAll();
@@ -115,7 +115,7 @@
 		if (!confirm(question)) return;
 		busy = true;
 		error = null;
-		const { ok } = await send('people/manager', 'POST', { personId: person.id, isManager });
+		const { ok } = await callApi('people/manager', 'POST', { personId: person.id, isManager });
 		if (ok && self && !isManager) return void (location.href = `${base}/`);
 		if (ok) {
 			editing = null;

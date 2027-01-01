@@ -35,10 +35,10 @@
 		{#each months as month}
 			<span class="month">{month.name}</span>
 			{#each { length: 31 } as _, i}
-				{@const d = month.days[i]}
+				{const d = $derived(month.days[i])}
 				{#if d}
 					<!-- svelte-ignore a11y_no_static_element_interactions -->
-					<span class="cell" class:top={d.day === busiest} class:picked={d.day === picked} style="--shade: {shade(d.count)}" onpointerenter={() => (picked = d.day)} onpointerdown={() => (picked = d.day)}></span>
+					<span class={['cell', { top: d.day === busiest, picked: d.day === picked }]} style="--shade: {shade(d.count)}" onpointerenter={() => (picked = d.day)} onpointerdown={() => (picked = d.day)}></span>
 				{:else}<span></span>{/if}
 			{/each}
 		{/each}

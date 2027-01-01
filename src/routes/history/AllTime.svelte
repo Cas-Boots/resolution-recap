@@ -23,7 +23,7 @@
 	</div>
 	<ol class="divide-y divide-gray-200 border-t border-gray-200">
 		{#each people as person, i (person.person_name)}
-			{@const first = i === 0 && person.championships > 0}
+			{const first = $derived(i === 0 && person.championships > 0)}
 			<li class="flex gap-3 p-4 sm:px-5 {first ? 'bg-gold-50' : ''}">
 				<span class="score w-6 shrink-0 pt-1.5 text-center text-lg text-gray-600">{i + 1}</span>
 				<div class="min-w-0 flex-1">
