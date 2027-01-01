@@ -373,14 +373,14 @@
 			{#if data.sportingMetricId !== null}
 				{#each sports as s (s.value)}
 					<button type="button" class="tile" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>
-						<ActivityIcon sport={s.value} size="3.25rem" />
+						<ActivityIcon sport={s.value} size="3.75rem" />
 						<span class="name">{shortName(s)}</span>
 					</button>
 				{/each}
 				<!-- The phone's own list opens with one tap: the select lies invisibly on top of the tile -->
 				<div class="tile other" class:on={otherSport}>
 					{#if otherSport}
-						<ActivityIcon sport={otherSport} size="3.25rem" />
+						<ActivityIcon sport={otherSport} size="3.75rem" />
 						<span class="name" aria-hidden="true">{choiceName}</span>
 					{:else}
 						<Plus size={28} aria-hidden="true" />
@@ -397,7 +397,7 @@
 					aria-pressed={choice?.metricId === metric.id}
 					onclick={() => choose(metric.id)}
 				>
-					<ActivityIcon {metric} size="3.25rem" />
+					<ActivityIcon {metric} size="3.75rem" />
 					<span class="name">{translateMetric(metric.name, getLocale(), metric.name_nl)}</span>
 				</button>
 			{/each}
@@ -515,14 +515,14 @@
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
 				{#each sports as s (s.value)}
-					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="2rem" /> {shortName(s)}</button>
+					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="2.4rem" /> {shortName(s)}</button>
 				{/each}
 				{#each others as metric (metric.id)}
-					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="2rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
+					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="2.4rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
 				{/each}
 				{#if data.sportingMetricId !== null}
 					<div class="pick-other" class:on={otherSport}>
-						{#if otherSport}<ActivityIcon sport={otherSport} size="2rem" />{/if}
+						{#if otherSport}<ActivityIcon sport={otherSport} size="2.4rem" />{/if}
 						<span aria-hidden="true">{otherSport ? choiceName : L('Andere sport', 'Other sport')}</span>
 						{@render otherSelect()}
 					</div>

@@ -174,7 +174,7 @@
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 				{#each sportFirst(data.metrics ?? []) as m (m.id)}
 					<button type="button" class="chip" aria-pressed={metricId === m.id} onclick={() => (metricId = m.id)}>
-						<ActivityIcon metric={m} size="2rem" />
+						<ActivityIcon metric={m} size="2.4rem" />
 						<span class="truncate">{metricLabel(m)}</span>
 					</button>
 				{/each}

@@ -75,9 +75,9 @@
 				<label class="text-sm font-medium">Emoji<input bind:value={emoji} maxlength="12" required class="field mt-1 h-11 text-center text-xl" /></label>
 				<label class="text-sm font-medium">{L('Naam', 'Name')}<input bind:value={name} maxlength="40" required class="field mt-1" /></label>
 			</div>
-			<div class="mt-2 grid grid-cols-8 gap-1" role="group" aria-label={L('Kies een emoji', 'Choose an emoji')}>
+			<div class="mt-2 grid grid-cols-6 gap-1 sm:grid-cols-8" role="group" aria-label={L('Kies een emoji', 'Choose an emoji')}>
 				{#each EMOJI as e (e)}
-					<button type="button" aria-pressed={emoji === e} onclick={() => (emoji = e)} class="min-h-11 rounded-lg text-xl hover:bg-gray-100 aria-pressed:bg-brand-100"><ActivityIcon metric={{ name: '', emoji: e }} size="1.75rem" /></button>
+					<button type="button" aria-pressed={emoji === e} onclick={() => (emoji = e)} class="min-h-11 rounded-lg text-xl hover:bg-gray-100 aria-pressed:bg-brand-100"><ActivityIcon metric={{ name: '', emoji: e }} size="2.4rem" /></button>
 				{/each}
 			</div>
 			<button type="submit" disabled={busy || !emoji.trim() || !parseSportName(name)} class="btn btn-solid mt-3 w-full">{isNew ? L('In de lijst zetten', 'Add to the list') : L('Opslaan', 'Save')}</button>

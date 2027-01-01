@@ -491,29 +491,6 @@ def boxing():
     return (10, 24, 0)
 
 
-def golf():
-    G, L = mat('#35b34a', rough=.7, coat=.1), mat('#6fd65a', rough=.7, coat=.1)
-    lathe([(0, -.35), (1.1, -.35), (1.35, -.2), (1.38, 0), (1.2, .1), (0, .12)], G)
-    b = lathe([(0, .0), (.98, .0), (1.02, .12), (.9, .18), (0, .2)], L, scale=(1, 1, .85))
-    cyl(.2, .03, rubber('#14351d'), (-.2, .205, 0), (90, 0, 0), r=.01)
-    ring(.2, .025, '#ffffff', (-.2, .205, 0), (90, 0, 0))
-    rod((-.2, .2, 0), (-.2, 2.35, 0), .045, '#ffffff')
-    sec = []
-    for i in range(9):
-        t = i / 8
-        sec.append(((-.17 + t * 1.1, 1.98 - t * .05, .13 * sin(t * 5)), (0, .36 * (1 - t * .55), 0), (0, 0, .03)))
-    loft(sec, '#f2283f', power=5)
-    g = group((.55, .42, .5))
-    ball(.24, mat('#ffffff', rough=.3), parent=g)
-    for i in range(70):
-        y = 1 - 2 * (i + .5) / 70
-        a = i * 2.39996
-        q = (1 - y * y) ** .5
-        v = Vector((q * cos(a), y, q * sin(a)))
-        ball(.022, mat('#c9d3d8'), tuple(v * .234), parent=g)
-    return (26, -14, 0)
-
-
 def star(R, r, n=5):
     return [((R if i % 2 == 0 else r) * cos(pi / 2 + i * pi / n), (R if i % 2 == 0 else r) * sin(pi / 2 + i * pi / n)) for i in range(2 * n)]
 
@@ -546,55 +523,9 @@ def fitness():
     return (14, -42, 0)
 
 
-def gymnastics():
-    """The rings."""
-    for s in (-1, 1):
-        g = group((s * .74, 0, 0), (0, s * 10, 0))
-        box((.2, 1.1, .07), mat('#2b7cf0', rough=.5), (0, 1.3, 0), r=.03, parent=g)
-        box((.34, .26, .2), mat('#ffc62e'), (0, .86, 0), r=.06, parent=g)
-        ring(.56, .135, mat('#e0954a', rough=.35, coat=.6), (0, .05, 0), parent=g)
-    return (8, -12, 0)
-
-
-def waves():
-    """A breaking wave."""
-    for i, (c, z) in enumerate((('#1268d8', -.3), ('#2b9bf5', 0), ('#5fd0ff', .3))):
-        k = 1 - i * .16
-        pts = [(-1.5, -.9), (1.45, -.9), (1.45, -.55), (1.0, -.5), (.45, -.25), (.2, .15), (.32, .55), (.7, .68), (.95, .5), (.98, .28), (1.2, .55), (1.05, .95), (.6, 1.2), (0, 1.1), (-.55, .7), (-1.0, .1), (-1.5, -.35)]
-        plate([(x * k + (1 - k) * .1, (y + .9) * k - .9) for x, y in pts], .34, mat(c, rough=.12, coat=1), r=.13, smooth=True, loc=(0, 0, z))
-    for x, y, r, z in ((.98, .28, .17, 0), (1.18, .5, .2, 0), (1.15, .82, .2, -.1), (.9, 1.08, .17, -.15), (1.32, .2, .09, .1), (.75, .1, .08, .2)):
-        ball(r, mat('#ffffff', rough=.5), (x, y, z))
-    return (10, -24, 0)
-
-
 def peak(x, h, w, z, rock, cap='#ffffff'):
     lathe([(0, 0), (w, 0), (w * .5, h * .5), (w * .04, h)], mat(rock, rough=.7, coat=.1), n=7, smooth=False, loc=(x, -1, z), rot=(0, x * 50, 0))
     lathe([(w * .33, h * .67), (w * .37, h * .62), (w * .05, h * 1.03), (0, h * 1.04)], mat(cap, rough=.5), n=7, smooth=False, loc=(x, -1, z), rot=(0, x * 50, 0))
-
-
-def mountains():
-    peak(-.3, 2.1, 1.05, -.2, '#6d83a8')
-    peak(.75, 1.45, .8, .1, '#8ba0c2')
-    plate(ellipse(1.6, .95), .22, mat('#4fbf4a', rough=.7, coat=.1), r=.1, loc=(0, -1.05, 0), rot=(90, 0, 0))
-    for x, z, s in ((-1.05, .5, .9), (-.65, .72, .75), (.1, .75, .85), (1.15, .5, .7)):
-        cyl(.05 * s, .2, mat('#8a5a35'), (x, -.88, z), (90, 0, 0))
-        for i in range(3):
-            lathe([(.24 * s * (1 - i * .24), 0), (0, .36 * s)], mat('#1f8f4e', rough=.6), loc=(x, -.82 + i * .17 * s, z), smooth=False)
-    return (18, -16, 0)
-
-
-def snow():
-    g = group()
-    I = mat('#58bdf7', rough=.12, coat=1)
-    for i in range(6):
-        b = group(rot=(0, 0, i * 60), parent=g)
-        rod((0, 0, 0), (0, 1.2, 0), .11, I, parent=b)
-        for y, l in ((.5, .3), (.85, .26)):
-            for s in (-1, 1):
-                rod((0, y, 0), (s * l, y + l * .8, 0), .085, I, parent=b)
-        ball(.14, '#ffffff', (0, 1.22, 0), parent=b)
-    plate([(.3 * cos(i * pi / 3), .3 * sin(i * pi / 3)) for i in range(6)], .3, mat('#c9efff', rough=.1, coat=1), r=.07, parent=g)
-    return (10, -26, 10)
 
 
 def target():
@@ -606,35 +537,3 @@ def target():
         h = group(rot=(0, 0, a), parent=g)
         plate(rounded([(0, 1.25), (.26, 1.45), (.26, 1.85), (0, 1.68)], .04), .05, '#2b7cf0', r=.02, rot=(90, 0, 0), parent=h)
     return (4, -20, 0)
-
-
-def horse():
-    """A horseshoe."""
-    M = mat('#ffbe1f', **GOLD)
-    a = [radians(-52 + i * 4.733) for i in range(61)]
-    out = [(.98 * cos(t), 1.08 * sin(t)) for t in a]
-    inn = [(.56 * cos(t), .66 * sin(t)) for t in a]
-    plate(out + inn[::-1], .26, M, r=.07)
-    mid = [(.77 * cos(t), .87 * sin(t), .13) for t in a[3:-3:3]]
-    tube(mid, .05, mat('#b9770a', rough=.5), caps=True)
-    for t in (-28, 2, 32, 62, 118, 148, 178, 208):
-        box((.11, .11, .06), metal('#7b858c'), (.77 * cos(radians(t)), .87 * sin(radians(t)), .18), (0, 0, t), r=.02)
-    return (12, -26, 8)
-
-
-def skateboarding():
-    g = group(rot=(0, 0, 24))
-    sec = []
-    for i in range(21):
-        t = -1 + i / 10
-        w = .4 * (1 if abs(t) < .72 else max(1 - ((abs(t) - .72) / .282) ** 2, .02) ** .5)
-        sec.append(((t * 1.5, 2.2 * max(0, abs(t) - .68) ** 1.5, 0), (0, .055, 0), (0, 0, w)))
-    loft(sec, mat('#ff5a2e'), power=5, parent=g)
-    loft([((c[0] * .985, c[1] + .045, 0), (0, .025, 0), (0, 0, w[2] * .94)) for c, _, w in sec], rubber(INK), power=5, parent=g)
-    for s in (-1, 1):
-        box((.34, .16, .3), metal(), (s * .85, -.14, 0), r=.05, parent=g)
-        rod((s * .85, -.25, -.34), (s * .85, -.25, .34), .05, metal(), parent=g)
-        for z in (-.36, .36):
-            cyl(.2, .2, mat('#ffc62e'), (s * .85, -.3, z), r=.08, parent=g)
-            cyl(.08, .215, metal(), (s * .85, -.3, z), r=.03, parent=g)
-    return (-16, -30, 0)
