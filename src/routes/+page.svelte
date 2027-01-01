@@ -59,7 +59,7 @@
 
 	let extras = $state<Extras | null>(null);
 	let serverReachable = $state(true);
-	let logging = $state<{ person: Person; metric: Metric; recentSports: string[] } | null>(null);
+	let logging = $state<{ person: Person; metric: Metric } | null>(null);
 	let toast = $state<{ text: string; undoId: number | null } | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 	let openPersonId = $state<number | null>(null);
@@ -194,13 +194,8 @@
 		if (openPersonId !== null) void loadPersonEntries(personId);
 	}
 
-	async function startLog(person: Person, metric: Metric) {
-		// This person's own sports come first. Wait for them briefly, so the buttons never move under a finger.
-		const entries = await Promise.race([
-			loadPersonEntries(person.id),
-			new Promise<Entry[]>((resolve) => setTimeout(() => resolve([]), 500))
-		]);
-		logging ??= { person, metric, recentSports: entries.flatMap((e) => (e.tags ? [e.tags] : [])) };
+	function startLog(person: Person, metric: Metric) {
+		logging ??= { person, metric };
 	}
 
 	function showToast(text: string, undoId: number | null = null) {
@@ -503,7 +498,7 @@
 		person={logging.person}
 		metric={logging.metric}
 		needsPhoto={!!data.season && photoRequired(data.season.year)}
-		recentSports={logging.recentSports}
+		favourites={data.sportTiles[logging.person.id]}
 		onlogged={onLogged}
 		onclose={() => (logging = null)}
 	/>

@@ -20,12 +20,12 @@
 		person: { id: number; name: string; emoji?: string | null };
 		metric: { id: number; name: string; name_nl?: string | null };
 		needsPhoto: boolean;
-		recentSports: string[];
+		favourites?: string[];
 		onlogged: (result: LogResult) => void;
 		onclose: () => void;
 	}
 
-	let { person, metric, needsPhoto, recentSports, onlogged, onclose }: Props = $props();
+	let { person, metric, needsPhoto, favourites, onlogged, onclose }: Props = $props();
 
 	const t = $derived(getT());
 	const isSporting = $derived(metric.name.toLowerCase() === 'sporting');
@@ -93,7 +93,7 @@
 				{L('Hier staat vandaag al een log van. Alleen doorgaan als dit een tweede keer is.', 'This is already logged today. Only continue if this is a second time.')}
 			</p>
 		{/if}
-		{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+		{#if isSporting}<SportPicker bind:sport {favourites} />{/if}
 		{#if needsPhoto}<PhotoInput bind:photo />{/if}
 		{#if error}<p role="alert" class="rounded-lg bg-danger-50 text-danger-700 p-3">{error}</p>{/if}
 

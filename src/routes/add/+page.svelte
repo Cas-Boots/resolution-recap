@@ -33,7 +33,6 @@
 	let photo = $state<string | null>(null);
 	let notes = $state('');
 	let sport = $state('');
-	let recentSports = $state<string[]>([]);
 	let busy = $state(false);
 	let error = $state('');
 	let duplicate = $state('');
@@ -73,17 +72,6 @@
 				const tag = result.existing?.tags ? findSport(canonicalSportTag(result.existing.tags)) : undefined;
 				duplicate = tag ? (t.sports[tag.translationKey] ?? tag.englishLabel).toLowerCase() : metricLabel(metric!).toLowerCase();
 			})
-			.catch(() => {});
-		return () => abort.abort();
-	});
-
-	$effect(() => {
-		recentSports = [];
-		if (!personId) return;
-		const abort = new AbortController();
-		fetch(`${base}/api/entries?personId=${personId}&limit=20`, { signal: abort.signal })
-			.then((res) => (res.ok ? res.json() : []))
-			.then((entries: { tags?: string | null }[]) => (recentSports = entries.flatMap((e) => (e.tags ? [e.tags] : []))))
 			.catch(() => {});
 		return () => abort.abort();
 	});
@@ -181,7 +169,7 @@
 			</div>
 		</fieldset>
 
-		{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+		{#if isSporting}<SportPicker bind:sport favourites={(personId && data.sportTiles[personId]) || undefined} />{/if}
 
 		<div>
 			<label for="date" class="block font-semibold mb-2">{t.log.when}</label>

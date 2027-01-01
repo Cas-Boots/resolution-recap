@@ -1,5 +1,5 @@
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getSeasonStatsFiltered, getViewedSeason } from '$lib/server/db';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getSeasonStatsFiltered, getSportTiles, getViewedSeason } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 
 type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
@@ -17,7 +17,9 @@ export const load: PageServerLoad = async ({ locals, depends, url }) => {
 	// "This week" means nothing in a season that is over
 	const period = isCurrent ? parsePeriod(url.searchParams.get('period')) : 'all';
 
+	const tiles = getSportTiles();
 	return {
+		sportTiles: Object.fromEntries(getActivePeople().map((p) => [p.id, tiles(p.id)])),
 		season: season ?? null,
 		isCurrent,
 		selectedPeriod: period,
