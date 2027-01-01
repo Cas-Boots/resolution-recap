@@ -16,14 +16,15 @@
 	const TAB_IDS = ['seasons', 'alltime', 'compare', 'timeline', 'predictions'] as const;
 	type Tab = (typeof TAB_IDS)[number];
 
-	const activeTab = $derived(TAB_IDS.find((id) => id === page.url.searchParams.get('tab')) ?? 'seasons');
+	const isManager = $derived(!!page.data.me?.isManager);
+	const activeTab = $derived(TAB_IDS.find((id) => (isManager || id !== 'predictions') && id === page.url.searchParams.get('tab')) ?? 'seasons');
 	const previousYear = $derived(data.finished ? data.yearOverYear?.[0]?.previous_year : undefined);
 	const tabs = $derived<{ id: Tab; label: string }[]>([
 		{ id: 'seasons', label: L('Seizoenen', 'Seasons') },
 		{ id: 'alltime', label: L('Aller tijden', 'All time') },
 		{ id: 'compare', label: L('Onderling', 'Head to head') },
 		{ id: 'timeline', label: L('Verloop', 'Timeline') },
-		{ id: 'predictions', label: previousYear ? L(`Tegen ${previousYear}`, `Versus ${previousYear}`) : L('Prognose', 'Forecast') }
+		...(isManager ? [{ id: 'predictions' as const, label: previousYear ? L(`Tegen ${previousYear}`, `Versus ${previousYear}`) : L('Prognose', 'Forecast') }] : [])
 	]);
 
 	function select(tab: Tab) {

@@ -59,7 +59,7 @@ Copy `.env.example`. Required variables:
 There is one kind of login: you are yourself. Managing the group is something a person may do as well (`people.is_manager`), not another login. The reserve PIN is nobody in the group and may manage everything; it is for an empty database and for when no manager can log in.
 
 - `locals.personId` is who it is (undefined with the reserve PIN), `locals.isManager` whether they may manage the group. Pages check with `requireLogin(locals)` or `requireManager(locals)` from `auth.ts`, endpoints with `allow` (see API Routes).
-- `mayOpen()` in `sessions.ts` is a second lock in `hooks.server.ts`: who is not a manager only gets to `PERSON_PATHS`. Anything they can reach must only return their own data, except the feed, the standings and the album.
+- `mayOpen()` in `sessions.ts` is a second lock in `hooks.server.ts`: who is not a manager only gets to `PERSON_PATHS`. Anything they can reach must only return their own data, except the feed, the standings, the album, and finished seasons (`/history`, `/film`).
 - PINs are made by a manager on `/admin/people` and stored hashed in `settings` as `person_pin:<id>` (`db/pins.ts`). They are unique, because the PIN alone decides who logs in. Removing the PIN or deactivating somebody also takes managing away.
 - The invite link `/join/<token>` (`invite_token`) lets anyone who has it claim an active person without a PIN, never a manager; that logs them in and shows their PIN once. It is the only page shown without a login. People can choose another 6-digit PIN on `/log` (`POST /api/pin`).
 - `POST /api/auth` checks a PIN and sets an httpOnly cookie, signed with HMAC-SHA256 (1 year, renewed on every visit). It also holds a fingerprint of the PIN, so a new PIN logs out every device. The name of the cookie and its `tracker`/`admin` texts are from when those were separate logins; they stay, so nobody is logged out.
@@ -86,7 +86,8 @@ In the browser use `callApi()` from `src/lib/api.ts`. It never throws: look at `
 
 ### Seasons
 
-- `getActiveSeason()` is the season new participant entries go to; `getViewedSeason(locals)` is what the other pages show (managers choose it with the season switcher, kept in a `view_season` cookie). New pages for managers should use the latter.
+- `getActiveSeason()` is the season new participant entries go to; `getViewedSeason(locals)` is what the other pages show (chosen with the season switcher, kept in a `view_season` cookie). Everybody can look back at finished seasons; only managers see one that is still being prepared (`maySeeSeason()`). New pages should use the latter, but `/log` and `/feed` are always about now.
+- 2025 and 2024 are from before the app: only their final results are known (`HISTORICAL_SEASONS`), so they are on `/history` and not in the switcher. `/stand` links to it. The forecast there is only for managers.
 - An entry's date decides its season, not the active season.
 - `src/lib/seasonRules.ts` holds the rules from 2027 on: a photo for every entry, and sporting goals that are final after 7 January. Goals are whole numbers from 1 to 999: use `parseGoal()` for typed input.
 - Finished seasons show up in the history automatically via `getHistoricalSeasons()`.
@@ -99,7 +100,7 @@ In the browser use `callApi()` from `src/lib/api.ts`. It never throws: look at `
 
 `/album` shows all photos of the year to the whole group, with reactions and replies. Only managers also see those with `entries.shared = 0`, from before people knew that the group would see them.
 
-Photos of a moment that is not an entry, such as New Year's Eve, are a set: a title, a date, a text and up to `MAX_SET_PHOTOS` photos (`photo_sets`, `set_photos`, `src/lib/server/photoSets.ts`). Anybody can start one on `/album` and add photos to somebody else's. They never count for anything. The phone sends the photos one by one, each with a `clientId`, so a failed one can be tried again. The date is only for show: a set belongs to the season in which it was made.
+Photos of a moment that is not an entry, such as New Year's Eve, are a set: a title, a date, a text and up to `MAX_SET_PHOTOS` photos (`photo_sets`, `set_photos`, `src/lib/server/photoSets.ts`). Anybody can start one on `/album` and add photos to somebody else's. They never count for anything. The phone sends the photos one by one, each with a `clientId`, so a failed one can be tried again. The date is only for show: a set belongs to the season that was open in the album when it was made. People react and reply to each photo of a set (`set_reactions`, `set_replies`, by the id in `set_photos`), which goes away with the photo.
 
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
@@ -115,7 +116,7 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 ### Year Film
 
-`/film` is the data visualisation for New Year's Eve, on the big screen: `Film.svelte` shows the scenes, `src/lib/yearStory.ts` does the sums. Managers can play it all year; the others get it from 1 January after the season (`filmSeason()`), and never for seasons before 2027. Scenes without data are left out. `src/lib/profiles.ts` gives everybody a title for what sets them apart from the rest (never the same one twice), which the group guesses before the names appear, and finds the two who are most alike. `/reveal` is the older quiz with prizes, for seasons in which the results were secret.
+`/film` is the data visualisation for New Year's Eve, on the big screen: `Film.svelte` shows the scenes, `src/lib/yearStory.ts` does the sums. Managers can play it all year; the others get it from 1 January after the season (`filmSeason()`). Scenes without data are left out. `src/lib/profiles.ts` gives everybody a title for what sets them apart from the rest (never the same one twice), which the group guesses before the names appear, and finds the two who are most alike. `/reveal` is the older quiz with prizes, for seasons in which the results were secret.
 
 ### What Counts
 
@@ -150,6 +151,7 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 ### Feed and Notifications
 
 - Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react; after that it is in the album. From 2027 on it is an open competition, so the standings are no secret. `getFeedEntry()` decides what the group may see (also for `/api/entries/<id>/photo`).
+- `PhotoTalk.svelte` shows reactions and replies, also for the photos of a set; `PostTalk.svelte` adds the votes and who saw it. A notification about a photo that left the feed opens it in the album (`/album?season=&entry=` or `&set=&photo=`).
 - Under a photo people can reply (`feed_replies`); who looked at it (`feed_views`) is only shown to who posted it. `/log?camera` opens the camera right away; the sport is then chosen under the photo.
 - `Camera.svelte` is our own full-screen camera; `PhotoButtons` opens it and falls back to the phone's camera app. `PhotoEditor.svelte` puts filters, text, stickers and drawings on it; `photoEdit.ts` draws them into the JPEG when it is posted (pixel by pixel, because Safari has no `ctx.filter`). Keep the sizes there shared between screen and canvas. `entries.caption` is the same text again, for the notification and alt text; `entries.notes` is only for managers.
 - `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet, to the poster when somebody reacts, and to everybody in the conversation on a reply. The VAPID keys are made once and kept in `settings`. Every notification has a `url` and is silent between 22:00 and 8:00.

@@ -11,6 +11,8 @@ export function toPosts(rows: Row[], locals: App.Locals) {
 	return rows.map((e) => ({
 		id: e.id,
 		own: e.person_id === locals.personId,
+		/** False for photos from before people knew that the group would see them: only managers get those */
+		shared: e.shared === 1,
 		person: once(people, e.person_id, () => ({ name: e.person_name, emoji: e.person_emoji })),
 		metric: once(metrics, e.metric_id, () => ({ name: e.metric_name, name_nl: e.metric_name_nl, emoji: e.metric_emoji })),
 		sport: e.metric_id === sportingId ? e.tags : null,

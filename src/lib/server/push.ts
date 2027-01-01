@@ -4,8 +4,8 @@ import { localDateString } from '#lib/seasonRules.ts';
 import { canonicalSportTag, findSport } from '#lib/sports.ts';
 import { translations } from '#lib/i18n.ts';
 import { isCake } from '#lib/metrics.ts';
-import { getPhotoSet } from './photoSets';
-import { getAllPeople, getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
+import { findSetPhoto, getPhotoSet, getSetReactions, getSetReplies, type SetPhoto } from './photoSets';
+import { getAllPeople, getFeedEntry, getFeedReactions, getFeedReplies, getPushSubscriptions, getPushSubscriptionsOf, getSetting, isInFeed, removePushSubscription, setSetting, type FeedReply, type PushSubscriptionRow } from './db';
 
 // Long enough to undo an entry before everybody hears about it
 const DELAY_MS = 30_000;
@@ -66,44 +66,89 @@ async function send(id: number): Promise<void> {
 	});
 }
 
+/** A photo somebody reacts to, in the feed or in a set */
+interface Photo {
+	/** Part of the tag, so notifications about the same thing replace each other */
+	key: string;
+	personId: number | null;
+	personName: string | null;
+	url: string;
+	reactions: { person_id: number; name: string; emoji: string }[];
+	replies: FeedReply[];
+}
+
+function entryPhoto(id: number): Photo | undefined {
+	const entry = getFeedEntry(id);
+	return entry && {
+		key: String(id),
+		personId: entry.person_id,
+		personName: entry.person_name,
+		url: isInFeed(id) ? '/feed' : `/album?season=${entry.season_id}&entry=${id}`,
+		reactions: getFeedReactions(id),
+		replies: getFeedReplies(id)
+	};
+}
+
+function setPhoto({ id, set_id, photo }: SetPhoto): Photo | undefined {
+	const version = photo.slice(0, 8);
+	const set = getPhotoSet(set_id);
+	const found = findSetPhoto(set_id, version);
+	return set && found && {
+		key: `set-${id}`,
+		personId: found.person_id,
+		personName: getAllPeople().find((p) => p.id === found.person_id)?.name ?? null,
+		url: `/album?season=${set.season_id}&set=${set_id}&photo=${version}`,
+		reactions: getSetReactions(id),
+		replies: getSetReplies(id)
+	};
+}
+
 const waiting = new Set<string>();
 
 /** Tells somebody that their photo got a reaction. Waits a moment, so changing your mind gives one notification. */
-export function announceReaction(entryId: number, personId: number): void {
-	const key = `${entryId}-${personId}`;
+function announceReactionTo(id: string, personId: number, find: () => Photo | undefined): void {
+	const key = `${id}-${personId}`;
 	if (waiting.has(key)) return;
 	waiting.add(key);
 	setTimeout(() => {
 		waiting.delete(key);
-		const entry = getFeedEntry(entryId);
-		const reaction = getFeedReactions(entryId).find((r) => r.person_id === personId);
-		if (!entry || !reaction) return;
-		const subscriptions = getPushSubscriptionsOf(entry.person_id);
-		void deliver(subscriptions, `reaction-${key}`, (nl) => ({
+		const photo = find();
+		const reaction = photo?.reactions.find((r) => r.person_id === personId);
+		if (!photo || !reaction || photo.personId === null) return;
+		void deliver(getPushSubscriptionsOf(photo.personId), `reaction-${key}`, (nl) => ({
 			title: nl ? `${reaction.name} reageert met ${reaction.emoji}` : `${reaction.name} reacted with ${reaction.emoji}`,
-			body: nl ? 'Op jouw foto in de feed.' : 'To your photo in the feed.'
-		})).catch((e) => console.error('Push failed:', (e as Error).message));
+			body: photo.url === '/feed' ? (nl ? 'Op jouw foto in de feed.' : 'To your photo in the feed.') : nl ? 'Op jouw foto in het album.' : 'To your photo in the album.'
+		}), photo.url).catch((e) => console.error('Push failed:', (e as Error).message));
 	}, REACTION_DELAY_MS).unref();
 }
 
+export const announceReaction = (entryId: number, personId: number) => announceReactionTo(String(entryId), personId, () => entryPhoto(entryId));
+export const announceSetReaction = (photo: SetPhoto, personId: number) => announceReactionTo(`set-${photo.id}`, personId, () => setPhoto(photo));
+
 /** Tells who posted the photo, and everybody who already said something about it. */
-export function announceReply(entryId: number, replyId: number): void {
+function announceReplyTo(replyId: number, find: () => Photo | undefined): void {
 	setTimeout(() => {
-		const entry = getFeedEntry(entryId);
-		const replies = getFeedReplies(entryId);
-		const reply = replies.find((r) => r.id === replyId);
-		if (!entry || !reply) return; // taken back
-		const listeners = new Set([entry.person_id, ...replies.map((r) => r.person_id)]);
+		const photo = find();
+		const reply = photo?.replies.find((r) => r.id === replyId);
+		if (!photo || !reply) return; // taken back
+		const listeners = new Set(photo.replies.map((r) => r.person_id));
+		if (photo.personId !== null) listeners.add(photo.personId);
 		listeners.delete(reply.person_id);
 		for (const personId of listeners) {
-			const own = personId === entry.person_id;
-			void deliver(getPushSubscriptionsOf(personId), `reply-${replyId}`, (nl) => ({
-				title: own ? (nl ? `${reply.name} bij jouw foto` : `${reply.name} on your photo`) : nl ? `${reply.name} bij de foto van ${entry.person_name}` : `${reply.name} on ${entry.person_name}’s photo`,
+			const own = personId === photo.personId;
+			const whose = photo.personName;
+			void deliver(getPushSubscriptionsOf(personId), `reply-${photo.key}-${replyId}`, (nl) => ({
+				title: own
+					? nl ? `${reply.name} bij jouw foto` : `${reply.name} on your photo`
+					: nl ? `${reply.name} bij ${whose ? `de foto van ${whose}` : 'een foto'}` : `${reply.name} on ${whose ? `${whose}’s` : 'a'} photo`,
 				body: reply.text
-			})).catch((e) => console.error('Push failed:', (e as Error).message));
+			}), photo.url).catch((e) => console.error('Push failed:', (e as Error).message));
 		}
 	}, REPLY_DELAY_MS).unref();
 }
+
+export const announceReply = (entryId: number, replyId: number) => announceReplyTo(replyId, () => entryPhoto(entryId));
+export const announceSetReply = (photo: SetPhoto, replyId: number) => announceReplyTo(replyId, () => setPhoto(photo));
 
 /** Tells somebody that the group voted their entry out, unless votes were taken back in the meantime. */
 export function announceVotedOut(entryId: number): void {

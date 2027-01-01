@@ -41,6 +41,7 @@ describe('who may call an endpoint', () => {
 		expect(names((allow) => allow.includes('person'))).toEqual([
 			'DELETE /album/sets/[id]',
 			'DELETE /album/sets/[id]/photo',
+			'DELETE /album/sets/[id]/photo/[photo]/reply',
 			'DELETE /avatar/[id]',
 			'DELETE /entries',
 			'DELETE /entries/[id]/photo',
@@ -55,6 +56,8 @@ describe('who may call an endpoint', () => {
 			'POST /album/sets',
 			'POST /album/sets/[id]',
 			'POST /album/sets/[id]/photo',
+			'POST /album/sets/[id]/photo/[photo]/reaction',
+			'POST /album/sets/[id]/photo/[photo]/reply',
 			'POST /avatar/[id]',
 			'POST /entries',
 			'POST /entries/[id]/photo',
@@ -64,7 +67,8 @@ describe('who may call an endpoint', () => {
 			'POST /feed/[id]/vote',
 			'POST /goals',
 			'POST /pin',
-			'POST /push'
+			'POST /push',
+			'POST /view-season'
 		]);
 	});
 

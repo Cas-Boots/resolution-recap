@@ -7,13 +7,16 @@ import { getPhotoSets } from './photoSets';
 import { toPosts } from './posts';
 
 /**
- * Managers can look at any season, also to prepare the evening. The others get the film of last year
- * from 1 January on, so that New Year's Eve stays a surprise. Before 2027 the results were a secret.
+ * Managers can look at any season, also to prepare the evening. The others get the film of a year from
+ * 1 January after it, so that New Year's Eve stays a surprise: the year they look back at, or else last year.
  */
 export function filmSeason(locals: App.Locals, now = new Date()): Season | undefined {
-	const year = now.getFullYear() - 1;
-	const lastYear = year >= 2027 ? getSeasonByYear(year) : undefined;
-	if (!locals.isManager) return lastYear;
+	const thisYear = now.getFullYear();
+	const lastYear = getSeasonByYear(thisYear - 1);
+	if (!locals.isManager) {
+		const viewed = getViewedSeason(locals);
+		return viewed && viewed.year < thisYear ? viewed : lastYear;
+	}
 	// In January everybody wants to see last year again
 	const isJanuary = now.getMonth() === 0;
 	return (isJanuary && locals.viewSeasonId === undefined ? lastYear : undefined) ?? getViewedSeason(locals);

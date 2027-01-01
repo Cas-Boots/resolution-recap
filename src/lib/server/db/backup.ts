@@ -43,6 +43,8 @@ export const BACKUP_TABLES: BackupTable[] = [
 	{ name: 'feed_views' },
 	{ name: 'photo_sets', keepIfMissing: true },
 	{ name: 'set_photos', keepIfMissing: true },
+	{ name: 'set_reactions', keepIfMissing: true },
+	{ name: 'set_replies', keepIfMissing: true },
 	{ name: 'board_games', keepIfMissing: true },
 	{ name: 'board_game_names', keepIfMissing: true },
 	{ name: 'board_game_plays', keepIfMissing: true },

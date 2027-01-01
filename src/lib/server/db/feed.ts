@@ -74,6 +74,11 @@ export function getFeedEntry(id: number): FeedEntry | undefined {
 	return db.prepare(`${GROUP_QUERY} ${SHARED} AND e.id = ?`).get(id) as FeedEntry | undefined;
 }
 
+/** Still in the feed, or only in the album by now? */
+export function isInFeed(id: number): boolean {
+	return !!db.prepare(`${GROUP_QUERY} ${SHARED} ${IN_FEED} AND e.id = ?`).get(id);
+}
+
 /** Id of the newest photo somebody else posted, for the dot in the menu */
 export function getLatestFeedId(personId?: number): number {
 	return (db.prepare(`SELECT MAX(id) AS id FROM (${GROUP_QUERY} ${SHARED} ${IN_FEED} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;

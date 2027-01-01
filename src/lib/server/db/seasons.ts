@@ -14,7 +14,12 @@ export function getSeasonByYear(year: number): Season | undefined {
 	return db.prepare('SELECT * FROM seasons WHERE year = ?').get(year) as Season | undefined;
 }
 
-/** The season a manager chose to look at, or the active one. */
+/** Everybody can look back at finished seasons; one that is still being prepared is only for managers. */
+export function maySeeSeason(season: Season, isManager: boolean, now = new Date()): boolean {
+	return isManager || season.is_active === 1 || season.year < now.getFullYear();
+}
+
+/** The season somebody chose to look at, or the active one. */
 export function getViewedSeason(locals: { viewSeasonId?: number }): Season | undefined {
 	return (locals.viewSeasonId !== undefined ? getSeasonById(locals.viewSeasonId) : undefined) ?? getActiveSeason();
 }

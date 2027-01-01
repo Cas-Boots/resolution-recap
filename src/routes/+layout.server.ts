@@ -1,7 +1,7 @@
 import type { LayoutServerLoad } from './$types';
 import { resolve } from '$app/paths';
 import { photoBackupFailed } from '#lib/server/photoBackup.ts';
-import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper } from '#lib/server/db/index.ts';
+import { getLatestFeedId, getCustomSports, getCustomSportsWithUse, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason, isBoardGameKeeper, maySeeSeason } from '#lib/server/db/index.ts';
 
 /** Profile photos by name, as the last part of their URL. */
 function avatars(): Record<string, string> {
@@ -31,9 +31,9 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 		customSports: loggedIn ? getCustomSports() : [],
 		latestFeedId: personId !== undefined ? getLatestFeedId(personId) : 0,
 		attention: isManager ? attention() : {},
-		seasonSwitch: isManager
+		seasonSwitch: loggedIn
 			? {
-					seasons: getAllSeasons().map(({ id, year, name }) => ({ id, year, name })),
+					seasons: getAllSeasons().filter((s) => maySeeSeason(s, isManager)).map(({ id, year, name }) => ({ id, year, name })),
 					viewedId: getViewedSeason(locals)?.id ?? null,
 					activeId: getActiveSeason()?.id ?? null
 				}

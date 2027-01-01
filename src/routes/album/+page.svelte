@@ -3,12 +3,14 @@
 	import { formatDay } from '#lib/dates.ts';
 	import { tick } from 'svelte';
 	import { page } from '$app/state';
-	import { refreshAll } from '$app/navigation';
+	import { afterNavigate, goto, refreshAll } from '$app/navigation';
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import EntrySheet from '#lib/components/EntrySheet.svelte';
+	import PhotoTalk from '#lib/components/PhotoTalk.svelte';
 	import PostTalk from '#lib/components/PostTalk.svelte';
+	import TalkCount from './TalkCount.svelte';
 	import StoryViewer from '#lib/components/StoryViewer.svelte';
 	import { groupBy } from '#lib/groupBy.ts';
 	import { postStories, postTitle } from '#lib/posts.ts';
@@ -43,6 +45,26 @@
 	const fullDay = (date: string) => formatDay(new Date(`${date}T12:00:00`), getDateLocale(), { day: 'numeric', month: 'long', year: 'numeric' });
 	const allSetStories = $derived(data.sets.flatMap((s) => setStories(s, fullDay(s.takenOn))));
 	const photoCount = (n: number) => L(`${n} ${n === 1 ? 'foto' : 'foto’s'}`, `${n} ${n === 1 ? 'photo' : 'photos'}`);
+
+	/** A notification opens the photo it is about, also when that is in the album of another year */
+	afterNavigate(async () => {
+		const query = page.url.searchParams;
+		const [season, entry, set] = ['season', 'entry', 'set'].map((name) => Number(query.get(name)));
+		const photo = query.get('photo') ?? undefined;
+		if (!entry && !set) return;
+		if (season && season !== page.data.seasonSwitch?.viewedId && (await callApi('view-season', 'POST', { seasonId: season })).ok) {
+			// Without the season: once is enough
+			location.replace(resolve(entry ? `album?entry=${entry}` : `album?set=${set}&photo=${photo}`));
+			return;
+		}
+		// Without the photo in the address, or it would open again with every reload
+		await goto(resolve('album'), { replace: true, reset: false });
+		if (posts.has(entry)) {
+			[person, title, loved] = [null, '', false];
+			await tick();
+			viewer.play([entry]);
+		} else if (data.sets.some((s) => s.id === set)) setViewer.play([set], photo);
+	});
 
 	async function removeSetPhoto(id: number, photo: string) {
 		if (!confirm(L('Deze foto verwijderen?', 'Delete this photo?'))) return;
@@ -141,7 +163,7 @@
 							<li>
 								<button type="button" class="photo" onclick={() => setViewer.play([set.id], s.photo)} aria-label={more > 0 ? L(`${s.alt} en nog ${more}`, `${s.alt} and ${more} more`) : s.alt}>
 									<img src={s.small} alt="" loading="lazy" decoding="async" width="360" height="360" />
-									{#if more > 0}<b aria-hidden="true">+{more}</b>{/if}
+									{#if more > 0}<b aria-hidden="true">+{more}</b>{:else}<TalkCount {...set.photos[i]} />{/if}
 								</button>
 							</li>
 						{/each}
@@ -159,7 +181,7 @@
 						<li>
 							<button type="button" class="photo" onclick={() => viewer.play(shown.map((p) => p.id), s.photo)}>
 								<img src={s.small} alt="{s.alt}, {s.when}" loading="lazy" decoding="async" width="360" height="360" />
-								{#if posts.get(s.id)?.votedOut}<span>{L('Telt niet', 'Not counted')}</span>{/if}
+								{#if posts.get(s.id)?.votedOut}<span class="out">{L('Telt niet', 'Not counted')}</span>{:else}<TalkCount {...posts.get(s.id)!} />{/if}
 							</button>
 						</li>
 					{/each}
@@ -181,10 +203,15 @@
 <StoryViewer bind:this={setViewer} stories={allSetStories} onseen={() => {}} album>
 	{#snippet reactions(story)}
 		{const set = $derived(data.sets.find((s) => s.id === story.id))}
+		{const photo = $derived(set?.photos.find((p) => p.v === story.photo))}
 		{#if set?.text}<p class="max-h-24 overflow-y-auto whitespace-pre-line break-words">{set.text}</p>{/if}
-		{#if set?.photos.find((p) => p.v === story.photo)?.removable}
+		{#if photo?.removable}
 			<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removeSetPhoto(story.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>
 			{#if error}<p role="alert" class="font-semibold text-gold">{error}</p>{/if}
+		{/if}
+		{#if photo}
+			<!-- What you were writing belongs to this photo, not to the next one of the set -->
+			{#key photo.v}<PhotoTalk path="album/sets/{story.id}/photo/{photo.v}" reactions={photo.reactions} replies={photo.replies} own={photo.own} name={photo.person?.name ?? null} personId={data.personId} dark />{/key}
 		{/if}
 	{/snippet}
 </StoryViewer>
@@ -229,7 +256,7 @@
 		color: #fff;
 		font-size: 1.5rem;
 	}
-	.photo span {
+	.photo .out {
 		position: absolute;
 		inset: auto 0 0;
 		padding: 0.15rem;
