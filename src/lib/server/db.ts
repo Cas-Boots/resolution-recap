@@ -223,6 +223,10 @@ function initializeSchema(database: DatabaseType) {
 			locale TEXT NOT NULL DEFAULT 'nl',
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
+		CREATE TABLE IF NOT EXISTS photo_backups (
+			name TEXT PRIMARY KEY,
+			removed INTEGER NOT NULL DEFAULT 0
+		);
 		CREATE TABLE IF NOT EXISTS reminders_sent (
 			person_id INTEGER NOT NULL,
 			key TEXT NOT NULL,
@@ -1277,6 +1281,42 @@ export function setOverruled(entryId: number, overruled: boolean): void {
 
 export function getEntryByClientId(clientId: string, personId: number): Entry | undefined {
 	return db.prepare('SELECT * FROM entries WHERE client_id = ? AND person_id = ?').get(clientId, personId) as Entry | undefined;
+}
+
+/** Every photo that somebody can still get to see */
+export function getPhotosInUse(): string[] {
+	return db.prepare(`
+		SELECT photo FROM entries WHERE photo IS NOT NULL
+		UNION SELECT photo FROM entry_photos
+		UNION SELECT photo FROM people WHERE photo IS NOT NULL
+	`).pluck().all() as string[];
+}
+
+/** What is in the photo backup; `removed` ones still have to be deleted there. */
+export function getPhotoBackups(): { name: string; removed: number }[] {
+	return db.prepare('SELECT name, removed FROM photo_backups').all() as { name: string; removed: number }[];
+}
+
+export function addPhotoBackup(name: string): void {
+	db.prepare('INSERT OR IGNORE INTO photo_backups (name) VALUES (?)').run(name);
+}
+
+export function markPhotoRemoved(name: string): void {
+	db.prepare('UPDATE photo_backups SET removed = 1 WHERE name = ?').run(name);
+}
+
+export function forgetPhotoBackup(name: string): void {
+	db.prepare('DELETE FROM photo_backups WHERE name = ?').run(name);
+}
+
+/** Everything that counts this season, oldest first */
+export function getCountedEntries(seasonId: number): { person_id: number; metric_id: number; entry_date: string; tags: string | null }[] {
+	return db.prepare('SELECT person_id, metric_id, entry_date, tags FROM counted_entries WHERE season_id = ? ORDER BY entry_date, id').all(seasonId) as {
+		person_id: number;
+		metric_id: number;
+		entry_date: string;
+		tags: string | null;
+	}[];
 }
 
 /** File names, in the order in which they were added */

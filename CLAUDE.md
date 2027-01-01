@@ -41,6 +41,7 @@ Copy `.env.example`. Required variables:
 | `BACKUP_TOKEN` | Bearer token for `/api/backup/*` endpoints |
 | `ORIGIN` | Full origin URL (required behind reverse proxy) |
 | `DOMAIN` | Cookie domain |
+| `PHOTO_BACKUP_URL`, `_KEY_ID`, `_SECRET` | Optional: private S3 bucket for a copy of the photos (see README) |
 
 ## Architecture
 
@@ -82,7 +83,7 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 ### Photos
 
-`src/lib/server/photos.ts` stores photos as files in `photos/` next to the database; `entries.photo` holds the file name of the first photo, `entry_photos` the others (at most `MAX_PHOTOS` together; use `getEntryPhotos()`). `/api/entries/<id>/photo` adds (POST), shows and removes one photo; `?v=` is the start of its file name. The daily backup does **not** include these files; everybody can download them as a zip on `/album`. The browser compresses to below 300 KB, and `BODY_SIZE_LIMIT` in the Dockerfile leaves room for five of them in one request.
+`src/lib/server/photos.ts` stores photos as files in `photos/` next to the database; `entries.photo` holds the file name of the first photo, `entry_photos` the others (at most `MAX_PHOTOS` together; use `getEntryPhotos()`). `/api/entries/<id>/photo` adds (POST), shows and removes one photo; `?v=` is the start of its file name. The daily backup does **not** include these files. `src/lib/server/photoBackup.ts` copies them every hour to a private bucket (when `PHOTO_BACKUP_*` is set) and brings back what is missing here. It only deletes there what `removePhoto()` deleted here: never delete a photo file in another way. Everybody can also download them as a zip on `/album`. The browser compresses to below 300 KB, and `BODY_SIZE_LIMIT` in the Dockerfile leaves room for five of them in one request.
 
 `/album` shows all photos of the year to the whole group, with reactions and replies. Only the tracker also sees those with `entries.shared = 0`, from before people knew that the group would see them.
 
@@ -93,6 +94,10 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 ### Standings
 
 `/stand` is the open competition for participants; `src/lib/standings.ts` ranks, `src/lib/server/standings.ts` collects. The board on top is progress on your own goal, and "this week" starts at zero every Monday, so that not only the fittest can win. The text about yourself says what you can do next, never only how far behind you are. Keep that tone.
+
+### Year Film
+
+`/film` is the data visualisation for New Year's Eve, on the big screen: `Film.svelte` shows the scenes, `src/lib/yearStory.ts` does the sums. The tracker can play it all year; the others get it from 1 January after the season (`filmSeason()`), and never for seasons before 2027. Scenes without data are left out. `/reveal` is the older quiz with prizes, for seasons in which the results were secret.
 
 ### What Counts
 

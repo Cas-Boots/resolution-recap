@@ -5,17 +5,21 @@ import { building } from '$app/environment';
 import { isRedirect, redirect } from '@sveltejs/kit';
 import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
 import { getPersonPinFingerprint, getRolePinFingerprint } from '$lib/server/db';
+import { startPhotoBackup } from '$lib/server/photoBackup';
 import { startReminders } from '$lib/server/reminders';
 import { VIEW_SEASON_COOKIE } from '$lib/server/viewSeason';
 
 // The only pages and endpoints a participant can reach; everything else is for managing the group
-const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/album', '/api/album', '/stand', '/api/push', '/health', '/ping'];
+const PARTICIPANT_PATHS = ['/log', '/api/auth', '/api/entries', '/api/goals', '/api/pin', '/api/avatar', '/feed', '/api/feed', '/album', '/api/album', '/stand', '/film', '/api/push', '/health', '/ping'];
 
 function participantMayAccess(pathname: string): boolean {
 	return PARTICIPANT_PATHS.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
 }
 
-if (!building) startReminders();
+if (!building) {
+	startReminders();
+	startPhotoBackup();
+}
 
 // Log network interfaces at startup
 function logNetworkInterfaces() {

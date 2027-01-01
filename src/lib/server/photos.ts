@@ -1,7 +1,8 @@
 import { randomUUID } from 'node:crypto';
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import path from 'node:path';
 import sharp from 'sharp';
+import { markPhotoRemoved } from './db';
 
 // Photos live next to the database on the same volume, not inside it: the daily
 // backup commits a full copy of the database to git, which photos would bloat.
@@ -24,6 +25,18 @@ export function savePhoto(bytes: Buffer): string {
 	mkdirSync(photoDir(), { recursive: true });
 	writeFileSync(path.join(photoDir(), name), bytes);
 	return name;
+}
+
+export const hasPhoto = (name: string) => PHOTO_NAME.test(name) && existsSync(path.join(photoDir(), name));
+
+/** Puts a photo from the backup back in its place */
+export function restorePhoto(name: string, bytes: Buffer): void {
+	if (!PHOTO_NAME.test(name)) return;
+	mkdirSync(photoDir(), { recursive: true });
+	// In two steps, so a full disk never leaves half a photo under the real name
+	const target = path.join(photoDir(), name);
+	writeFileSync(`${target}.part`, bytes);
+	renameSync(`${target}.part`, target);
 }
 
 export function readPhoto(name: string): Buffer | null {
@@ -63,4 +76,5 @@ export function removePhoto(name: string): void {
 	if (!PHOTO_NAME.test(name)) return;
 	rmSync(path.join(photoDir(), name), { force: true });
 	rmSync(thumbPath(name), { force: true });
+	markPhotoRemoved(name);
 }

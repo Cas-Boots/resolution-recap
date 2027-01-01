@@ -12,6 +12,7 @@
 	import Camera from '@lucide/svelte/icons/camera';
 	import MapIcon from '@lucide/svelte/icons/map';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import Film from '@lucide/svelte/icons/film';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
 	import FileDown from '@lucide/svelte/icons/file-down';
 	import Settings from '@lucide/svelte/icons/settings';
@@ -67,6 +68,7 @@
 		{ href: `${base}/album`, label: 'Album', icon: Images },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
+		{ href: `${base}/film`, label: L('Jaarfilm', 'Year film'), icon: Film },
 		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
 		{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown },
 		{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }

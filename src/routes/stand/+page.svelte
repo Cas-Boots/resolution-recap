@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { base } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import Film from '@lucide/svelte/icons/film';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { aheadOfPlan, BOARDS, neededPerWeek, rankBy, type Board } from '$lib/standings';
 	import { getDateLocale, L } from '$lib/stores/locale.svelte';
@@ -68,6 +69,9 @@
 	{/if}
 </PageHeader>
 
+{#if data.film}
+	<a href="{base}/film" class="card mx-auto mb-4 flex max-w-lg items-center gap-3 p-4 font-bold"><Film size={24} aria-hidden="true" />{L(`Bekijk de film van ${data.film}`, `Watch the film of ${data.film}`)}</a>
+{/if}
 {#if !data.year}
 	<p class="card p-6">{L('Er is nog geen seizoen.', 'There is no season yet.')}</p>
 {:else}
