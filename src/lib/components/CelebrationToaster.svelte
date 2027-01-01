@@ -1,30 +1,32 @@
 <script lang="ts">
-	import { celebrations, removeCelebration, type CelebrationToast } from '$lib/stores/celebrations.svelte';
+	import { celebrations, removeCelebration } from '$lib/stores/celebrations.svelte';
+	import { L } from '$lib/stores/locale.svelte';
+	import X from '@lucide/svelte/icons/x';
 </script>
 
-{#if celebrations.length > 0}
-	<div class="fixed top-4 right-4 z-[100] w-[calc(100%-2rem)] max-w-sm space-y-2 pointer-events-none">
-		{#each celebrations as toast (toast.id)}
-			<div
-				class="rounded-xl border p-3 shadow-xl pointer-events-auto transition-all duration-300 {toast.type === 'achievement' ? 'bg-gradient-to-r from-yellow-500 to-orange-500 border-yellow-400 text-white' : 'bg-indigo-600 border-indigo-500 text-white'}"
-				role="status"
-				aria-live="polite"
-			>
-				<div class="flex items-start gap-2">
-					<div class="text-2xl leading-none">{toast.emoji}</div>
-					<div class="flex-1 min-w-0">
-						<div class="text-xs uppercase tracking-wide opacity-90">{toast.title}</div>
-						<div class="text-sm font-semibold break-words">{toast.message}</div>
-					</div>
-					<button
-						onclick={() => removeCelebration(toast.id)}
-						class="text-white/80 hover:text-white text-xs px-1"
-						aria-label="Dismiss celebration"
-					>
-						✕
-					</button>
-				</div>
+<div class="fixed top-4 inset-x-4 sm:left-auto z-[100] sm:w-96 space-y-2 pointer-events-none" role="status" aria-live="polite">
+	{#each celebrations as toast (toast.id)}
+		<div class="toast pointer-events-auto flex items-center gap-3 rounded-lg p-3 bg-gold text-gold-ink">
+			<span class="text-3xl leading-none">{toast.emoji}</span>
+			<div class="flex-1 min-w-0">
+				<p class="font-extrabold">{toast.title}</p>
+				<p class="break-words">{toast.message}</p>
 			</div>
-		{/each}
-	</div>
-{/if}
+			<button type="button" onclick={() => removeCelebration(toast.id)} class="min-w-11 min-h-11 grid place-items-center" aria-label={L('Sluiten', 'Close')}>
+				<X size={20} />
+			</button>
+		</div>
+	{/each}
+</div>
+
+<style>
+	.toast {
+		box-shadow: 0 6px 24px rgb(5 20 14 / 0.3);
+		animation: drop 0.3s ease-out;
+	}
+	@keyframes drop {
+		from {
+			transform: translateY(-150%);
+		}
+	}
+</style>

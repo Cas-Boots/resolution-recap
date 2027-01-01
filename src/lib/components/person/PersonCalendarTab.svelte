@@ -87,15 +87,15 @@
 		if (count < 0) return 'bg-transparent';
 		if (count === 0) return 'bg-gray-100';
 		const intensity = Math.min(count / maxCount, 1);
-		if (intensity <= 0.25) return 'bg-green-200';
-		if (intensity <= 0.5) return 'bg-green-400';
-		if (intensity <= 0.75) return 'bg-green-500';
-		return 'bg-green-600';
+		if (intensity <= 0.25) return 'bg-brand-200';
+		if (intensity <= 0.5) return 'bg-solid';
+		if (intensity <= 0.75) return 'bg-solid';
+		return 'bg-solid';
 	}
 </script>
 
 <!-- Calendar Heatmap -->
-<div class="bg-white rounded-xl shadow-lg p-4">
+<div class="bg-surface rounded-xl p-4">
 	<div class="flex items-center justify-between mb-4">
 		<h2 class="font-semibold text-gray-800">📅 Activity Calendar</h2>
 		<select
@@ -148,7 +148,7 @@
 							<div class="flex flex-col gap-0.5">
 								{#each week as day}
 									<div
-										class="w-3 h-3 rounded-sm {getHeatColor(day.count)}"
+										class="w-3 h-3 {getHeatColor(day.count)}"
 										title="{day.date}: {day.count >= 0 ? day.count : 'N/A'} entries"
 									></div>
 								{/each}
@@ -161,10 +161,10 @@
 				<div class="flex items-center gap-2 mt-4 text-xs text-gray-500">
 					<span>Less</span>
 					<div class="w-3 h-3 bg-gray-100 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-200 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-400 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-500 rounded-sm"></div>
-					<div class="w-3 h-3 bg-green-600 rounded-sm"></div>
+					<div class="w-3 h-3 bg-brand-200 rounded-sm"></div>
+					<div class="w-3 h-3 bg-solid rounded-sm"></div>
+					<div class="w-3 h-3 bg-solid rounded-sm"></div>
+					<div class="w-3 h-3 bg-solid rounded-sm"></div>
 					<span>More</span>
 				</div>
 			</div>

@@ -41,12 +41,12 @@
 
 	function getCategoryColor(category: string): string {
 		switch (category) {
-			case 'aggregate': return 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300';
-			case 'streak': return 'bg-orange-100 text-orange-700 dark:bg-orange-900 dark:text-orange-300';
-			case 'milestone': return 'bg-green-100 text-green-700 dark:bg-green-900 dark:text-green-300';
-			case 'movement': return 'bg-purple-100 text-purple-700 dark:bg-purple-900 dark:text-purple-300';
-			case 'mystery': return 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300';
-			case 'challenge': return 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300';
+			case 'aggregate': return 'bg-brand-100 text-brand-700 ';
+			case 'streak': return 'bg-gold-100 text-gold-700 ';
+			case 'milestone': return 'bg-brand-100 text-brand-700 ';
+			case 'movement': return 'bg-brand-100 text-brand-700 ';
+			case 'mystery': return 'bg-gray-100 text-gray-700 ';
+			case 'challenge': return 'bg-danger-100 text-danger-700 ';
 			default: return 'bg-gray-100 text-gray-700';
 		}
 	}
@@ -54,21 +54,21 @@
 
 <div class="space-y-6">
 	{#if data.authorized === false}
-		<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-8 text-center">
+		<div class="bg-surface rounded-2xl p-8 text-center">
 			<div class="text-6xl mb-4">🔒</div>
-			<p class="text-gray-500 dark:text-gray-400">Please log in to view teasers.</p>
+			<p class="text-gray-500 ">Please log in to view teasers.</p>
 		</div>
 	{:else}
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-		<h1 class="text-2xl font-bold text-gray-800 dark:text-white mb-2">📱 WhatsApp Teasers</h1>
-		<p class="text-gray-500 dark:text-gray-400">
+	<div class="bg-surface rounded-2xl p-6">
+		<h1 class="text-2xl font-bold text-gray-800 mb-2">📱 WhatsApp Teasers</h1>
+		<p class="text-gray-500 ">
 			Share these cryptic messages in your group chat without revealing who's who!
 		</p>
 	</div>
 
 	{#if data.stats}
 		<!-- Quick Stats (for your reference only) -->
-		<div class="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-6 text-white">
+		<div class="bg-solid rounded-2xl p-6 text-white">
 			<h2 class="text-lg font-bold mb-4 opacity-90">📊 Your Reference Stats</h2>
 			<div class="grid grid-cols-2 sm:grid-cols-4 gap-4 text-center">
 				<div class="bg-white/10 rounded-xl p-3">
@@ -98,8 +98,8 @@
 			<button
 				onclick={() => filterCategory = cat.value}
 				class="px-4 py-2 rounded-full text-sm font-medium transition-all {filterCategory === cat.value 
-					? 'bg-indigo-600 text-white shadow-lg' 
-					: 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+					? 'bg-solid text-white ' 
+					: 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				{cat.emoji} {cat.label}
 			</button>
@@ -108,13 +108,13 @@
 
 	<!-- Teaser Cards -->
 	{#if filteredTeasers.length === 0}
-		<div class="bg-white dark:bg-gray-800 rounded-xl p-8 text-center text-gray-500 dark:text-gray-400">
+		<div class="bg-surface rounded-xl p-8 text-center text-gray-500 ">
 			No teasers available for this category yet. Log more entries to unlock more teasers!
 		</div>
 	{:else}
 		<div class="space-y-4">
 			{#each filteredTeasers as teaser, i}
-				<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
+				<div class="bg-surface rounded-xl overflow-hidden">
 					<div class="p-4">
 						<div class="flex items-start gap-3">
 							<span class="text-3xl">{teaser.emoji}</span>
@@ -124,25 +124,25 @@
 										{teaser.category}
 									</span>
 								</div>
-								<p class="text-gray-800 dark:text-white font-medium">{teaser.message}</p>
+								<p class="text-gray-800 font-medium">{teaser.message}</p>
 							</div>
 						</div>
 					</div>
 					
 					<!-- Preview of WhatsApp message -->
-					<div class="bg-gray-50 dark:bg-gray-700 px-4 py-3 border-t dark:border-gray-600">
-						<div class="text-xs text-gray-500 dark:text-gray-400 mb-2">WhatsApp preview:</div>
-						<div class="bg-green-50 dark:bg-green-900/30 rounded-lg p-3 text-sm text-gray-700 dark:text-gray-200 whitespace-pre-wrap font-sans">
+					<div class="bg-gray-50 px-4 py-3 border-t ">
+						<div class="text-xs text-gray-500 mb-2">WhatsApp preview:</div>
+						<div class="bg-brand-50 rounded-lg p-3 text-sm text-gray-700 whitespace-pre-wrap font-sans">
 							{teaser.copyText}
 						</div>
 					</div>
 					
-					<div class="px-4 py-3 bg-gray-50 dark:bg-gray-700 border-t dark:border-gray-600">
+					<div class="px-4 py-3 bg-gray-50 border-t ">
 						<button
 							onclick={() => copyToClipboard(teaser.copyText, i)}
 							class="w-full py-2 rounded-lg font-medium transition-all {copiedIndex === i 
-								? 'bg-green-500 text-white' 
-								: 'bg-indigo-600 text-white hover:bg-indigo-700'}"
+								? 'bg-solid text-white' 
+								: 'bg-solid text-white hover:bg-solid-hover'}"
 						>
 							{copiedIndex === i ? '✅ Copied!' : '📋 Copy for WhatsApp'}
 						</button>
@@ -153,9 +153,9 @@
 	{/if}
 
 	<!-- Custom Teaser Creator -->
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-		<h2 class="text-lg font-bold text-gray-800 dark:text-white mb-4">✏️ Custom Templates</h2>
-		<p class="text-sm text-gray-500 dark:text-gray-400 mb-4">
+	<div class="bg-surface rounded-2xl p-6">
+		<h2 class="text-lg font-bold text-gray-800 mb-4">✏️ Custom Templates</h2>
+		<p class="text-sm text-gray-500 mb-4">
 			Use these templates to create your own teasers. Fill in the blanks!
 		</p>
 		
@@ -170,11 +170,11 @@
 			] as template, i}
 				<button
 					onclick={() => copyToClipboard(template, 100 + i)}
-					class="w-full text-left bg-gray-50 dark:bg-gray-700 p-3 rounded-lg hover:bg-gray-100 dark:hover:bg-gray-600 transition-colors group"
+					class="w-full text-left bg-gray-50 p-3 rounded-lg hover:bg-gray-100 transition-colors group"
 				>
 					<div class="flex items-center justify-between">
-						<span class="text-sm text-gray-700 dark:text-gray-300 whitespace-pre-wrap">{template}</span>
-						<span class="text-gray-400 group-hover:text-indigo-500 transition-colors shrink-0 ml-2">
+						<span class="text-sm text-gray-700 whitespace-pre-wrap">{template}</span>
+						<span class="text-gray-400 group-hover:text-brand-500 transition-colors shrink-0 ml-2">
 							{copiedIndex === 100 + i ? '✅' : '📋'}
 						</span>
 					</div>
@@ -184,9 +184,9 @@
 	</div>
 
 	<!-- Tips -->
-	<div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl p-4">
-		<h3 class="font-semibold text-amber-800 dark:text-amber-200 mb-2">💡 Tips for Maximum Intrigue</h3>
-		<ul class="text-sm text-amber-700 dark:text-amber-300 space-y-1">
+	<div class="bg-gold-50 border border-gold-200 rounded-xl p-4">
+		<h3 class="font-semibold text-gold-800 mb-2">💡 Tips for Maximum Intrigue</h3>
+		<ul class="text-sm text-gold-700 space-y-1">
 			<li>• Share 1-2 teasers per day max - keep them wanting more!</li>
 			<li>• Mix up the categories - don't always use the same type</li>
 			<li>• Add your own spin to make it feel personal</li>

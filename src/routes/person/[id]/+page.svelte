@@ -97,21 +97,21 @@
 
 <div class="space-y-6">
 	<!-- Header -->
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
+	<div class="bg-surface rounded-2xl p-6">
 		<div class="flex items-center gap-4">
-			<a href="{base}/stats" class="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">←</a>
+			<a href="{base}/stats" class="text-gray-400 hover:text-gray-600 ">←</a>
 			<div class="text-4xl">{data.person?.emoji}</div>
 			<div class="flex-1">
-				<h1 class="text-2xl font-bold text-gray-800 dark:text-white">{data.person?.name}</h1>
+				<h1 class="text-2xl font-bold text-gray-800 ">{data.person?.name}</h1>
 				{#if data.season}
-					<p class="text-gray-500 dark:text-gray-400">{data.season.name} Stats</p>
+					<p class="text-gray-500 ">{data.season.name} Stats</p>
 				{/if}
 			</div>
 			<!-- WhatsApp Share Button — hidden for admin role -->
 			{#if data.role === 'tracker'}
 				<button
 					onclick={shareToWhatsApp}
-					class="flex items-center gap-1 bg-green-500 hover:bg-green-600 text-white px-3 py-2 rounded-lg transition-colors"
+					class="flex items-center gap-1 bg-solid hover:bg-solid-hover text-white px-3 py-2 rounded-lg transition-colors"
 					title="Share to WhatsApp"
 				>
 					<svg class="w-4 h-4" viewBox="0 0 24 24" fill="currentColor">
@@ -142,11 +142,11 @@
 				<div class="flex items-center gap-2 text-sm text-gray-500">
 					<span>🏛️ Legacy:</span>
 					{#each data.legacyBadges as badge}
-						<span class="inline-flex items-center gap-1 px-2 py-0.5 bg-gradient-to-r {badge.rank === 1 ? 'from-yellow-100 to-amber-100' : badge.rank === 2 ? 'from-gray-100 to-slate-100' : 'from-orange-50 to-amber-50'} rounded-full text-xs">
+						<span class="inline-flex items-center gap-1 px-2 py-0.5 {badge.rank === 1 ? 'bg-gold-100 ' : badge.rank === 2 ? 'bg-gray-100 ' : 'bg-gold-50 '} rounded-full text-xs">
 							{badge.badge_emoji} {badge.year} {badge.metric}
 						</span>
 					{/each}
-					<a href="{base}/history" class="text-indigo-600 hover:text-indigo-700 ml-auto text-xs">
+					<a href="{base}/history" class="text-brand-600 hover:text-brand-700 ml-auto text-xs">
 						View History →
 					</a>
 				</div>
@@ -155,11 +155,11 @@
 	</div>
 
 	{#if data.error}
-		<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-red-800">
+		<div class="bg-danger-50 border border-danger-200 rounded-xl p-4 text-danger-800">
 			{data.error}
 		</div>
 	{:else if !data.season}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
+		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800">
 			No active season.
 		</div>
 	{:else}
@@ -167,31 +167,31 @@
 		<div class="flex gap-2 overflow-x-auto pb-2">
 			<button
 				onclick={() => activeTab = 'overview'}
-				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'overview' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'}"
+				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'overview' ? 'bg-solid text-white' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				📊 {t.stats.overview ?? 'Overview'}
 			</button>
 			<button
 				onclick={() => activeTab = 'insights'}
-				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'insights' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'}"
+				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'insights' ? 'bg-solid text-white' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				✨ Insights
 			</button>
 			<button
 				onclick={() => activeTab = 'calendar'}
-				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'calendar' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'}"
+				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'calendar' ? 'bg-solid text-white' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				📅 {t.stats.calendar ?? 'Calendar'}
 			</button>
 			<button
 				onclick={() => activeTab = 'achievements'}
-				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'achievements' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'}"
+				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'achievements' ? 'bg-solid text-white' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				🏅 {t.achievements.title ?? 'Badges'} ({unlockedKeys.size}/{data.allAchievements?.length || 0})
 			</button>
 			<button
 				onclick={() => activeTab = 'compare'}
-				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'compare' ? 'bg-indigo-600 text-white' : 'bg-white dark:bg-gray-700 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-600'}"
+				class="px-4 py-2 rounded-lg font-medium transition-colors whitespace-nowrap {activeTab === 'compare' ? 'bg-solid text-white' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				⚔️ {t.stats.compare ?? 'Compare'}
 			</button>
@@ -254,14 +254,14 @@
 		{/if}
 
 		<!-- Quick nav to other people -->
-		<div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4">
-			<h3 class="text-sm font-medium text-gray-600 dark:text-gray-400 mb-2">View other people:</h3>
+		<div class="bg-surface rounded-xl p-4">
+			<h3 class="text-sm font-medium text-gray-600 mb-2">View other people:</h3>
 			<div class="flex flex-wrap gap-2">
 				{#each data.people || [] as person}
 					{#if person.id !== data.person?.id}
 						<a
 							href="{base}/person/{person.id}"
-							class="px-3 py-1 bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 rounded-lg text-sm text-gray-700 dark:text-gray-300"
+							class="px-3 py-1 bg-gray-100 hover:bg-gray-200 rounded-lg text-sm text-gray-700 "
 						>
 							{person.emoji} {person.name}
 						</a>

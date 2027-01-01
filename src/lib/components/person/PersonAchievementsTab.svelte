@@ -17,7 +17,7 @@
 </script>
 
 <!-- Achievements/Badges -->
-<div class="bg-white rounded-xl shadow-lg p-4">
+<div class="bg-surface rounded-xl p-4">
 	<div class="flex items-center justify-between mb-4">
 		<h2 class="font-semibold text-gray-800">🏅 Achievements</h2>
 		<span class="text-sm text-gray-500">{unlockedKeys.size} / {allAchievements.length} unlocked</span>
@@ -26,7 +26,7 @@
 	<!-- Progress bar -->
 	<div class="h-3 bg-gray-200 rounded-full overflow-hidden mb-6">
 		<div
-			class="h-full bg-gradient-to-r from-yellow-400 to-yellow-600"
+			class="h-full bg-solid "
 			style="width: {((unlockedKeys.size / (allAchievements.length || 1)) * 100)}%"
 		></div>
 	</div>
@@ -38,10 +38,10 @@
 			{@const unlockData = achievements.find(a => a.key === achievement.key)}
 			<div
 				class="p-3 rounded-xl border-2 transition-all {isUnlocked
-					? achievement.rarity === 'legendary' ? 'bg-gradient-to-br from-yellow-50 to-amber-100 border-yellow-400'
-					: achievement.rarity === 'epic' ? 'bg-gradient-to-br from-purple-50 to-purple-100 border-purple-400'
-					: achievement.rarity === 'rare' ? 'bg-gradient-to-br from-blue-50 to-blue-100 border-blue-400'
-					: 'bg-gradient-to-br from-green-50 to-green-100 border-green-400'
+					? achievement.rarity === 'legendary' ? 'bg-gold-50 border-gold-400'
+					: achievement.rarity === 'epic' ? 'bg-brand-50 border-brand-400'
+					: achievement.rarity === 'rare' ? 'bg-brand-50 border-brand-400'
+					: 'bg-brand-50 border-brand-400'
 					: 'bg-gray-50 border-gray-200 opacity-50'}"
 			>
 				<div class="text-3xl text-center mb-2 {isUnlocked ? '' : 'grayscale'}">
@@ -55,15 +55,15 @@
 						{achievement.description}
 					</div>
 					{#if isUnlocked && unlockData}
-						<div class="text-xs text-green-600 mt-2">
+						<div class="text-xs text-brand-600 mt-2">
 							✓ {unlockData.unlocked_at.split('T')[0]}
 						</div>
 					{/if}
 					<div class="mt-2">
 						<span class="text-xs px-2 py-0.5 rounded-full {
-							achievement.rarity === 'legendary' ? 'bg-yellow-200 text-yellow-800' :
-							achievement.rarity === 'epic' ? 'bg-purple-200 text-purple-800' :
-							achievement.rarity === 'rare' ? 'bg-blue-200 text-blue-800' :
+							achievement.rarity === 'legendary' ? 'bg-gold-200 text-gold-800' :
+							achievement.rarity === 'epic' ? 'bg-brand-200 text-brand-800' :
+							achievement.rarity === 'rare' ? 'bg-brand-200 text-brand-800' :
 							'bg-gray-200 text-gray-600'
 						}">
 							{achievement.rarity}

@@ -1,8 +1,25 @@
 <script lang="ts">
 	import { page } from '$app/state';
 	import { base } from '$app/paths';
-	import { browser } from '$app/environment';
-	import { getLocale, getT, toggleLocale } from '$lib/stores/locale.svelte';
+	import { onMount } from 'svelte';
+	import { getLocale, getT, L, toggleLocale } from '$lib/stores/locale.svelte';
+	import House from '@lucide/svelte/icons/house';
+	import Plus from '@lucide/svelte/icons/plus';
+	import Trophy from '@lucide/svelte/icons/trophy';
+	import History from '@lucide/svelte/icons/history';
+	import Menu from '@lucide/svelte/icons/menu';
+	import MapIcon from '@lucide/svelte/icons/map';
+	import MessageCircle from '@lucide/svelte/icons/message-circle';
+	import PartyPopper from '@lucide/svelte/icons/party-popper';
+	import FileDown from '@lucide/svelte/icons/file-down';
+	import Settings from '@lucide/svelte/icons/settings';
+	import CalendarDays from '@lucide/svelte/icons/calendar-days';
+	import List from '@lucide/svelte/icons/list';
+	import Users from '@lucide/svelte/icons/users';
+	import LogOut from '@lucide/svelte/icons/log-out';
+	import Sun from '@lucide/svelte/icons/sun';
+	import Moon from '@lucide/svelte/icons/moon';
+	import Languages from '@lucide/svelte/icons/languages';
 
 	interface Props {
 		role: 'tracker' | 'admin';
@@ -11,307 +28,180 @@
 
 	let { role, onLogout }: Props = $props();
 
-	let menuOpen = $state(false);
-	let darkMode = $state(false);
-	let moreSheetOpen = $state(false);
-
-	const locale = $derived(getLocale());
 	const t = $derived(getT());
-	let currentLocale = $derived(locale);
-	let currentTranslations = $derived(t);
+	let darkMode = $state(false);
+	let sheet: HTMLDialogElement | undefined = $state();
 
-	// Initialize dark mode from localStorage on mount
-	$effect(() => {
-		if (browser) {
-			const stored = localStorage.getItem('darkMode');
-			if (stored !== null) {
-				darkMode = stored === 'true';
-			} else {
-				// Check system preference
-				darkMode = window.matchMedia('(prefers-color-scheme: dark)').matches;
-			}
-			applyDarkMode(darkMode);
-		}
+	// app.html already set the class before the first paint
+	onMount(() => {
+		darkMode = document.documentElement.classList.contains('dark');
 	});
 
 	function toggleDarkMode() {
 		darkMode = !darkMode;
-		if (browser) {
+		document.documentElement.classList.toggle('dark', darkMode);
+		try {
 			localStorage.setItem('darkMode', String(darkMode));
-			applyDarkMode(darkMode);
+		} catch {
+			// Private mode: the choice lasts until the page closes
 		}
 	}
 
-	function applyDarkMode(isDark: boolean) {
-		if (isDark) {
-			document.documentElement.classList.add('dark');
-			document.body.classList.add('dark');
-		} else {
-			document.documentElement.classList.remove('dark');
-			document.body.classList.remove('dark');
-		}
-	}
-
-	// Primary links shown in bottom tab bar (mobile) / main nav (desktop)
-	// Use $derived to make them reactive to translation changes
 	const primaryLinks = $derived([
-		{ href: `${base}/`, label: currentTranslations?.nav.home ?? 'Home', icon: '📊' },
-		{ href: `${base}/add`, label: currentTranslations?.nav.add ?? 'Add', icon: '➕' },
-		{ href: `${base}/stats`, label: currentTranslations?.nav.stats ?? 'Stats', icon: '📈' },
-		{ href: `${base}/history`, label: currentTranslations?.nav.history ?? 'History', icon: '📜' }
+		{ href: `${base}/`, label: t.nav.home, icon: House },
+		{ href: `${base}/add`, label: t.nav.add, icon: Plus },
+		{ href: `${base}/stats`, label: L('Stand', 'Stats'), icon: Trophy },
+		{ href: `${base}/history`, label: L('Historie', 'History'), icon: History }
 	]);
 
-	// Secondary links in "More" sheet
 	const secondaryLinks = $derived([
-		{ href: `${base}/countries`, label: currentTranslations?.nav.countries ?? 'Countries', icon: '🌍' },
-		{ href: `${base}/teasers`, label: 'Teasers', icon: '📱' },
-		{ href: `${base}/reveal`, label: 'Reveal', icon: '🎬' },
-		{ href: `${base}/export`, label: 'Export', icon: '📄' },
-		{ href: `${base}/settings`, label: currentTranslations?.nav.settings ?? 'Settings', icon: '⚙️' }
+		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
+		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
+		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
+		{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown },
+		{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }
 	]);
 
-	const adminLinks = [
-		{ href: `${base}/admin`, label: 'Seasons', icon: '📅' },
-		{ href: `${base}/admin/entries`, label: 'Entries', icon: '📝' },
-		{ href: `${base}/admin/export`, label: 'Export', icon: '💾' },
-		{ href: `${base}/admin/people`, label: 'People', icon: '👥' }
-	];
+	const adminLinks = $derived([
+		{ href: `${base}/admin`, label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
+		{ href: `${base}/admin/entries`, label: L('Logs', 'Entries'), icon: List },
+		{ href: `${base}/admin/people`, label: L('Mensen', 'People'), icon: Users },
+		{ href: `${base}/admin/export`, label: L('Back-up', 'Backup'), icon: FileDown }
+	]);
 
-	const allLinks = $derived(role === 'admin' ? adminLinks : [...primaryLinks, ...secondaryLinks]);
 	const mainLinks = $derived(role === 'admin' ? adminLinks : primaryLinks);
 	const moreLinks = $derived(role === 'admin' ? [] : secondaryLinks);
 
-	let moreMenuOpen = $state(false);
-
 	function isActive(href: string): boolean {
-		return page.url.pathname === href || 
-			(href !== `${base}/` && page.url.pathname.startsWith(href));
+		const path = page.url.pathname;
+		// The two home pages are a prefix of everything below them
+		if (href === `${base}/` || href === `${base}/admin`) return path === href;
+		return path === href || path.startsWith(`${href}/`);
 	}
 
-	function isMoreActive(): boolean {
-		return moreLinks.some(link => isActive(link.href));
-	}
+	const moreActive = $derived(moreLinks.some((link) => isActive(link.href)));
 
 	async function handleLogout() {
+		sheet?.close();
 		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
 		if (res.ok) onLogout();
 	}
 </script>
 
-<!-- Desktop: Top navbar -->
-<nav class="hidden md:block bg-white/80 dark:bg-gray-800/80 backdrop-blur-lg border-b border-gray-200/50 dark:border-gray-700/50 sticky top-0 z-40">
-	<div class="max-w-6xl mx-auto px-6">
-		<div class="flex items-center h-16 gap-6">
-			<!-- Logo -->
-			<a href={mainLinks[0].href} class="flex items-center gap-2 group shrink-0">
-				<span class="text-2xl group-hover:scale-110 transition-transform">🎯</span>
-				<span class="font-bold text-xl bg-gradient-to-r from-indigo-600 to-purple-600 dark:from-indigo-400 dark:to-purple-400 bg-clip-text text-transparent">
-					Recap
-				</span>
-			</a>
+{#snippet preferences(buttonClass: string)}
+	<button type="button" onclick={toggleLocale} class={buttonClass}>
+		<Languages size={20} aria-hidden="true" />
+		<span>{getLocale() === 'nl' ? 'English' : 'Nederlands'}</span>
+	</button>
+	<button type="button" onclick={toggleDarkMode} class={buttonClass}>
+		{#if darkMode}<Sun size={20} aria-hidden="true" />{:else}<Moon size={20} aria-hidden="true" />{/if}
+		<span>{darkMode ? L('Licht', 'Light') : L('Donker', 'Dark')}</span>
+	</button>
+	<button type="button" onclick={handleLogout} class={buttonClass}>
+		<LogOut size={20} aria-hidden="true" />
+		<span>{t.log.logout}</span>
+	</button>
+{/snippet}
 
-			<!-- Primary nav - pill container -->
-			<div class="flex items-center bg-gray-100/80 dark:bg-gray-700/50 rounded-full p-1">
-				{#each mainLinks as link}
-					<a
-						href={link.href}
-						class="relative px-4 py-2 rounded-full text-sm font-medium transition-all duration-200 {isActive(link.href)
-							? 'bg-white dark:bg-gray-600 text-indigo-600 dark:text-indigo-300 shadow-sm'
-							: 'text-gray-600 dark:text-gray-300 hover:text-gray-900 dark:hover:text-white'}"
-					>
-						<span class="relative z-10 flex items-center gap-1.5">
-							<span class="text-base">{link.icon}</span>
-							<span>{link.label}</span>
-						</span>
-					</a>
-				{/each}
-			</div>
-
-			<!-- Spacer -->
-			<div class="flex-1"></div>
-
-			<!-- Secondary nav - icon buttons -->
-			{#if moreLinks.length > 0}
-				<div class="flex items-center gap-1">
-					{#each moreLinks as link}
-						<a
-							href={link.href}
-							class="relative p-2.5 rounded-xl text-xl transition-all duration-200 group {isActive(link.href)
-								? 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300'
-								: 'text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-700 dark:hover:text-gray-200'}"
-							title={link.label}
-						>
-							{link.icon}
-							<!-- Tooltip -->
-							<span class="absolute -bottom-8 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-								{link.label}
-							</span>
-						</a>
-					{/each}
-				</div>
-				
-				<!-- Divider -->
-				<div class="w-px h-6 bg-gray-300 dark:bg-gray-600"></div>
-			{/if}
-
-			<!-- Right side actions -->
-			<div class="flex items-center gap-1">
-				<!-- Language toggle -->
-				<button
-					onclick={toggleLocale}
-					class="relative p-2.5 rounded-xl text-sm font-bold text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 group"
-					aria-label={currentLocale === 'en' ? 'Switch to Dutch' : 'Switch to English'}
-					title={currentLocale === 'en' ? 'Nederlands' : 'English'}
-				>
-					{currentLocale === 'en' ? '🇬🇧' : '🇳🇱'}
-				</button>
-				
-				<!-- Dark mode toggle -->
-				<button
-					onclick={toggleDarkMode}
-					class="relative p-2.5 rounded-xl text-xl text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 transition-all duration-200 group"
-					aria-label={darkMode ? 'Switch to light mode' : 'Switch to dark mode'}
-					title={darkMode ? 'Light mode' : 'Dark mode'}
-				>
-					<span class="block transition-transform duration-500 {darkMode ? 'rotate-0' : 'rotate-[360deg]'}">
-						{darkMode ? '☀️' : '🌙'}
-					</span>
-				</button>
-				
-				<!-- Logout -->
-				<button
-					onclick={handleLogout}
-					class="relative p-2.5 rounded-xl text-xl text-gray-500 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400 transition-all duration-200 group"
-					title="Logout"
-				>
-					🚪
-					<!-- Tooltip -->
-					<span class="absolute -bottom-8 left-1/2 -translate-x-1/2 px-2 py-1 bg-gray-900 dark:bg-gray-700 text-white text-xs rounded-md opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none">
-						Logout
-					</span>
-				</button>
-			</div>
-		</div>
-	</div>
-</nav>
-
-<!-- Mobile: Bottom tab bar -->
-<nav class="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 border-t border-gray-200 dark:border-gray-700 z-50 safe-area-bottom">
-	<div class="flex justify-around items-center h-16 px-2">
-		{#each mainLinks as link}
+<!-- Wide screens: everything in one bar -->
+<nav aria-label={L('Hoofdmenu', 'Main menu')} class="hidden lg:block sticky top-0 z-40 bg-field text-white border-b border-white/20 print:hidden">
+	<div class="max-w-6xl mx-auto px-6 flex items-center h-14 gap-1">
+		<a href={mainLinks[0].href} class="font-extrabold text-xl mr-4">Recap</a>
+		{#each [...mainLinks, ...moreLinks] as link}
 			<a
 				href={link.href}
-				class="flex flex-col items-center justify-center flex-1 py-2 transition-colors {isActive(link.href)
-					? 'text-indigo-600 dark:text-indigo-400'
-					: 'text-gray-500 dark:text-gray-400'}"
+				aria-current={isActive(link.href) ? 'page' : undefined}
+				class="px-2.5 h-full flex items-center text-[0.9375rem] border-b-4 {isActive(link.href)
+					? 'border-gold font-bold'
+					: 'border-transparent font-medium text-white/85 hover:text-white'}"
 			>
-				<span class="text-xl mb-0.5">{link.icon}</span>
-				<span class="text-[10px] font-medium">{link.label}</span>
+				{link.label}
 			</a>
 		{/each}
-		
-		<!-- More button -->
-		{#if moreLinks.length > 0}
-			<button
-				onclick={() => moreSheetOpen = true}
-				class="flex flex-col items-center justify-center flex-1 py-2 transition-colors {isMoreActive()
-					? 'text-indigo-600 dark:text-indigo-400'
-					: 'text-gray-500 dark:text-gray-400'}"
-			>
-				<span class="text-xl mb-0.5">⋯</span>
-				<span class="text-[10px] font-medium">More</span>
-			</button>
-		{:else}
-			<!-- Admin logout -->
-			<button
-				onclick={handleLogout}
-				class="flex flex-col items-center justify-center flex-1 py-2 text-gray-500 dark:text-gray-400"
-			>
-				<span class="text-xl mb-0.5">🚪</span>
-				<span class="text-[10px] font-medium">Logout</span>
-			</button>
-		{/if}
+		<div class="icon-only ml-auto flex">
+			{@render preferences('pref min-w-11 min-h-11 flex items-center justify-center rounded-lg hover:bg-white/15')}
+		</div>
 	</div>
 </nav>
 
-<!-- Mobile: Bottom sheet for "More" menu -->
-{#if moreSheetOpen}
-	<!-- Backdrop -->
-	<button
-		class="md:hidden fixed inset-0 bg-black/50 z-50 transition-opacity"
-		onclick={() => moreSheetOpen = false}
-		aria-label="Close menu"
-	></button>
-	
-	<!-- Sheet -->
-	<div class="md:hidden fixed bottom-0 left-0 right-0 bg-white dark:bg-gray-800 rounded-t-2xl z-50 shadow-2xl animate-slide-up safe-area-bottom">
-		<!-- Handle bar -->
-		<div class="flex justify-center pt-3 pb-2">
-			<div class="w-10 h-1 bg-gray-300 dark:bg-gray-600 rounded-full"></div>
-		</div>
-		
-		<!-- Menu items grid -->
-		<div class="grid grid-cols-3 gap-2 p-4 pb-2">
-			{#each moreLinks as link}
-				<a
-					href={link.href}
-					onclick={() => moreSheetOpen = false}
-					class="flex flex-col items-center justify-center py-4 rounded-xl transition-colors {isActive(link.href)
-						? 'bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300'
-						: 'bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300'}"
-				>
-					<span class="text-2xl mb-1">{link.icon}</span>
-					<span class="text-xs font-medium">{link.label}</span>
-				</a>
-			{/each}
-		</div>
-		
-		<!-- Bottom actions -->
-		<div class="flex items-center justify-between px-4 py-3 border-t border-gray-100 dark:border-gray-700 mb-2">
-			<button
-				onclick={toggleLocale}
-				class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
+<!-- Phones and tablets: bar within reach of the thumb -->
+<nav
+	aria-label={L('Hoofdmenu', 'Main menu')}
+	class="lg:hidden fixed bottom-0 inset-x-0 z-40 bg-surface border-t border-gray-200 pb-[env(safe-area-inset-bottom)] print:hidden"
+>
+	<div class="flex h-16 max-w-xl mx-auto px-1">
+		{#each mainLinks as link}
+			{@const Icon = link.icon}
+			<a
+				href={link.href}
+				aria-current={isActive(link.href) ? 'page' : undefined}
+				class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {isActive(link.href) ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
 			>
-				<span class="text-lg">{currentLocale === 'en' ? '🇬🇧' : '🇳🇱'}</span>
-				<span class="text-sm font-medium">{currentLocale === 'en' ? 'EN' : 'NL'}</span>
-			</button>
-			
-			<button
-				onclick={toggleDarkMode}
-				class="flex items-center gap-2 px-4 py-2 rounded-xl bg-gray-50 dark:bg-gray-700 text-gray-700 dark:text-gray-300"
-			>
-				<span class="text-lg">{darkMode ? '☀️' : '🌙'}</span>
-				<span class="text-sm font-medium">{darkMode ? 'Light' : 'Dark'}</span>
-			</button>
-			
-			<button
-				onclick={() => { handleLogout(); moreSheetOpen = false; }}
-				class="flex items-center gap-2 px-4 py-2 rounded-xl text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/30"
-			>
-				<span class="text-lg">🚪</span>
-				<span class="text-sm font-medium">Logout</span>
-			</button>
-		</div>
+				<Icon size={24} strokeWidth={isActive(link.href) ? 2.5 : 1.9} aria-hidden="true" />
+				<span class="text-xs">{link.label}</span>
+			</a>
+		{/each}
+		<button
+			type="button"
+			onclick={() => sheet?.showModal()}
+			aria-haspopup="dialog"
+			class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {moreActive ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
+		>
+			<Menu size={24} strokeWidth={moreActive ? 2.5 : 1.9} aria-hidden="true" />
+			<span class="text-xs">{L('Meer', 'More')}</span>
+		</button>
 	</div>
-{/if}
+</nav>
+
+<dialog
+	bind:this={sheet}
+	aria-label={L('Meer', 'More')}
+	onclick={(e) => e.target === sheet && sheet?.close()}
+	class="sheet lg:hidden bg-surface text-gray-800 safe-area-bottom"
+>
+	<div class="p-3">
+		{#each moreLinks as link}
+			{@const Icon = link.icon}
+			<a
+				href={link.href}
+				onclick={() => sheet?.close()}
+				aria-current={isActive(link.href) ? 'page' : undefined}
+				class="flex items-center gap-4 min-h-13 px-3 rounded-lg text-lg {isActive(link.href) ? 'bg-brand-50 text-brand-700 font-bold' : 'font-medium'}"
+			>
+				<Icon size={22} aria-hidden="true" />
+				{link.label}
+			</a>
+		{/each}
+		<div class="flex gap-2 mt-3 pt-3 border-t border-gray-200">
+			{@render preferences('btn btn-quiet btn-sm flex-1 min-h-11')}
+		</div>
+		<button type="button" onclick={() => sheet?.close()} class="btn w-full mt-2">{L('Sluiten', 'Close')}</button>
+	</div>
+</dialog>
 
 <style>
-	/* Safe area for devices with home indicator */
-	.safe-area-bottom {
-		padding-bottom: env(safe-area-inset-bottom, 0);
+	.icon-only :global(.pref span) {
+		position: absolute;
+		width: 1px;
+		height: 1px;
+		overflow: hidden;
+		clip-path: inset(50%);
 	}
-	
-	/* Slide up animation for bottom sheet */
-	@keyframes slide-up {
+	.sheet {
+		width: 100%;
+		max-width: 36rem;
+		margin: auto auto 0;
+		border-radius: 1rem 1rem 0 0;
+	}
+	.sheet[open] {
+		animation: rise 0.22s ease-out;
+	}
+	.sheet::backdrop {
+		background: rgb(5 20 14 / 0.6);
+	}
+	@keyframes rise {
 		from {
 			transform: translateY(100%);
 		}
-		to {
-			transform: translateY(0);
-		}
-	}
-	
-	.animate-slide-up {
-		animation: slide-up 0.3s ease-out;
 	}
 </style>

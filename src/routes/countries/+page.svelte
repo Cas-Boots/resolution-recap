@@ -205,30 +205,30 @@
 
 <div class="space-y-6">
 	<!-- Header -->
-	<div class="bg-white rounded-2xl shadow-lg p-6">
+	<div class="bg-surface rounded-2xl p-6">
 		<h1 class="text-2xl font-bold text-gray-800">🌍 {t.nav.countries ?? 'Countries Visited'}</h1>
 		<p class="text-gray-500 mt-1">Track your travels and see who visited the most countries!</p>
 	</div>
 
 	{#if !data.authorized}
-		<div class="bg-white rounded-xl shadow-lg p-8 text-center">
+		<div class="bg-surface rounded-xl p-8 text-center">
 			<div class="text-6xl mb-4">🔒</div>
 			<p class="text-gray-500">Please log in to view countries</p>
 		</div>
 	{:else if !data.season}
-		<div class="bg-white rounded-xl shadow-lg p-8 text-center">
+		<div class="bg-surface rounded-xl p-8 text-center">
 			<div class="text-6xl mb-4">📭</div>
 			<p class="text-gray-500">No active season found</p>
 		</div>
 	{:else}
 		<!-- Stats Overview -->
 		<div class="grid grid-cols-2 md:grid-cols-4 gap-4">
-			<div class="bg-gradient-to-br from-teal-500 to-teal-600 rounded-xl p-4 text-white">
+			<div class="bg-solid rounded-xl p-4 text-white">
 				<div class="text-3xl font-bold">{uniqueCountriesCount}</div>
-				<div class="text-teal-100 text-sm">Unique Countries</div>
+				<div class="text-brand-100 text-sm">Unique Countries</div>
 			</div>
 			{#each (data.countriesStats || []).slice(0, 3) as stat, i}
-				<div class="bg-white rounded-xl shadow p-4">
+				<div class="bg-surface rounded-xl p-4">
 					<div class="flex items-center gap-2">
 						<span class="text-2xl">{stat.person_emoji}</span>
 						<div>
@@ -244,13 +244,13 @@
 		</div>
 
 		<!-- World Map Heatmap -->
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-			<div class="bg-gradient-to-r from-teal-500 to-cyan-500 px-4 py-3">
+		<div class="bg-surface rounded-xl overflow-hidden">
+			<div class="bg-solid px-4 py-3">
 				<h2 class="font-semibold text-white">🗺️ World Travel Map</h2>
 			</div>
 			
 			<div class="p-4">
-				<div class="relative rounded-xl overflow-hidden border-2 border-blue-200">
+				<div class="relative rounded-xl overflow-hidden border-2 border-brand-200">
 					<!-- Leaflet Map Container -->
 					<div bind:this={mapContainer} style="height: 400px; width: 100%;"></div>
 				</div>
@@ -258,23 +258,23 @@
 				<!-- Legend -->
 				<div class="flex items-center justify-center gap-4 mt-4 text-sm">
 					<div class="flex items-center gap-1">
-						<div class="w-3 h-3 rounded-full bg-teal-500"></div>
+						<div class="w-3 h-3 rounded-full bg-solid"></div>
 						<span class="text-gray-600">1 person</span>
 					</div>
 					<div class="flex items-center gap-1">
-						<div class="w-3 h-3 rounded-full bg-green-500"></div>
+						<div class="w-3 h-3 rounded-full bg-solid"></div>
 						<span class="text-gray-600">2 people</span>
 					</div>
 					<div class="flex items-center gap-1">
-						<div class="w-3 h-3 rounded-full bg-yellow-500"></div>
+						<div class="w-3 h-3 rounded-full bg-gold"></div>
 						<span class="text-gray-600">3 people</span>
 					</div>
 					<div class="flex items-center gap-1">
-						<div class="w-3 h-3 rounded-full bg-orange-500"></div>
+						<div class="w-3 h-3 rounded-full bg-gold"></div>
 						<span class="text-gray-600">4 people</span>
 					</div>
 					<div class="flex items-center gap-1">
-						<div class="w-3 h-3 rounded-full bg-red-500"></div>
+						<div class="w-3 h-3 rounded-full bg-alert"></div>
 						<span class="text-gray-600">5+ people</span>
 					</div>
 				</div>
@@ -282,8 +282,8 @@
 		</div>
 
 		<!-- Leaderboard -->
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-			<div class="bg-gradient-to-r from-amber-500 to-orange-500 px-4 py-3">
+		<div class="bg-surface rounded-xl overflow-hidden">
+			<div class="bg-solid px-4 py-3">
 				<h2 class="font-semibold text-white">🏆 Travel Leaderboard</h2>
 			</div>
 			
@@ -291,7 +291,7 @@
 				{#each data.countriesStats || [] as stat, i}
 					{@const rank = getRank(i, data.countriesStats || [], (s: { country_count: number }) => s.country_count)}
 					{@const medal = getMedal(rank)}
-					<div class="p-4 flex items-center gap-4 {rank === 1 ? 'bg-amber-50' : ''}">
+					<div class="p-4 flex items-center gap-4 {rank === 1 ? 'bg-gold-50' : ''}">
 						<div class="text-2xl font-bold text-gray-300 w-8">#{rank}</div>
 						<span class="text-3xl">{stat.person_emoji}</span>
 						<div class="flex-1">
@@ -304,7 +304,7 @@
 							</div>
 						</div>
 						<div class="text-right">
-							<div class="text-2xl font-bold text-teal-600">{stat.country_count}</div>
+							<div class="text-2xl font-bold text-brand-600">{stat.country_count}</div>
 							<div class="text-xs text-gray-500">countries</div>
 						</div>
 						{#if medal}
@@ -320,10 +320,10 @@
 		</div>
 
 		<!-- Add Countries Section -->
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-			<div class="bg-teal-50 px-4 py-3 border-b">
-				<h2 class="font-semibold text-teal-800">✏️ Manage Countries</h2>
-				<p class="text-sm text-teal-600 mt-1">Click on a person to add or remove countries</p>
+		<div class="bg-surface rounded-xl overflow-hidden">
+			<div class="bg-brand-50 px-4 py-3 border-b">
+				<h2 class="font-semibold text-brand-800">✏️ Manage Countries</h2>
+				<p class="text-sm text-brand-600 mt-1">Click on a person to add or remove countries</p>
 			</div>
 			
 			<div class="p-4 space-y-4">
@@ -333,11 +333,11 @@
 						{@const personCountryCount = (data.countriesVisited || []).filter((v: { person_id: number }) => v.person_id === person.id).length}
 						<button
 							onclick={() => selectedPerson = selectedPerson === person.id ? null : person.id}
-							class="px-4 py-2 rounded-lg flex items-center gap-2 transition-all {selectedPerson === person.id ? 'bg-teal-500 text-white shadow-lg scale-105' : 'bg-gray-100 hover:bg-gray-200'}"
+							class="px-4 py-2 rounded-lg flex items-center gap-2 transition-all {selectedPerson === person.id ? 'bg-solid text-white scale-105' : 'bg-gray-100 hover:bg-gray-200'}"
 						>
 							<span class="text-xl">{person.emoji}</span>
 							<span>{person.name}</span>
-							<span class="text-xs px-2 py-0.5 rounded-full {selectedPerson === person.id ? 'bg-teal-600' : 'bg-gray-200'}">
+							<span class="text-xs px-2 py-0.5 rounded-full {selectedPerson === person.id ? 'bg-solid' : 'bg-gray-200'}">
 								{personCountryCount}
 							</span>
 						</button>
@@ -358,7 +358,7 @@
 									type="text"
 									bind:value={countrySearch}
 									placeholder="🔍 Search countries..."
-									class="w-full px-4 py-2 border rounded-lg focus:border-teal-500 focus:outline-none"
+									class="w-full px-4 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 									disabled={countryLoading}
 								/>
 								{#if countrySearch}
@@ -372,14 +372,14 @@
 							</div>
 							
 							<!-- Country grid -->
-							<div class="max-h-80 overflow-y-auto rounded-lg border bg-white">
+							<div class="max-h-80 overflow-y-auto rounded-lg border bg-surface">
 								<div class="flex flex-wrap gap-2 p-3">
 									{#each filteredCountries as country}
 										{@const isVisited = hasVisitedCountry(person.id, country.code)}
 										<button
 											onclick={() => toggleCountry(person.id, country.code, country.name, isVisited)}
 											disabled={countryLoading}
-											class="px-3 py-1.5 rounded-lg text-sm transition-all flex items-center gap-1.5 {isVisited ? 'bg-teal-500 text-white shadow' : 'bg-gray-100 hover:bg-gray-200'}"
+											class="px-3 py-1.5 rounded-lg text-sm transition-all flex items-center gap-1.5 {isVisited ? 'bg-solid text-white ' : 'bg-gray-100 hover:bg-gray-200'}"
 										>
 											<span>{country.flag}</span>
 											<span>{country.name}</span>
@@ -403,7 +403,7 @@
 			</div>
 		</div>
 
-		<div class="bg-teal-50 border border-teal-200 rounded-xl p-4 text-teal-800 text-sm">
+		<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 			<strong>💡 Tip:</strong> Don't forget to include the Netherlands 🇳🇱 as your home country! The most traveled person will be revealed in the New Year's quiz.
 		</div>
 	{/if}

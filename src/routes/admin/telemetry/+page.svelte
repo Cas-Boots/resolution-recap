@@ -154,17 +154,17 @@
 </script>
 
 {#if !data.authorized}
-	<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-red-700">
+	<div class="bg-danger-50 border border-danger-200 rounded-xl p-4 text-danger-700">
 		Unauthorized.
 	</div>
 {:else}
 	<div class="space-y-6">
-		<div class="bg-white rounded-2xl shadow-lg p-6">
+		<div class="bg-surface rounded-2xl p-6">
 			<h1 class="text-2xl font-bold text-gray-800">📈 Refresh Telemetry</h1>
 			<p class="text-gray-500 mt-1">Admin debug view for dashboard refresh responsiveness</p>
 			<div class="mt-3 flex flex-wrap gap-2">
 				<a href="{base}/admin" class="px-3 py-1.5 bg-gray-100 text-gray-700 rounded-lg text-sm hover:bg-gray-200 transition-colors">← Back to Admin</a>
-				<a href="{base}/api/telemetry/refresh?limit=100" class="px-3 py-1.5 bg-indigo-100 text-indigo-700 rounded-lg text-sm hover:bg-indigo-200 transition-colors">JSON endpoint</a>
+				<a href="{base}/api/telemetry/refresh?limit=100" class="px-3 py-1.5 bg-brand-100 text-brand-700 rounded-lg text-sm hover:bg-brand-200 transition-colors">JSON endpoint</a>
 				<button
 					onclick={() => void refreshTelemetry()}
 					disabled={refreshing}
@@ -172,7 +172,7 @@
 				>
 					{refreshing ? 'Refreshing...' : 'Refresh now'}
 				</button>
-				<label class="px-3 py-1.5 bg-emerald-100 text-emerald-700 rounded-lg text-sm flex items-center gap-2">
+				<label class="px-3 py-1.5 bg-brand-100 text-brand-700 rounded-lg text-sm flex items-center gap-2">
 					<input type="checkbox" bind:checked={autoRefresh} />
 					Auto-refresh (5s)
 				</label>
@@ -183,29 +183,29 @@
 		</div>
 
 		<div class="grid grid-cols-1 md:grid-cols-4 gap-3">
-			<div class="bg-white rounded-xl shadow p-4">
+			<div class="bg-surface rounded-xl p-4">
 				<div class="text-xs text-gray-500">Shown events</div>
 				<div class="text-2xl font-bold text-gray-800">{filteredEvents.length}</div>
 			</div>
-			<div class="bg-white rounded-xl shadow p-4">
+			<div class="bg-surface rounded-xl p-4">
 				<div class="text-xs text-gray-500">Success rate (filtered)</div>
-				<div class="text-2xl font-bold text-emerald-600">{filteredSuccessRate}%</div>
+				<div class="text-2xl font-bold text-brand-600">{filteredSuccessRate}%</div>
 			</div>
-			<div class="bg-white rounded-xl shadow p-4">
+			<div class="bg-surface rounded-xl p-4">
 				<div class="text-xs text-gray-500">Avg duration (filtered)</div>
-				<div class="text-2xl font-bold text-indigo-600">{filteredAverageDuration}ms</div>
+				<div class="text-2xl font-bold text-brand-600">{filteredAverageDuration}ms</div>
 			</div>
-			<div class="bg-white rounded-xl shadow p-4">
+			<div class="bg-surface rounded-xl p-4">
 				<div class="text-xs text-gray-500">P95 / offline</div>
 				<div class="text-lg font-bold text-gray-800">{filteredP95Duration}ms / {offlineEventCount}</div>
 			</div>
 		</div>
 
-		<div class="bg-white rounded-xl shadow p-4">
+		<div class="bg-surface rounded-xl p-4">
 			<div class="grid grid-cols-1 md:grid-cols-3 gap-3">
 				<div>
 					<label for="sourceFilter" class="block text-xs text-gray-500 mb-1">Source</label>
-					<select id="sourceFilter" bind:value={sourceFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+					<select id="sourceFilter" bind:value={sourceFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-surface">
 						<option value="all">All sources</option>
 						{#each availableSources as source}
 							<option value={source}>{source}</option>
@@ -214,7 +214,7 @@
 				</div>
 				<div>
 					<label for="statusFilter" class="block text-xs text-gray-500 mb-1">Status</label>
-					<select id="statusFilter" bind:value={statusFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+					<select id="statusFilter" bind:value={statusFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-surface">
 						<option value="all">All status</option>
 						<option value="success">Success</option>
 						<option value="failed">Failed</option>
@@ -222,7 +222,7 @@
 				</div>
 				<div>
 					<label for="periodFilter" class="block text-xs text-gray-500 mb-1">Period</label>
-					<select id="periodFilter" bind:value={periodFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-white">
+					<select id="periodFilter" bind:value={periodFilter} class="w-full px-3 py-2 border rounded-lg text-sm bg-surface">
 						<option value="all">All periods</option>
 						<option value="today">today</option>
 						<option value="week">week</option>
@@ -232,7 +232,7 @@
 			</div>
 		</div>
 
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
+		<div class="bg-surface rounded-xl overflow-hidden">
 			<div class="bg-gray-50 px-4 py-3 border-b">
 				<h2 class="font-semibold text-gray-700">Latest Events</h2>
 			</div>
@@ -261,7 +261,7 @@
 									<td class="px-3 py-2 text-gray-800">{event.durationMs}ms</td>
 									<td class="px-3 py-2 text-gray-800">{event.period}</td>
 									<td class="px-3 py-2">
-										<span class="px-2 py-0.5 rounded text-xs font-medium {event.success ? 'bg-emerald-100 text-emerald-700' : 'bg-red-100 text-red-700'}">
+										<span class="px-2 py-0.5 rounded text-xs font-medium {event.success ? 'bg-brand-100 text-brand-700' : 'bg-danger-100 text-danger-700'}">
 											{event.success ? 'success' : 'failed'}
 										</span>
 									</td>
@@ -276,7 +276,7 @@
 			{/if}
 		</div>
 
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
+		<div class="bg-surface rounded-xl overflow-hidden">
 			<div class="bg-gray-50 px-4 py-3 border-b">
 				<h2 class="font-semibold text-gray-700">By Source</h2>
 			</div>

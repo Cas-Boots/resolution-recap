@@ -145,42 +145,42 @@
 			required
 			bind:value={goalInput}
 			aria-label={t.log.goalTitle}
-			class="w-28 px-3 py-2 border rounded-lg text-center text-lg dark:bg-gray-700 dark:border-gray-600 dark:text-white"
+			class="w-28 px-3 py-2 border rounded-lg text-center text-lg "
 		/>
-		<button type="submit" disabled={busy || !goalInput} class="px-4 py-2 bg-indigo-600 text-white rounded-lg disabled:opacity-50">
+		<button type="submit" disabled={busy || !goalInput} class="px-4 py-2 bg-solid text-white rounded-lg disabled:opacity-50">
 			{t.log.saveGoal}
 		</button>
 	</form>
 {/snippet}
 
 <div class="space-y-4">
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6">
-		<h1 class="text-2xl font-bold text-gray-800 dark:text-white">{data.person.emoji} {data.person.name}</h1>
+	<div class="bg-surface rounded-2xl p-6">
+		<h1 class="text-2xl font-bold text-gray-800 ">{data.person.emoji} {data.person.name}</h1>
 		{#if data.season}
-			<p class="text-gray-500 dark:text-gray-400">{t.log.season} {data.season.year}</p>
+			<p class="text-gray-500 ">{t.log.season} {data.season.year}</p>
 		{/if}
 	</div>
 
 	{#if error}
-		<p role="alert" class="bg-red-50 dark:bg-red-900/30 border border-red-200 rounded-xl p-3 text-sm text-red-700 dark:text-red-300">{error}</p>
+		<p role="alert" class="bg-danger-50 border border-danger-200 rounded-xl p-3 text-sm text-danger-700 ">{error}</p>
 	{/if}
 
 	{#if !data.season}
-		<p class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">{t.log.noSeason}</p>
+		<p class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800">{t.log.noSeason}</p>
 	{:else}
 		{#if data.sportingMetricId !== null}
-			<section class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 text-gray-800 dark:text-white">
+			<section class="bg-surface rounded-2xl p-6 text-gray-800 ">
 				<h2 class="font-semibold">🎯 {t.log.goalTitle} {data.season.year}</h2>
 				{#if data.goal === null}
-					<p class="text-sm text-gray-600 dark:text-gray-300 mt-1">{t.log.goalIntro}</p>
+					<p class="text-sm text-gray-600 mt-1">{t.log.goalIntro}</p>
 					{@render goalForm()}
 				{:else}
-					<p class="mt-1 text-2xl font-bold text-indigo-600 dark:text-indigo-400">{data.sportingCount} / {data.goal}</p>
+					<p class="mt-1 text-2xl font-bold text-brand-600 ">{data.sportingCount} / {data.goal}</p>
 					{#if editingGoal}
 						{@render goalForm()}
 					{/if}
 				{/if}
-				<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 dark:text-gray-400">
+				<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 ">
 					{#if data.goalLocked}
 						<span>{data.goal === null ? t.log.goalOnce : t.log.goalFixed}</span>
 					{:else if data.goalDeadline}
@@ -189,7 +189,7 @@
 					{#if data.goal !== null && !data.goalLocked && !editingGoal}
 						<button
 							type="button"
-							class="underline text-indigo-600 dark:text-indigo-400"
+							class="underline text-brand-600 "
 							onclick={() => { goalInput = data.goal; editingGoal = true; }}
 						>
 							{t.log.changeGoal}
@@ -200,9 +200,9 @@
 		{/if}
 
 		{#if !needsGoal}
-			<form onsubmit={submit} class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 space-y-5">
+			<form onsubmit={submit} class="bg-surface rounded-2xl p-6 space-y-5">
 				<div role="group" aria-label={t.log.what}>
-					<p class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t.log.what}</p>
+					<p class="text-sm font-medium text-gray-700 mb-2">{t.log.what}</p>
 					<div class="flex flex-wrap gap-2">
 						{#each data.metrics as metric}
 							<button
@@ -210,8 +210,8 @@
 								aria-pressed={metricId === metric.id}
 								onclick={() => (metricId = metric.id)}
 								class="px-4 py-2.5 text-sm font-medium rounded-xl border-2 {metricId === metric.id
-									? 'bg-indigo-600 text-white border-indigo-600'
-									: 'bg-white dark:bg-gray-700 text-gray-700 dark:text-gray-100 border-gray-200 dark:border-gray-500'}"
+									? 'bg-solid text-white border-brand-600'
+									: 'bg-surface text-gray-700 border-gray-200 '}"
 							>
 								{translateMetric(metric.name, locale, metric.name_nl)}
 							</button>
@@ -220,11 +220,11 @@
 				</div>
 
 				{#if isSporting}
-					<label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+					<label class="block text-sm font-medium text-gray-700 ">
 						{t.log.sport}
 						<select
 							bind:value={sport}
-							class="mt-2 w-full px-3 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl bg-white dark:bg-gray-700 dark:text-white"
+							class="mt-2 w-full px-3 py-3 border-2 border-gray-200 rounded-xl bg-surface "
 						>
 							<option value="" disabled>…</option>
 							{#each groupedSports() as group}
@@ -238,7 +238,7 @@
 					</label>
 				{/if}
 
-				<label class="block text-sm font-medium text-gray-700 dark:text-gray-300">
+				<label class="block text-sm font-medium text-gray-700 ">
 					{t.log.when}
 					<input
 						type="date"
@@ -246,7 +246,7 @@
 						bind:value={entryDate}
 						min="{data.season.year}-01-01"
 						max={maxDate}
-						class="mt-2 w-full px-3 py-3 border-2 border-gray-200 dark:border-gray-600 rounded-xl dark:bg-gray-700 dark:text-white"
+						class="mt-2 w-full px-3 py-3 border-2 border-gray-200 rounded-xl "
 					/>
 				</label>
 
@@ -257,23 +257,23 @@
 				<button
 					type="submit"
 					disabled={!canSubmit}
-					class="w-full py-4 bg-indigo-600 text-white text-lg font-semibold rounded-xl disabled:opacity-50"
+					class="w-full py-4 bg-solid text-white text-lg font-semibold rounded-xl disabled:opacity-50"
 				>
 					{busy ? '…' : t.log.submit}
 				</button>
 				{#if message}
-					<p role="status" class="text-sm text-green-700 dark:text-green-300">✅ {message}</p>
+					<p role="status" class="text-sm text-brand-700 ">✅ {message}</p>
 				{/if}
 				{#if pending > 0}
-					<p class="text-sm text-amber-700 dark:text-amber-300">⏳ {pending} {t.log.waiting}</p>
+					<p class="text-sm text-gold-700 ">⏳ {pending} {t.log.waiting}</p>
 				{/if}
 			</form>
 		{/if}
 
 		{#if data.entries.length > 0}
-			<section class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 text-gray-800 dark:text-white">
+			<section class="bg-surface rounded-2xl p-6 text-gray-800 ">
 				<h2 class="font-semibold mb-3">{t.log.mine}</h2>
-				<ul class="divide-y dark:divide-gray-700">
+				<ul class="divide-y ">
 					{#each data.entries as entry (entry.id)}
 						<li class="py-3 flex items-center gap-3">
 							{#if entry.hasPhoto}
@@ -283,9 +283,9 @@
 							{/if}
 							<div class="flex-1 min-w-0">
 								<div class="truncate">{entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</div>
-								<div class="text-sm text-gray-500 dark:text-gray-400">{formatDate(entry.entry_date)}</div>
+								<div class="text-sm text-gray-500 ">{formatDate(entry.entry_date)}</div>
 							</div>
-							<button type="button" onclick={() => remove(entry.id)} class="text-sm text-red-600 dark:text-red-400 underline">
+							<button type="button" onclick={() => remove(entry.id)} class="text-sm text-danger-600 underline">
 								{t.log.delete}
 							</button>
 						</li>

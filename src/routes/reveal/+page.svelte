@@ -91,7 +91,7 @@
 
 <svelte:window onkeydown={handleKeydown} />
 
-<div class="min-h-screen bg-gradient-to-br from-indigo-900 via-purple-900 to-pink-800 text-white">
+<div class="min-h-screen bg-solid text-white">
 	{#if !data.authorized}
 		<div class="flex items-center justify-center h-[80vh]">
 			<div class="text-center text-white/70">
@@ -134,19 +134,19 @@
 		<div class="flex justify-center gap-2 py-4">
 			<button
 				onclick={() => { mode = 'awards'; resetReveal(); }}
-				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'awards' ? 'bg-yellow-500 text-yellow-900' : 'bg-white/20 hover:bg-white/30'}"
+				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'awards' ? 'bg-gold text-gold-900' : 'bg-white/20 hover:bg-white/30'}"
 			>
 				🏆 Awards
 			</button>
 			<button
 				onclick={() => { mode = 'trivia'; resetReveal(); }}
-				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'trivia' ? 'bg-green-500 text-green-900' : 'bg-white/20 hover:bg-white/30'}"
+				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'trivia' ? 'bg-solid text-brand-900' : 'bg-white/20 hover:bg-white/30'}"
 			>
 				❓ Trivia
 			</button>
 			<button
 				onclick={() => { mode = 'leaderboard'; resetReveal(); }}
-				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'leaderboard' ? 'bg-blue-500 text-blue-900' : 'bg-white/20 hover:bg-white/30'}"
+				class="px-6 py-2 rounded-full font-medium transition-all {mode === 'leaderboard' ? 'bg-solid text-brand-900' : 'bg-white/20 hover:bg-white/30'}"
 			>
 				📊 Leaderboard
 			</button>
@@ -167,11 +167,11 @@
 						<h2 class="text-4xl font-bold mb-4">{award.title}</h2>
 						<div class="flex items-center justify-center gap-4 mb-6">
 							<span class="text-6xl">{award.personEmoji}</span>
-							<span class="text-5xl font-bold text-yellow-300">{award.personName}</span>
+							<span class="text-5xl font-bold text-gold-300">{award.personName}</span>
 						</div>
 						<p class="text-xl text-white/80 mb-2">{award.description}</p>
 						{#if award.value}
-							<p class="text-2xl font-semibold text-yellow-400">{award.value}</p>
+							<p class="text-2xl font-semibold text-gold-400">{award.value}</p>
 						{/if}
 					</div>
 
@@ -208,7 +208,7 @@
 					{#each allTrivia as question}
 						<button 
 							type="button"
-							class="bg-white/10 backdrop-blur rounded-xl p-6 cursor-pointer hover:bg-white/20 transition-all w-full text-left"
+							class="bg-white/10 rounded-xl p-6 cursor-pointer hover:bg-white/20 transition-all w-full text-left"
 							onclick={() => revealTrivia(question.id)}
 						>
 							<div class="flex items-start gap-4">
@@ -221,8 +221,8 @@
 								<div class="flex-1">
 									<p class="text-lg font-medium mb-2">{question.question}</p>
 									{#if triviaRevealed.has(question.id)}
-										<div class="mt-3 p-3 bg-green-500/30 rounded-lg animate-fade-in">
-											<span class="text-xl font-bold text-green-300">{question.answer}</span>
+										<div class="mt-3 p-3 bg-solid/30 rounded-lg animate-fade-in">
+											<span class="text-xl font-bold text-brand-300">{question.answer}</span>
 										</div>
 									{:else}
 										<div class="flex items-center gap-2 text-white/50">
@@ -284,7 +284,7 @@
 											</div>
 										{/if}
 									</div>
-									<div class="text-2xl font-bold {rank === 1 && isRevealed ? 'text-yellow-400' : ''}">
+									<div class="text-2xl font-bold {rank === 1 && isRevealed ? 'text-gold-400' : ''}">
 										{#if isRevealed}{person.total}{:else}?{/if}
 									</div>
 								</div>

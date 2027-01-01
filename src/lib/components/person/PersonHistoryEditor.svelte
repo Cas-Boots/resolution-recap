@@ -208,7 +208,7 @@
 
 {#if role === 'tracker'}
 <!-- Entry History Editor -->
-<div class="bg-white rounded-xl shadow-lg p-4">
+<div class="bg-surface rounded-xl p-4">
 	<div class="flex items-center justify-between gap-3 mb-3">
 		<h2 class="font-semibold text-gray-800">📝 Entry History</h2>
 		<div class="flex items-center gap-2">
@@ -245,14 +245,14 @@
 					{/if}
 					<div class="min-w-0 flex-1">
 						<div class="text-xs font-medium text-gray-500 mb-1">{formatEntryDate(entry.entry_date)}</div>
-						<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-indigo-100 text-indigo-800 text-sm font-semibold max-w-full">
+						<div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-brand-100 text-brand-800 text-sm font-semibold max-w-full">
 							<span>{metric?.emoji || '📊'}</span>
 							<span class="truncate">{metric ? getTranslatedMetricName(metric) : entry.metric_name}</span>
 						</div>
 						{#if entryTags.length > 0}
 							<div class="flex flex-wrap gap-1.5 mt-2">
 								{#each entryTags as tag}
-									<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-orange-100 text-orange-700">{getSportTagLabel(tag)}</span>
+									<span class="px-2 py-0.5 rounded-full text-xs font-medium bg-gold-100 text-gold-700">{getSportTagLabel(tag)}</span>
 								{/each}
 							</div>
 						{/if}
@@ -260,13 +260,13 @@
 					<div class="flex items-center gap-1.5 shrink-0">
 						<button
 							onclick={() => startEditEntry(entry)}
-							class="px-3 py-1.5 text-xs font-medium text-indigo-700 bg-indigo-100 hover:bg-indigo-200 rounded-lg transition-colors"
+							class="px-3 py-1.5 text-xs font-medium text-brand-700 bg-brand-100 hover:bg-brand-200 rounded-lg transition-colors"
 						>
 							Edit
 						</button>
 						<button
 							onclick={() => void deleteEntryById(entry.id)}
-							class="px-3 py-1.5 text-xs font-medium text-red-700 bg-red-100 hover:bg-red-200 rounded-lg transition-colors"
+							class="px-3 py-1.5 text-xs font-medium text-danger-700 bg-danger-100 hover:bg-danger-200 rounded-lg transition-colors"
 							disabled={deleteEditLoading || saveEditLoading}
 						>
 							Delete
@@ -288,7 +288,7 @@
 	{@const editMetric = metrics.find((metric) => metric.id === editMetricId)}
 	{@const isSportingEdit = isSportingMetricId(editMetricId)}
 	<div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-		<div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto">
+		<div class="bg-surface rounded-xl p-6 w-full max-w-md max-h-[90dvh] overflow-y-auto">
 			<h2 class="text-lg font-bold text-gray-800 mb-1">Edit Past Entry</h2>
 			<p class="text-sm text-gray-500 mb-4">Update the date and, for sporting entries, the specific sport activity.</p>
 
@@ -307,13 +307,13 @@
 						<div class="space-y-3">
 							{#each SPORT_GROUPS as group}
 								<div>
-									<p class="text-xs font-semibold text-gray-400 uppercase tracking-wide mb-1">{group.label}</p>
+									<p class="text-xs font-semibold text-gray-400 mb-1">{group.label}</p>
 									<div class="flex flex-wrap gap-2">
 										{#each group.sports as activity}
 											<button
 												type="button"
 												onclick={() => toggleEditTag(activity.value)}
-												class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors {editingEntry?.tag === activity.value ? 'bg-indigo-100 border-indigo-300 text-indigo-700' : 'bg-white border-gray-200 text-gray-600 hover:bg-gray-50'}"
+												class="px-3 py-1.5 rounded-full text-xs font-medium border transition-colors {editingEntry?.tag === activity.value ? 'bg-brand-100 border-brand-300 text-brand-700' : 'bg-surface border-gray-200 text-gray-600 hover:bg-gray-50'}"
 											>
 												{activity.label}
 											</button>
@@ -332,12 +332,12 @@
 						id="editDate"
 						type="date"
 						bind:value={editingEntry.entryDate}
-						class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+						class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 					/>
 				</div>
 
 				{#if saveEditError}
-					<div class="text-sm text-red-600 bg-red-50 border border-red-200 rounded-lg px-3 py-2">
+					<div class="text-sm text-danger-600 bg-danger-50 border border-danger-200 rounded-lg px-3 py-2">
 						{saveEditError}
 					</div>
 				{/if}
@@ -345,7 +345,7 @@
 				<div class="flex justify-end gap-2 pt-2">
 					<button
 						onclick={() => editingEntry && void deleteEntryById(editingEntry.id)}
-						class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 mr-auto"
+						class="px-4 py-2 bg-alert text-white rounded-lg hover:bg-alert-hover disabled:opacity-50 mr-auto"
 						disabled={saveEditLoading || deleteEditLoading}
 					>
 						{deleteEditLoading ? 'Deleting...' : 'Delete Entry'}
@@ -359,7 +359,7 @@
 					</button>
 					<button
 						onclick={saveEntryEdit}
-						class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50"
+						class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover disabled:opacity-50"
 						disabled={saveEditLoading || deleteEditLoading}
 					>
 						{saveEditLoading ? 'Saving...' : 'Save Changes'}

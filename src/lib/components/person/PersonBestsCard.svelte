@@ -33,14 +33,14 @@
 		{#each bests as best}
 			{@const info = labelFor(best.type)}
 			<div
-				class="bg-white dark:bg-gray-800 border border-gray-100 dark:border-gray-700 rounded-xl p-3 text-center shadow-sm transition-colors duration-200"
+				class="bg-surface border border-gray-100 rounded-xl p-3 text-center transition-colors duration-200"
 			>
 				<div class="text-2xl mb-1">{info.emoji}</div>
-				<div class="text-xl font-bold text-indigo-600 dark:text-indigo-400">{best.value}</div>
-				<div class="text-xs text-gray-500 dark:text-gray-400">{info.unit}</div>
-				<div class="text-xs font-medium text-gray-700 dark:text-gray-300 mt-1">{info.label}</div>
+				<div class="text-xl font-bold text-brand-600 ">{best.value}</div>
+				<div class="text-xs text-gray-500 ">{info.unit}</div>
+				<div class="text-xs font-medium text-gray-700 mt-1">{info.label}</div>
 				{#if best.date}
-					<div class="text-xs text-gray-400 dark:text-gray-500 mt-0.5">{best.date}</div>
+					<div class="text-xs text-gray-400 mt-0.5">{best.date}</div>
 				{/if}
 			</div>
 		{/each}

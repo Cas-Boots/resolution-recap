@@ -38,7 +38,7 @@
 </script>
 
 {#if !hasAnyData}
-	<div class="flex items-center justify-center py-16 text-gray-400 dark:text-gray-500 text-sm">
+	<div class="flex items-center justify-center py-16 text-gray-400 text-sm">
 		No data yet — start logging entries!
 	</div>
 {:else}
@@ -46,7 +46,7 @@
 		<!-- Section 1: Cumulative progress chart -->
 		{#if hasCumulativeData}
 			<div>
-				<h2 class="font-semibold text-gray-800 dark:text-white mb-3">📈 Season Progress</h2>
+				<h2 class="font-semibold text-gray-800 mb-3">📈 Season Progress</h2>
 				<PersonProgressChart
 					{cumulativeStats}
 					{seasonYear}
@@ -59,8 +59,8 @@
 		<!-- Section 2: Sport mix -->
 		{#if hasSportCounts}
 			<div>
-				<h2 class="font-semibold text-gray-800 dark:text-white mb-3">🏃 Sport Breakdown</h2>
-				<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors duration-200">
+				<h2 class="font-semibold text-gray-800 mb-3">🏃 Sport Breakdown</h2>
+				<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
 					<PersonSportMix {sportCounts} />
 				</div>
 			</div>
@@ -69,8 +69,8 @@
 		<!-- Section 3: Day of week -->
 		{#if hasDayOfWeek}
 			<div>
-				<h2 class="font-semibold text-gray-800 dark:text-white mb-3">📅 Most Active Days</h2>
-				<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors duration-200">
+				<h2 class="font-semibold text-gray-800 mb-3">📅 Most Active Days</h2>
+				<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
 					<PersonDayOfWeek stats={dayOfWeekStats} />
 				</div>
 			</div>
@@ -79,7 +79,7 @@
 		<!-- Section 4: Personal bests -->
 		{#if hasPersonalBests}
 			<div>
-				<h2 class="font-semibold text-gray-800 dark:text-white mb-3">🏆 Personal Bests</h2>
+				<h2 class="font-semibold text-gray-800 mb-3">🏆 Personal Bests</h2>
 				<PersonBestsCard bests={personalBests} />
 			</div>
 		{/if}

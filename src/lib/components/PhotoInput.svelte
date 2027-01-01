@@ -32,11 +32,11 @@
 </script>
 
 <div>
-	<p class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">{t.log.photo}</p>
+	<p class="block text-sm font-medium text-gray-700 mb-2">{t.log.photo}</p>
 	<label
-		class="flex items-center gap-3 p-3 border-2 border-dashed rounded-xl cursor-pointer text-sm text-gray-700 dark:text-gray-200 focus-within:border-indigo-500 {photo
-			? 'border-green-400'
-			: 'border-gray-300 dark:border-gray-500'}"
+		class="flex items-center gap-3 p-3 border-2 border-dashed rounded-xl cursor-pointer text-sm text-gray-700 focus-within:border-brand-500 {photo
+			? 'border-brand-400'
+			: 'border-gray-300 '}"
 	>
 		{#if photo}
 			<img src="data:image/jpeg;base64,{photo}" alt={t.log.photo} class="w-16 h-16 object-cover rounded-lg" />
@@ -48,6 +48,6 @@
 		<input type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 	{#if failed}
-		<p class="mt-1 text-sm text-red-600 dark:text-red-400" role="alert">{t.log.photoFailed}</p>
+		<p class="mt-1 text-sm text-danger-600 " role="alert">{t.log.photoFailed}</p>
 	{/if}
 </div>

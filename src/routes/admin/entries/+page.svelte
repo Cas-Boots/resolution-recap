@@ -220,22 +220,22 @@
 
 	function getActionColor(action: string): string {
 		switch (action) {
-			case 'create': return 'text-green-600 bg-green-50';
-			case 'update': return 'text-blue-600 bg-blue-50';
-			case 'delete': return 'text-red-600 bg-red-50';
-			case 'undelete': return 'text-purple-600 bg-purple-50';
+			case 'create': return 'text-brand-600 bg-brand-50';
+			case 'update': return 'text-brand-600 bg-brand-50';
+			case 'delete': return 'text-danger-600 bg-danger-50';
+			case 'undelete': return 'text-brand-600 bg-brand-50';
 			default: return 'text-gray-600 bg-gray-50';
 		}
 	}
 </script>
 
 <div class="space-y-6">
-	<div class="bg-white rounded-2xl shadow-lg p-6">
+	<div class="bg-surface rounded-2xl p-6">
 		<h1 class="text-2xl font-bold text-gray-800">📝 Entry Management</h1>
 		<p class="text-gray-500 mt-1">Admin-only: Change participant activities, switch an activity to another one, or delete entries (notes hidden)</p>
 	</div>
 
-	<div class="bg-indigo-50 border border-indigo-200 rounded-xl p-4 text-sm text-indigo-900">
+	<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-sm text-brand-900">
 		<p class="font-semibold mb-2">How to manage activities (admin)</p>
 		<ul class="list-disc pl-5 space-y-1">
 			<li>Open <strong>Active</strong>, then click <strong>Switch Activity</strong> on a row to change the activity, person, or date.</li>
@@ -245,33 +245,33 @@
 	</div>
 
 	{#if !data.season}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
+		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800">
 			No active season. Go to Seasons to set one up.
 		</div>
 	{:else}
 		{#if actionError}
-			<div class="bg-red-50 border border-red-200 rounded-xl p-4 text-red-800 text-sm">
+			<div class="bg-danger-50 border border-danger-200 rounded-xl p-4 text-danger-800 text-sm">
 				⚠️ {actionError}
 			</div>
 		{/if}
 
 		<!-- Tabs -->
-		<div class="flex gap-2 bg-white rounded-xl shadow p-2">
+		<div class="flex gap-2 bg-surface rounded-xl p-2">
 			<button
 				onclick={() => activeTab = 'active'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'active' ? 'bg-indigo-100 text-indigo-700' : 'text-gray-600 hover:bg-gray-100'}"
+				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'active' ? 'bg-brand-100 text-brand-700' : 'text-gray-600 hover:bg-gray-100'}"
 			>
 				Active ({data.entries?.length || 0})
 			</button>
 			<button
 				onclick={() => activeTab = 'deleted'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'deleted' ? 'bg-red-100 text-red-700' : 'text-gray-600 hover:bg-gray-100'}"
+				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'deleted' ? 'bg-danger-100 text-danger-700' : 'text-gray-600 hover:bg-gray-100'}"
 			>
 				🗑️ Deleted ({data.deletedEntries?.length || 0})
 			</button>
 			<button
 				onclick={() => activeTab = 'audit'}
-				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'audit' ? 'bg-purple-100 text-purple-700' : 'text-gray-600 hover:bg-gray-100'}"
+				class="flex-1 py-2 px-4 rounded-lg font-medium transition-colors {activeTab === 'audit' ? 'bg-brand-100 text-brand-700' : 'text-gray-600 hover:bg-gray-100'}"
 			>
 				📜 Audit Log
 			</button>
@@ -279,14 +279,14 @@
 
 		<!-- Bulk actions for active -->
 		{#if activeTab === 'active' && selectedIds.size > 0}
-			<div class="bg-red-50 border border-red-200 rounded-xl p-4 flex items-center justify-between">
-				<span class="text-red-800">
+			<div class="bg-danger-50 border border-danger-200 rounded-xl p-4 flex items-center justify-between">
+				<span class="text-danger-800">
 					{selectedIds.size} entries selected
 				</span>
 				<button
 					onclick={deleteSelected}
 					disabled={loading}
-					class="px-4 py-2 bg-red-600 text-white rounded-lg hover:bg-red-700 disabled:opacity-50 transition-colors"
+					class="px-4 py-2 bg-alert text-white rounded-lg hover:bg-alert-hover disabled:opacity-50 transition-colors"
 				>
 					🗑️ Delete Selected
 				</button>
@@ -295,14 +295,14 @@
 
 		<!-- Bulk actions for deleted -->
 		{#if activeTab === 'deleted' && selectedDeletedIds.size > 0}
-			<div class="bg-green-50 border border-green-200 rounded-xl p-4 flex items-center justify-between">
-				<span class="text-green-800">
+			<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 flex items-center justify-between">
+				<span class="text-brand-800">
 					{selectedDeletedIds.size} deleted entries selected
 				</span>
 				<button
 					onclick={undeleteSelected}
 					disabled={loading}
-					class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 disabled:opacity-50 transition-colors"
+					class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover disabled:opacity-50 transition-colors"
 				>
 					♻️ Restore Selected
 				</button>
@@ -312,7 +312,7 @@
 		<!-- Edit modal -->
 		{#if editingEntry}
 			<div class="fixed inset-0 bg-black/50 flex items-center justify-center p-4 z-50">
-				<div class="bg-white rounded-xl shadow-xl p-6 w-full max-w-md">
+				<div class="bg-surface rounded-xl p-6 w-full max-w-md">
 					<h2 class="text-lg font-bold text-gray-800 mb-1">Switch Activity</h2>
 					<p class="text-sm text-gray-500 mb-4">Change activity, person, or date for this entry.</p>
 					
@@ -322,7 +322,7 @@
 							<select
 								id="editMetric"
 								bind:value={editingEntry.metricId}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+								class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							>
 								{#each data.metrics || [] as metric}
 									<option value={metric.id}>{metric.name}</option>
@@ -335,7 +335,7 @@
 							<select
 								id="editPerson"
 								bind:value={editingEntry.personId}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+								class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							>
 								{#each data.people || [] as person}
 									<option value={person.id}>{person.name}</option>
@@ -349,7 +349,7 @@
 								type="date"
 								id="editDate"
 								bind:value={editingEntry.entryDate}
-								class="w-full px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+								class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							/>
 						</div>
 					</div>
@@ -358,7 +358,7 @@
 						<button
 							onclick={deleteEditingEntry}
 							disabled={loading}
-							class="py-2 px-3 bg-red-100 text-red-700 rounded-lg hover:bg-red-200 disabled:opacity-50 transition-colors"
+							class="py-2 px-3 bg-danger-100 text-danger-700 rounded-lg hover:bg-danger-200 disabled:opacity-50 transition-colors"
 						>
 							Delete
 						</button>
@@ -371,7 +371,7 @@
 						<button
 							onclick={saveEdit}
 							disabled={loading}
-							class="flex-1 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+							class="flex-1 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover disabled:opacity-50 transition-colors"
 						>
 							Save Changes
 						</button>
@@ -382,7 +382,7 @@
 
 		<!-- Active entries table -->
 		{#if activeTab === 'active'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
+			<div class="bg-surface rounded-xl overflow-hidden">
 				<div class="bg-gray-50 px-4 py-3 border-b flex items-center justify-between">
 					<h2 class="font-semibold text-gray-700">
 						{data.season.name} - {data.entries?.length || 0} active entries
@@ -415,7 +415,7 @@
 							</thead>
 							<tbody class="divide-y">
 								{#each data.entries as entry}
-									<tr class="hover:bg-gray-50 {selectedIds.has(entry.id) ? 'bg-indigo-50' : ''}">
+									<tr class="hover:bg-gray-50 {selectedIds.has(entry.id) ? 'bg-brand-50' : ''}">
 										<td class="px-3 py-2">
 											<input
 												type="checkbox"
@@ -431,13 +431,13 @@
 										<td class="px-3 py-2 text-right">
 											<button
 												onclick={() => startEdit(entry)}
-												class="px-2 py-1 text-indigo-600 hover:bg-indigo-100 rounded text-xs"
+												class="px-2 py-1 text-brand-600 hover:bg-brand-100 rounded text-xs"
 											>
 												Switch Activity
 											</button>
 											<button
 												onclick={() => deleteOne(entry.id)}
-												class="px-2 py-1 text-red-600 hover:bg-red-100 rounded text-xs ml-1"
+												class="px-2 py-1 text-danger-600 hover:bg-danger-100 rounded text-xs ml-1"
 											>
 												Delete
 											</button>
@@ -453,9 +453,9 @@
 
 		<!-- Deleted entries table -->
 		{#if activeTab === 'deleted'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-red-50 px-4 py-3 border-b flex items-center justify-between">
-					<h2 class="font-semibold text-red-700">
+			<div class="bg-surface rounded-xl overflow-hidden">
+				<div class="bg-danger-50 px-4 py-3 border-b flex items-center justify-between">
+					<h2 class="font-semibold text-danger-700">
 						🗑️ Deleted Entries - {data.deletedEntries?.length || 0} items
 					</h2>
 				</div>
@@ -487,7 +487,7 @@
 							</thead>
 							<tbody class="divide-y">
 								{#each data.deletedEntries as entry}
-									<tr class="hover:bg-gray-50 bg-red-50/30 {selectedDeletedIds.has(entry.id) ? 'bg-green-50' : ''}">
+									<tr class="hover:bg-gray-50 bg-danger-50/30 {selectedDeletedIds.has(entry.id) ? 'bg-brand-50' : ''}">
 										<td class="px-3 py-2">
 											<input
 												type="checkbox"
@@ -504,7 +504,7 @@
 										<td class="px-3 py-2 text-right">
 											<button
 												onclick={() => undeleteOne(entry.id)}
-												class="px-2 py-1 text-green-600 hover:bg-green-100 rounded text-xs"
+												class="px-2 py-1 text-brand-600 hover:bg-brand-100 rounded text-xs"
 											>
 												♻️ Restore
 											</button>
@@ -517,16 +517,16 @@
 				{/if}
 			</div>
 
-			<div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-800 text-sm">
+			<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 				<strong>ℹ️ Note:</strong> Deleted entries are never permanently removed. They are soft-deleted and can always be restored. The audit log tracks all actions.
 			</div>
 		{/if}
 
 		<!-- Audit log -->
 		{#if activeTab === 'audit'}
-			<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-purple-50 px-4 py-3 border-b">
-					<h2 class="font-semibold text-purple-700">📜 Audit Log (Last 50 actions)</h2>
+			<div class="bg-surface rounded-xl overflow-hidden">
+				<div class="bg-brand-50 px-4 py-3 border-b">
+					<h2 class="font-semibold text-brand-700">📜 Audit Log (Last 50 actions)</h2>
 				</div>
 				
 				{#if !data.auditLogs?.length}
@@ -557,7 +557,7 @@
 				{/if}
 			</div>
 
-			<div class="bg-purple-50 border border-purple-200 rounded-xl p-4 text-purple-800 text-sm">
+			<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 				<strong>📝 Append-only:</strong> This audit log only accepts inserts - no records are ever deleted or modified. Every action (create, update, delete, undelete) is permanently recorded.
 			</div>
 		{/if}

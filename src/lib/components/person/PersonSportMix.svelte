@@ -65,19 +65,19 @@
 </script>
 
 {#if sportCounts.length === 0}
-	<div class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">
+	<div class="text-center text-gray-400 py-8 text-sm">
 		No sporting entries yet
 	</div>
 {:else}
 	<div class="space-y-4">
-		<div class="text-sm text-gray-500 dark:text-gray-400">
+		<div class="text-sm text-gray-500 ">
 			{total} total sporting {total === 1 ? 'entry' : 'entries'}
 		</div>
 
 		{#each grouped as group}
 			<div>
 				<div
-					class="text-xs font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500 mb-2"
+					class="text-xs font-semibold text-gray-400 mb-2"
 				>
 					{group.group}
 				</div>
@@ -87,15 +87,15 @@
 						<div class="flex items-center gap-2">
 							<div class="w-28 flex items-center gap-1 shrink-0">
 								<span class="text-sm">{item.emoji}</span>
-								<span class="text-sm text-gray-700 dark:text-gray-300 truncate">{item.name}</span>
+								<span class="text-sm text-gray-700 truncate">{item.name}</span>
 							</div>
-							<div class="flex-1 h-4 bg-gray-100 dark:bg-gray-700 rounded-full overflow-hidden">
+							<div class="flex-1 h-4 bg-gray-100 rounded-full overflow-hidden">
 								<div
-									class="h-full rounded-full bg-gradient-to-r from-orange-400 to-amber-400 transition-all duration-500"
+									class="h-full rounded-full bg-solid transition-all duration-500"
 									style="width: {pct}%"
 								></div>
 							</div>
-							<div class="w-8 text-right text-xs text-gray-500 dark:text-gray-400 shrink-0">
+							<div class="w-8 text-right text-xs text-gray-500 shrink-0">
 								{item.count}
 							</div>
 						</div>

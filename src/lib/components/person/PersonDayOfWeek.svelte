@@ -24,7 +24,7 @@
 			{@const heightPct = (day.count / maxCount) * 100}
 			<div class="flex flex-col items-center flex-1 min-w-0 h-full">
 				<!-- count label -->
-				<div class="text-xs text-gray-500 dark:text-gray-400 mb-1 min-h-[1rem]">
+				<div class="text-xs text-gray-500 mb-1 min-h-[1rem]">
 					{#if day.count > 0}
 						{day.count}
 					{/if}
@@ -32,17 +32,17 @@
 				<!-- bar column: grow to fill remaining vertical space -->
 				<div class="flex-1 w-full flex items-end">
 					<div
-						class="w-full rounded-t-sm bg-indigo-500 dark:bg-indigo-400 transition-all duration-500"
+						class="w-full rounded-t-sm bg-solid transition-all duration-500"
 						style="height: {heightPct}%"
 					></div>
 				</div>
 				<!-- day label -->
-				<div class="text-xs text-gray-500 dark:text-gray-400 mt-1 truncate w-full text-center">
+				<div class="text-xs text-gray-500 mt-1 truncate w-full text-center">
 					{day.day.substring(0, 3)}
 				</div>
 			</div>
 		{/each}
 	</div>
 {:else}
-	<div class="text-center text-gray-400 dark:text-gray-500 py-8 text-sm">No data yet</div>
+	<div class="text-center text-gray-400 py-8 text-sm">No data yet</div>
 {/if}

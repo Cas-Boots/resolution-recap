@@ -52,13 +52,13 @@
 	}: Props = $props();
 </script>
 
-<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6">
+<div class="bg-surface rounded-xl p-4 sm:p-6">
 	<div class="flex items-center justify-between mb-4">
-		<h2 class="text-lg font-bold text-gray-800 dark:text-white">📆 Activity Calendar</h2>
+		<h2 class="text-lg font-bold text-gray-800 ">📆 Activity Calendar</h2>
 		<div class="flex items-center gap-2">
 			<select
 				bind:value={selectedCalendarPerson}
-				class="px-3 py-2 border dark:border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none text-sm bg-white dark:bg-gray-700 dark:text-white"
+				class="px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none text-sm bg-surface "
 			>
 				<option value={null}>All People</option>
 				{#each people || [] as person}
@@ -67,7 +67,7 @@
 			</select>
 			<select
 				bind:value={selectedCalendarMetric}
-				class="px-3 py-2 border dark:border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none text-sm bg-white dark:bg-gray-700 dark:text-white"
+				class="px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none text-sm bg-surface "
 			>
 				<option value={null}>All Metrics</option>
 				{#each metrics || [] as metric}
@@ -80,7 +80,7 @@
 	<div class="overflow-x-auto pb-1">
 		<div class="min-w-[680px]">
 			<div class="mb-1 ml-6 sm:ml-10">
-				<div class="flex text-[8px] sm:text-xs text-gray-500 dark:text-gray-400 relative" style="min-width: fit-content;">
+				<div class="flex text-[8px] sm:text-xs text-gray-500 relative" style="min-width: fit-content;">
 					{#each monthLabels as label}
 						<div
 							class="absolute"
@@ -94,7 +94,7 @@
 			</div>
 
 			<div class="flex gap-[2px]">
-				<div class="flex flex-col gap-[1px] sm:gap-[2px] text-[8px] sm:text-[10px] text-gray-500 dark:text-gray-400 pr-1 flex-shrink-0">
+				<div class="flex flex-col gap-[1px] sm:gap-[2px] text-[8px] sm:text-xs text-gray-500 pr-1 flex-shrink-0">
 					<div class="h-[8px] sm:h-[10px] flex items-center">M</div>
 					<div class="h-[8px] sm:h-[10px] flex items-center">T</div>
 					<div class="h-[8px] sm:h-[10px] flex items-center">W</div>
@@ -112,7 +112,7 @@
 									{@const month = parseInt(day.date.split('-')[1])}
 									{@const isOddMonth = month % 2 === 1}
 									<div
-										class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] {getHeatmapColor(day.count, calendarData.maxCount, isOddMonth)} cursor-pointer hover:ring-1 hover:ring-indigo-400"
+										class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] {getHeatmapColor(day.count, calendarData.maxCount, isOddMonth)} cursor-pointer hover:ring-1 hover:ring-brand-400"
 										title="{formatDateForTooltip(day.date)}: {day.count} {day.count === 1 ? 'entry' : 'entries'}"
 									></div>
 								{:else}
@@ -126,28 +126,28 @@
 		</div>
 	</div>
 
-	<div class="flex items-center justify-end gap-1 sm:gap-2 mt-4 text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">
+	<div class="flex items-center justify-end gap-1 sm:gap-2 mt-4 text-xs sm:text-xs text-gray-500 ">
 		<span>Less</span>
-		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-gray-200 dark:bg-gray-600"></div>
-		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-green-200 dark:bg-green-900"></div>
-		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-green-400 dark:bg-green-700"></div>
-		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-green-500 dark:bg-green-500"></div>
-		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-green-600 dark:bg-green-400"></div>
+		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-gray-200 "></div>
+		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-brand-200 "></div>
+		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-solid "></div>
+		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-solid "></div>
+		<div class="w-[8px] h-[8px] sm:w-[12px] sm:h-[12px] rounded-[2px] bg-solid "></div>
 		<span>More</span>
 	</div>
 
-	<div class="mt-6 pt-4 border-t border-gray-200 dark:border-gray-700 grid grid-cols-3 gap-4 text-center">
+	<div class="mt-6 pt-4 border-t border-gray-200 grid grid-cols-3 gap-4 text-center">
 		<div>
-			<div class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">{calendarData.days.filter((d) => d.count > 0).length}</div>
-			<div class="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Active Days</div>
+			<div class="text-xl sm:text-2xl font-bold text-gray-800 ">{calendarData.days.filter((d) => d.count > 0).length}</div>
+			<div class="text-xs sm:text-xs text-gray-500 ">Active Days</div>
 		</div>
 		<div>
-			<div class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">{calendarData.days.reduce((sum, d) => sum + d.count, 0)}</div>
-			<div class="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Total Entries</div>
+			<div class="text-xl sm:text-2xl font-bold text-gray-800 ">{calendarData.days.reduce((sum, d) => sum + d.count, 0)}</div>
+			<div class="text-xs sm:text-xs text-gray-500 ">Total Entries</div>
 		</div>
 		<div>
-			<div class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white">{calendarData.maxCount}</div>
-			<div class="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">Best Day</div>
+			<div class="text-xl sm:text-2xl font-bold text-gray-800 ">{calendarData.maxCount}</div>
+			<div class="text-xs sm:text-xs text-gray-500 ">Best Day</div>
 		</div>
 	</div>
 </div>

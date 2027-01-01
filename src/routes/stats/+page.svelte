@@ -741,23 +741,23 @@ return { days: allDays, maxCount, weeks };
 	function getHeatmapColor(count: number, maxCount: number, isOddMonth: boolean): string {
 		if (count === 0) {
 			// Alternating gray tones for empty days
-			return isOddMonth ? 'bg-gray-200 dark:bg-gray-600' : 'bg-slate-200 dark:bg-slate-500';
+			return isOddMonth ? 'bg-gray-200 ' : 'bg-gray-200 ';
 		}
 		if (maxCount === 0) {
-			return isOddMonth ? 'bg-gray-200 dark:bg-gray-600' : 'bg-slate-200 dark:bg-slate-500';
+			return isOddMonth ? 'bg-gray-200 ' : 'bg-gray-200 ';
 		}
 		const intensity = count / maxCount;
 		// Alternating color families: green vs teal
 		if (isOddMonth) {
-			if (intensity <= 0.25) return 'bg-green-200 dark:bg-green-900';
-			if (intensity <= 0.5) return 'bg-green-400 dark:bg-green-700';
-			if (intensity <= 0.75) return 'bg-green-500 dark:bg-green-500';
-			return 'bg-green-600 dark:bg-green-400';
+			if (intensity <= 0.25) return 'bg-brand-200 ';
+			if (intensity <= 0.5) return 'bg-solid ';
+			if (intensity <= 0.75) return 'bg-solid ';
+			return 'bg-solid ';
 		} else {
-			if (intensity <= 0.25) return 'bg-teal-200 dark:bg-teal-900';
-			if (intensity <= 0.5) return 'bg-teal-400 dark:bg-teal-700';
-			if (intensity <= 0.75) return 'bg-teal-500 dark:bg-teal-500';
-			return 'bg-teal-600 dark:bg-teal-400';
+			if (intensity <= 0.25) return 'bg-brand-200 ';
+			if (intensity <= 0.5) return 'bg-solid ';
+			if (intensity <= 0.75) return 'bg-solid ';
+			return 'bg-solid ';
 		}
 	}
 
@@ -801,27 +801,27 @@ return { days: allDays, maxCount, weeks };
 
 <!-- Loading overlay -->
 {#if isLoading}
-	<div class="fixed inset-0 z-40 bg-black/20 dark:bg-black/40 flex items-center justify-center">
-		<div class="bg-white dark:bg-gray-800 rounded-xl p-6 shadow-xl">
-			<div class="animate-spin w-8 h-8 border-4 border-indigo-500 border-t-transparent rounded-full mx-auto"></div>
-			<p class="text-gray-600 dark:text-gray-300 mt-3">Loading...</p>
+	<div class="fixed inset-0 z-40 bg-black/20 flex items-center justify-center">
+		<div class="bg-surface rounded-xl p-6 ">
+			<div class="animate-spin w-8 h-8 border-4 border-brand-500 border-t-transparent rounded-full mx-auto"></div>
+			<p class="text-gray-600 mt-3">Loading...</p>
 		</div>
 	</div>
 {/if}
 
 <div class="space-y-6 {printMode ? 'print-mode' : ''}">
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-6 transition-colors duration-200">
+	<div class="bg-surface rounded-2xl p-6 transition-colors duration-200">
 		<div class="flex items-center justify-between">
 			<div>
-				<h1 class="text-2xl font-bold text-gray-800 dark:text-white mb-1">📈 {t.nav.stats ?? 'Stats'}</h1>
+				<h1 class="text-2xl font-bold text-gray-800 mb-1">📈 {t.nav.stats ?? 'Stats'}</h1>
 				{#if data.season}
-					<p class="text-gray-500 dark:text-gray-400">{data.season.name}</p>
+					<p class="text-gray-500 ">{data.season.name}</p>
 				{/if}
 			</div>
 			<div class="flex gap-2 print:hidden">
 				<button
 					onclick={printStats}
-					class="px-3 py-2 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 rounded-lg hover:bg-gray-200 dark:hover:bg-gray-600 transition-colors text-sm"
+					class="px-3 py-2 bg-gray-100 text-gray-600 rounded-lg hover:bg-gray-200 transition-colors text-sm"
 					title="Print stats"
 				>
 					🖨️ Print
@@ -831,11 +831,11 @@ return { days: allDays, maxCount, weeks };
 		
 		<!-- Streak warnings -->
 		{#if data.streakWarnings && data.streakWarnings.length > 0}
-			<div class="mt-4 p-3 bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-700 rounded-lg">
-				<div class="text-sm font-medium text-orange-800 dark:text-orange-200 mb-2">🔥 Streak at risk!</div>
+			<div class="mt-4 p-3 bg-gold-50 border border-gold-200 rounded-lg">
+				<div class="text-sm font-medium text-gold-800 mb-2">🔥 Streak at risk!</div>
 				<div class="space-y-1">
 					{#each data.streakWarnings as warning}
-						<div class="text-sm text-orange-700 dark:text-orange-300">
+						<div class="text-sm text-gold-700 ">
 							{warning.person_emoji} {warning.person_name}: Log {warning.metric_emoji} {warning.metric_name} today to keep your {warning.current_streak}-day streak!
 						</div>
 					{/each}
@@ -845,7 +845,7 @@ return { days: allDays, maxCount, weeks };
 	</div>
 
 	{#if !data.season}
-		<div class="bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-700 rounded-xl p-4 text-yellow-800 dark:text-yellow-200">
+		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800 ">
 			No active season. Ask an admin to set one up.
 		</div>
 	{:else}
@@ -853,43 +853,43 @@ return { days: allDays, maxCount, weeks };
 		<div class="flex gap-2 overflow-x-auto pb-2 print:hidden">
 			<button
 				onclick={() => switchTab('overview')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'overview' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'overview' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				🏆 {t.stats.overview ?? 'Overview'}
 			</button>
 			<button
 				onclick={() => switchTab('goals')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'goals' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'goals' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				🎯 {t.stats.goals ?? 'Goals'}
 			</button>
 			<button
 				onclick={() => switchTab('monthly')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'monthly' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'monthly' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				📅 {t.stats.monthly ?? 'Monthly'}
 			</button>
 			<button
 				onclick={() => switchTab('streaks')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'streaks' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'streaks' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				🔥 {t.stats.streaks ?? 'Streaks'}
 			</button>
 			<button
 				onclick={() => switchTab('calendar')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'calendar' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'calendar' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				📆 {t.stats.calendar ?? 'Calendar'}
 			</button>
 			<button
 				onclick={() => switchTab('insights')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'insights' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'insights' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				💡 {t.stats.insights ?? 'Insights'}
 			</button>
 			<button
 				onclick={() => switchTab('compare')}
-				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'compare' ? 'bg-indigo-600 text-white shadow-lg scale-105' : 'bg-white dark:bg-gray-800 text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700'}"
+				class="px-4 py-2 rounded-lg font-medium transition-all duration-200 whitespace-nowrap {activeTab === 'compare' ? 'bg-solid text-white scale-105' : 'bg-surface text-gray-600 hover:bg-gray-100 '}"
 			>
 				⚔️ {t.stats.compare ?? 'Compare'}
 			</button>
@@ -897,33 +897,33 @@ return { days: allDays, maxCount, weeks };
 
 		{#if activeTab === 'overview'}
 			<!-- Date filter -->
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4 transition-colors duration-200">
-				<h3 class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Filter by Date Range</h3>
+			<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
+				<h3 class="text-sm font-medium text-gray-700 mb-3">Filter by Date Range</h3>
 				<div class="flex flex-col sm:flex-row gap-3">
 					<div class="flex-1">
 						<input
 							type="date"
 							bind:value={startDate}
-							class="w-full px-3 py-2 border dark:border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none bg-white dark:bg-gray-700 text-gray-800 dark:text-white"
+							class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none bg-surface text-gray-800 "
 						/>
 					</div>
-					<div class="flex items-center justify-center text-gray-400 dark:text-gray-500">to</div>
+					<div class="flex items-center justify-center text-gray-400 ">to</div>
 					<div class="flex-1">
 						<input
 							type="date"
 							bind:value={endDate}
-							class="w-full px-3 py-2 border dark:border-gray-600 rounded-lg focus:border-indigo-500 focus:outline-none bg-white dark:bg-gray-700 text-gray-800 dark:text-white"
+							class="w-full px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none bg-surface text-gray-800 "
 						/>
 					</div>
 					<button
 						onclick={updateDateRange}
-						class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition-colors"
+						class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover transition-colors"
 					>
 						Apply
 					</button>
 					<button
 						onclick={resetToFullYear}
-						class="px-4 py-2 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-300 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors"
+						class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition-colors"
 					>
 						Reset
 					</button>
@@ -931,7 +931,7 @@ return { days: allDays, maxCount, weeks };
 			</div>
 
 			{#if statsGrid.length === 0}
-				<div class="bg-gray-50 dark:bg-gray-800 rounded-xl p-8 text-center text-gray-500 dark:text-gray-400">
+				<div class="bg-gray-50 rounded-xl p-8 text-center text-gray-500 ">
 					No data in this date range.
 				</div>
 			{:else}
@@ -939,12 +939,12 @@ return { days: allDays, maxCount, weeks };
 				<div class="grid grid-cols-2 gap-4">
 					{#each data.metrics || [] as metric, i}
 						<div 
-							class="bg-white dark:bg-gray-800 rounded-xl shadow p-4 text-center transform transition-all duration-300 hover:scale-105 hover:shadow-lg"
+							class="bg-surface rounded-xl p-4 text-center transition-all duration-300 "
 							style="animation: slideUp 0.3s ease-out {i * 0.1}s both"
 						>
 							<div class="text-2xl mb-1">{metric.emoji}</div>
-							<div class="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{metricTotals[metric.name] || 0}</div>
-							<div class="text-sm text-gray-500 dark:text-gray-400 mt-1">Total {getTranslatedMetricName(metric)}</div>
+							<div class="text-3xl font-bold text-brand-600 ">{metricTotals[metric.name] || 0}</div>
+							<div class="text-sm text-gray-500 mt-1">Total {getTranslatedMetricName(metric)}</div>
 						</div>
 					{/each}
 				</div>
@@ -969,26 +969,26 @@ return { days: allDays, maxCount, weeks };
 					{@const daysPassed = getDaysPassed()}
 					{@const blendInfo = getBlendInfo()}
 					
-					<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
-						<div class="bg-indigo-50 dark:bg-indigo-900/30 px-4 py-3 border-b dark:border-gray-700 flex items-center justify-between">
+					<div class="bg-surface rounded-xl overflow-hidden transition-colors duration-200">
+						<div class="bg-brand-50 px-4 py-3 border-b flex items-center justify-between">
 							<div class="flex items-center gap-2">
 								<span class="text-xl">{metric.emoji}</span>
-								<h3 class="font-semibold text-indigo-800 dark:text-indigo-300">{getTranslatedMetricName(metric)} Leaderboard</h3>
+								<h3 class="font-semibold text-brand-800 ">{getTranslatedMetricName(metric)} Leaderboard</h3>
 							</div>
 							<div class="flex items-center gap-3">
 								<!-- Projection blend indicator -->
 								{#if daysPassed > 0}
-									<div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400" title="Projection uses a blend of {data.baselineYear} baseline and current pace">
+									<div class="hidden sm:flex items-center gap-1.5 text-xs text-gray-500 " title="Projection uses a blend of {data.baselineYear} baseline and current pace">
 										<span class="opacity-60">📊</span>
 										<span>{blendInfo.description}</span>
-										<span class="text-[10px] opacity-50">({blendInfo.currentWeight}% pace)</span>
+										<span class="text-xs opacity-50">({blendInfo.currentWeight}% pace)</span>
 									</div>
 								{/if}
 								{#if metricRanking.length > 0}
 									<div class="flex items-center gap-2 print:hidden">
 										<button
 											onclick={() => shareToWhatsApp(metric.name)}
-											class="flex items-center gap-1 text-sm bg-green-500 hover:bg-green-600 text-white px-2 py-1 rounded transition-colors"
+											class="flex items-center gap-1 text-sm bg-solid hover:bg-solid-hover text-white px-2 py-1 rounded transition-colors"
 											title="Share to WhatsApp"
 										>
 											<svg class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="currentColor">
@@ -997,7 +997,7 @@ return { days: allDays, maxCount, weeks };
 										</button>
 										<button
 											onclick={() => shareStats(metricRanking[0].personId)}
-											class="text-sm text-indigo-600 dark:text-indigo-400 hover:underline"
+											class="text-sm text-brand-600 hover:underline"
 											title="Share as image"
 										>
 											📤
@@ -1008,11 +1008,11 @@ return { days: allDays, maxCount, weeks };
 						</div>
 						
 						{#if metricRanking.length === 0}
-							<div class="p-6 text-center text-gray-500 dark:text-gray-400">
+							<div class="p-6 text-center text-gray-500 ">
 								No entries yet for {metric.name}
 							</div>
 						{:else}
-							<div class="divide-y dark:divide-gray-700">
+							<div class="divide-y ">
 								{#each metricRanking as row, i}
 									{@const rank = getRank(i, metricRanking, r => r.count)}
 									{@const weeklyPace = getWeeklyPace(row.count)}
@@ -1023,19 +1023,19 @@ return { days: allDays, maxCount, weeks };
 									{@const vsBaseline = baselineScore > 0 ? projected - baselineScore : null}
 									<a 
 										href="{base}/person/{row.personId}"
-										class="flex items-center px-4 py-3 gap-3 {rank === 1 ? 'bg-yellow-50 dark:bg-yellow-900/20' : ''} hover:bg-gray-50 dark:hover:bg-gray-700/50 transition-colors"
+										class="flex items-center px-4 py-3 gap-3 {rank === 1 ? 'bg-gold-50 ' : ''} hover:bg-gray-50 transition-colors"
 									>
 										<div class="text-2xl w-8 text-center shrink-0">
 											{getRankDisplay(rank)}
 										</div>
 										<div class="text-2xl shrink-0">{row.personEmoji}</div>
 										<div class="flex-1 min-w-0">
-											<div class="font-medium text-gray-800 dark:text-white">{row.personName}</div>
+											<div class="font-medium text-gray-800 ">{row.personName}</div>
 											{#if daysPassed >= 7}
-												<div class="text-xs text-gray-500 dark:text-gray-400 flex items-center gap-2">
+												<div class="text-xs text-gray-500 flex items-center gap-2">
 													<span>📈 {weeklyPace}/week → {projected}</span>
 													{#if vsBaseline !== null}
-														<span class="px-1.5 py-0.5 rounded-full text-[10px] font-medium {vsBaseline > 0 ? 'bg-green-100 dark:bg-green-900/40 text-green-700 dark:text-green-400' : vsBaseline < 0 ? 'bg-red-100 dark:bg-red-900/40 text-red-600 dark:text-red-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400'}">
+														<span class="px-1.5 py-0.5 rounded-full text-xs font-medium {vsBaseline > 0 ? 'bg-brand-100 text-brand-700 ' : vsBaseline < 0 ? 'bg-danger-100 text-danger-600 ' : 'bg-gray-100 text-gray-600 '}">
 															vs {data.baselineYear}: {vsBaseline > 0 ? '+' : ''}{vsBaseline}
 														</span>
 													{/if}
@@ -1043,9 +1043,9 @@ return { days: allDays, maxCount, weeks };
 											{/if}
 										</div>
 										<div class="text-right shrink-0">
-											<div class="text-xl font-bold text-indigo-600 dark:text-indigo-400">{row.count}</div>
+											<div class="text-xl font-bold text-brand-600 ">{row.count}</div>
 											{#if daysPassed >= 7 && expectedRank > 0}
-												<div class="text-xs {rankChange > 0 ? 'text-green-600 dark:text-green-400' : rankChange < 0 ? 'text-red-500 dark:text-red-400' : 'text-gray-400'}">
+												<div class="text-xs {rankChange > 0 ? 'text-brand-600 ' : rankChange < 0 ? 'text-danger-500 ' : 'text-gray-400'}">
 													{#if rankChange > 0}
 														↑{rankChange} to #{expectedRank}
 													{:else if rankChange < 0}
@@ -1063,8 +1063,8 @@ return { days: allDays, maxCount, weeks };
 						
 						<!-- Trend mini-chart -->
 						{#if trend.length > 0}
-							<div class="border-t dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-900/50 dark:to-gray-800/30 p-3">
-								<div class="text-xs font-medium text-gray-600 dark:text-gray-400 mb-2 flex items-center gap-1">
+							<div class="border-t bg-gray-50 p-3">
+								<div class="text-xs font-medium text-gray-600 mb-2 flex items-center gap-1">
 									<span>📈</span> Monthly trend
 								</div>
 								<div class="flex items-end gap-1.5 h-20 px-1">
@@ -1073,7 +1073,7 @@ return { days: allDays, maxCount, weeks };
 										{@const isLast = idx === trend.length - 1}
 										<div class="flex-1 flex flex-col items-center group relative">
 											<div 
-												class="w-full rounded-md transition-all duration-500 hover:scale-105 relative overflow-hidden {isLast ? 'bg-gradient-to-t from-indigo-500 to-indigo-400 dark:from-indigo-500 dark:to-indigo-400 shadow-lg shadow-indigo-500/30' : 'bg-gradient-to-t from-indigo-300 to-indigo-200 dark:from-indigo-600 dark:to-indigo-500'}"
+												class="w-full rounded-md transition-all duration-500 relative overflow-hidden {isLast ? 'bg-solid ' : 'bg-brand-300 '}"
 												style="height: {barHeight}px"
 											>
 												{#if point.total > 0 && barHeight > 16}
@@ -1082,8 +1082,8 @@ return { days: allDays, maxCount, weeks };
 													</div>
 												{/if}
 											</div>
-											<div class="text-[9px] text-gray-400 mt-1">{formatMonthShort(point.month)}</div>
-											<div class="absolute -top-8 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-2 py-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10 shadow-lg">
+											<div class="text-xs text-gray-400 mt-1">{formatMonthShort(point.month)}</div>
+											<div class="absolute -top-8 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-2 py-1 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10 ">
 												{formatMonth(point.month)}: {point.total}
 											</div>
 										</div>
@@ -1096,9 +1096,9 @@ return { days: allDays, maxCount, weeks };
 
 				<!-- Sports Progression Graph -->
 				{#if (data.sportStatsByPerson || []).length > 0 || (data.sportTotals || []).length > 0}
-					<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
-						<div class="bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/30 dark:to-amber-900/30 px-4 py-3 border-b dark:border-gray-700">
-							<h3 class="font-semibold text-orange-800 dark:text-orange-300 flex items-center gap-2">
+					<div class="bg-surface rounded-xl overflow-hidden transition-colors duration-200">
+						<div class="bg-gold-50 px-4 py-3 border-b ">
+							<h3 class="font-semibold text-gold-800 flex items-center gap-2">
 								<span>🏃</span>
 								Sports Progression
 							</h3>
@@ -1118,18 +1118,18 @@ return { days: allDays, maxCount, weeks };
 								{@const maxProjected = Math.max(...(data.sportStatsByPerson || []).map(p => Math.round((p.total / daysPassed) * totalDaysInYear)), maxCurrent * 1.5, 10)}
 								
 								<div class="mb-6">
-									<div class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3 flex items-center justify-between">
+									<div class="text-sm font-medium text-gray-700 mb-3 flex items-center justify-between">
 										<span>📈 Year Progress & Projections</span>
-										<span class="text-xs bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300 px-2 py-1 rounded-full">
+										<span class="text-xs bg-brand-100 text-brand-700 px-2 py-1 rounded-full">
 											Day {daysPassed} of {totalDaysInYear}
 										</span>
 									</div>
 									
 									<!-- Progress bar for year -->
 									<div class="mb-4">
-										<div class="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+										<div class="h-2 bg-gray-200 rounded-full overflow-hidden">
 											<div 
-												class="h-full bg-gradient-to-r from-indigo-500 to-purple-500 rounded-full transition-all duration-500"
+												class="h-full bg-solid rounded-full transition-all duration-500"
 												style="width: {progressPercent}%"
 											></div>
 										</div>
@@ -1155,7 +1155,7 @@ return { days: allDays, maxCount, weeks };
 											{@const projectedWidth = Math.min(100, (projected / displayMax) * 100)}
 											{@const baselineScoreWidth = baselineScore > 0 ? Math.min(100, (baselineScore / displayMax) * 100) : 0}
 											
-											<div class="bg-white dark:bg-gray-700/50 rounded-xl p-4 shadow-sm border border-gray-100 dark:border-gray-600">
+											<div class="bg-surface rounded-xl p-4 border border-gray-100 ">
 												<!-- Header -->
 												<div class="flex items-center justify-between mb-3">
 													<div class="flex items-center gap-3">
@@ -1166,21 +1166,21 @@ return { days: allDays, maxCount, weeks };
 															{person.person_emoji}
 														</div>
 														<div>
-															<div class="font-semibold text-gray-800 dark:text-white">{person.person_name}</div>
-															<div class="text-xs text-gray-500 dark:text-gray-400">
+															<div class="font-semibold text-gray-800 ">{person.person_name}</div>
+															<div class="text-xs text-gray-500 ">
 																{person.days_active} active {person.days_active === 1 ? 'day' : 'days'}
 															</div>
 														</div>
 													</div>
 													<div class="text-right">
 														<div class="text-3xl font-bold" style="color: {color}">{person.total}</div>
-														<div class="text-xs text-gray-500 dark:text-gray-400">activities</div>
+														<div class="text-xs text-gray-500 ">activities</div>
 													</div>
 												</div>
 												
 												<!-- Visual Progress Bar -->
 												<div class="mb-3">
-													<div class="h-8 bg-gray-100 dark:bg-gray-800 rounded-lg overflow-hidden relative">
+													<div class="h-8 bg-gray-100 rounded-lg overflow-hidden relative">
 														<!-- Projected (background) -->
 														<div 
 															class="absolute inset-y-0 left-0 opacity-30 rounded-lg"
@@ -1198,18 +1198,18 @@ return { days: allDays, maxCount, weeks };
 														<!-- Previous season baseline marker -->
 														{#if baselineScore > 0}
 															<div 
-																class="absolute top-0 bottom-0 w-0.5 bg-amber-500 dark:bg-amber-400"
+																class="absolute top-0 bottom-0 w-0.5 bg-gold "
 																style="left: {baselineScoreWidth}%"
 																title="{data.baselineYear}: {baselineScore}"
 															></div>
 														{/if}
 														<!-- Projected marker -->
 														<div 
-															class="absolute top-0 bottom-0 w-0.5 bg-gray-600 dark:bg-gray-300"
+															class="absolute top-0 bottom-0 w-0.5 bg-gray-600 "
 															style="left: {projectedWidth}%"
 														></div>
 														<div 
-															class="absolute -top-5 text-[10px] font-medium transform -translate-x-1/2"
+															class="absolute -top-5 text-xs font-medium -translate-x-1/2"
 															style="left: {projectedWidth}%; color: {color}"
 														>
 															→{projected}
@@ -1218,35 +1218,35 @@ return { days: allDays, maxCount, weeks };
 													<div class="flex justify-between text-xs text-gray-400 mt-1">
 														<span>Current: {person.total}</span>
 														{#if baselineScore > 0}
-															<span class="text-amber-600 dark:text-amber-400">{data.baselineYear}: {baselineScore}</span>
+															<span class="text-gold-600 ">{data.baselineYear}: {baselineScore}</span>
 														{/if}
 														<span>Projected: {projected}</span>
 													</div>
 												</div>
 												
 												<!-- Stats Row -->
-												<div class="grid grid-cols-3 gap-3 pt-3 border-t border-gray-100 dark:border-gray-600">
+												<div class="grid grid-cols-3 gap-3 pt-3 border-t border-gray-100 ">
 													<div class="text-center">
-														<div class="text-lg font-bold text-gray-700 dark:text-gray-200">{weeklyPace}</div>
-														<div class="text-xs text-gray-500 dark:text-gray-400">per week</div>
+														<div class="text-lg font-bold text-gray-700 ">{weeklyPace}</div>
+														<div class="text-xs text-gray-500 ">per week</div>
 													</div>
 													<div class="text-center">
-														<div class="text-lg font-bold text-gray-700 dark:text-gray-200">
+														<div class="text-lg font-bold text-gray-700 ">
 															{#if goalAchievedPercent !== null}
 																{goalAchievedPercent}%
 															{:else}
 																—
 															{/if}
 														</div>
-														<div class="text-xs text-gray-500 dark:text-gray-400">goal achieved</div>
+														<div class="text-xs text-gray-500 ">goal achieved</div>
 													</div>
 													<div class="text-center">
 														<div class="text-lg font-bold" style="color: {color}">{projected}</div>
-														<div class="text-xs text-gray-500 dark:text-gray-400">
+														<div class="text-xs text-gray-500 ">
 															year-end
 															{#if baselineScore > 0}
 																{@const diff = projected - baselineScore}
-																<span class="ml-1 {diff >= 0 ? 'text-green-500' : 'text-red-500'}">
+																<span class="ml-1 {diff >= 0 ? 'text-brand-500' : 'text-danger-500'}">
 																	({diff >= 0 ? '+' : ''}{diff})
 																</span>
 															{/if}
@@ -1261,27 +1261,27 @@ return { days: allDays, maxCount, weeks };
 							
 							<!-- Sport Type Breakdown (if we have sport types) -->
 							{#if (data.sportTotals || []).length > 0}
-								<div class="border-t dark:border-gray-700 pt-4 mt-2">
-									<div class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">Activity Types</div>
+								<div class="border-t pt-4 mt-2">
+									<div class="text-sm font-medium text-gray-700 mb-3">Activity Types</div>
 									
 									<div class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 gap-3 mb-4">
 										{#each data.sportTotals as sport, i}
 											<div 
-												class="bg-gradient-to-br from-orange-100 to-amber-100 dark:from-gray-700 dark:to-gray-700 dark:border dark:border-orange-500/30 rounded-lg p-3 text-center transform transition-all duration-300 hover:scale-105"
+												class="bg-gold-100 rounded-lg p-3 text-center transition-all duration-300 "
 												style="animation: slideUp 0.3s ease-out {i * 0.08}s both"
 											>
 												<div class="text-2xl mb-1">{sport.emoji}</div>
-												<div class="text-xl font-bold text-orange-600 dark:text-orange-400">{sport.total}</div>
-												<div class="text-xs text-gray-600 dark:text-gray-300 capitalize">{sport.tag}</div>
-												<div class="text-xs text-gray-500 dark:text-gray-400">{sport.percentage}%</div>
+												<div class="text-xl font-bold text-gold-600 ">{sport.total}</div>
+												<div class="text-xs text-gray-600 capitalize">{sport.tag}</div>
+												<div class="text-xs text-gray-500 ">{sport.percentage}%</div>
 											</div>
 										{/each}
 									</div>
 									
 									<!-- Distribution Bar -->
-									<div class="h-6 bg-gray-200 dark:bg-gray-900 rounded-full overflow-hidden flex shadow-inner">
+									<div class="h-6 bg-gray-200 rounded-full overflow-hidden flex ">
 										{#each data.sportTotals as sport, i}
-											{@const colors = ['bg-orange-500', 'bg-amber-500', 'bg-yellow-500', 'bg-red-500', 'bg-pink-500', 'bg-purple-500', 'bg-indigo-500', 'bg-blue-500', 'bg-teal-500', 'bg-green-500']}
+											{@const colors = ['bg-gold', 'bg-gold', 'bg-gold', 'bg-alert', 'bg-cake', 'bg-solid', 'bg-solid', 'bg-solid', 'bg-solid', 'bg-solid']}
 											<div 
 												class="h-full {colors[i % colors.length]} relative group transition-all duration-300 hover:brightness-110"
 												style="width: {sport.percentage}%"
@@ -1304,16 +1304,16 @@ return { days: allDays, maxCount, weeks };
 
 		{:else if activeTab === 'goals'}
 			<!-- Goals Progress -->
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
-				<div class="bg-green-50 dark:bg-green-900/30 px-4 py-3 border-b dark:border-gray-700 flex justify-between items-center">
-					<h3 class="font-semibold text-green-800 dark:text-green-300">🎯 Goal Progress</h3>
-					<div class="text-sm text-green-600 dark:text-green-400">
+			<div class="bg-surface rounded-xl overflow-hidden transition-colors duration-200">
+				<div class="bg-brand-50 px-4 py-3 border-b flex justify-between items-center">
+					<h3 class="font-semibold text-brand-800 ">🎯 Goal Progress</h3>
+					<div class="text-sm text-brand-600 ">
 						Year is {expectedProgress}% complete
 					</div>
 				</div>
 				
 				{#if (data.goals || []).length === 0}
-					<div class="p-8 text-center text-gray-500 dark:text-gray-400">
+					<div class="p-8 text-center text-gray-500 ">
 						<p class="mb-2">No goals set yet.</p>
 						<p class="text-sm">Set goals in Settings to track progress here.</p>
 					</div>
@@ -1325,7 +1325,7 @@ return { days: allDays, maxCount, weeks };
 								<div>
 									<div class="flex items-center gap-2 mb-3">
 										<span class="text-xl">{metric.emoji}</span>
-										<h4 class="font-medium text-gray-800 dark:text-white">{metric.name}</h4>
+										<h4 class="font-medium text-gray-800 ">{metric.name}</h4>
 									</div>
 									<div class="space-y-3">
 										{#each metricGoals as goal}
@@ -1338,32 +1338,32 @@ return { days: allDays, maxCount, weeks };
 											{@const weeklyPace = getWeeklyPace(current)}
 											{@const daysPassed = getDaysPassed()}
 											{@const willHitGoal = projected >= goal.target}
-											<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 transition-colors duration-200">
+											<div class="bg-gray-50 rounded-lg p-3 transition-colors duration-200">
 												<div class="flex items-center justify-between mb-2">
 													<div class="flex items-center gap-2">
 														<span>{goal.person_emoji}</span>
-														<span class="font-medium text-gray-800 dark:text-white">{goal.person_name}</span>
+														<span class="font-medium text-gray-800 ">{goal.person_name}</span>
 													</div>
 													<div class="text-sm">
-														<span class="font-bold {isAhead ? 'text-green-600 dark:text-green-400' : 'text-orange-500 dark:text-orange-400'}">{current}</span>
-														<span class="text-gray-400 dark:text-gray-500">/ {goal.target}</span>
+														<span class="font-bold {isAhead ? 'text-brand-600 ' : 'text-gold-500 '}">{current}</span>
+														<span class="text-gray-400 ">/ {goal.target}</span>
 													</div>
 												</div>
-												<div class="relative h-3 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+												<div class="relative h-3 bg-gray-200 rounded-full overflow-hidden">
 													<div 
-														class="absolute h-full rounded-full transition-all duration-1000 ease-out {isAhead ? 'bg-green-500' : 'bg-orange-400'}"
+														class="absolute h-full rounded-full transition-all duration-1000 ease-out {isAhead ? 'bg-solid' : 'bg-gold'}"
 														style="width: {progress}%; animation: progressGrow 1s ease-out"
 													></div>
 													<!-- Expected progress marker -->
 													<div 
-														class="absolute h-full w-0.5 bg-gray-600 dark:bg-gray-300 opacity-50"
+														class="absolute h-full w-0.5 bg-gray-600 opacity-50"
 														style="left: {expectedProgress}%"
 														title="Expected: {expectedProgress}%"
 													></div>
 												</div>
-												<div class="flex justify-between text-xs mt-1 text-gray-500 dark:text-gray-400">
+												<div class="flex justify-between text-xs mt-1 text-gray-500 ">
 													<span>{progress}% done</span>
-													<span class="{current === 0 ? 'text-blue-500 dark:text-blue-400' : isAhead ? 'text-green-600 dark:text-green-400' : 'text-orange-500 dark:text-orange-400'}">
+													<span class="{current === 0 ? 'text-brand-500 ' : isAhead ? 'text-brand-600 ' : 'text-gold-500 '}">
 														{#if current === 0}
 															🚀 Let's get going!
 														{:else if isAhead}
@@ -1377,12 +1377,12 @@ return { days: allDays, maxCount, weeks };
 												</div>
 												<!-- Trend projection (only show after 7+ days with activity) -->
 												{#if daysPassed >= 7 && current > 0}
-													<div class="mt-2 pt-2 border-t border-gray-200 dark:border-gray-600 text-xs">
+													<div class="mt-2 pt-2 border-t border-gray-200 text-xs">
 														<div class="flex justify-between items-center">
-															<span class="text-gray-500 dark:text-gray-400">
+															<span class="text-gray-500 ">
 																📈 Pace: {weeklyPace}/week
 															</span>
-															<span class="{willHitGoal ? 'text-green-600 dark:text-green-400' : 'text-orange-500 dark:text-orange-400'}">
+															<span class="{willHitGoal ? 'text-brand-600 ' : 'text-gold-500 '}">
 																{#if willHitGoal}
 																	Projected: {projected} ✓
 																{:else}
@@ -1409,24 +1409,24 @@ return { days: allDays, maxCount, weeks };
 				{@const labelCountDenominator = Math.max(labels.length - 1, 1)}
 				{@const dateIndexMap = new Map(labels.map((label, index) => [label, index]))}
 				{@const colors = ['#6366f1', '#10b981', '#f59e0b', '#ef4444', '#8b5cf6', '#ec4899']}
-				<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-5 transition-colors duration-200">
+				<div class="bg-surface rounded-xl p-5 transition-colors duration-200">
 					<div class="flex items-center justify-between mb-4">
-						<h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+						<h3 class="font-semibold text-gray-800 flex items-center gap-2">
 							<span>📊</span> Cumulative Progress
 						</h3>
-						<div class="text-xs text-gray-500 dark:text-gray-400">
+						<div class="text-xs text-gray-500 ">
 							{labels.length} days tracked
 						</div>
 					</div>
 					
 					<!-- Legend at top -->
-					<div class="flex flex-wrap gap-4 mb-4 pb-3 border-b border-gray-100 dark:border-gray-700">
+					<div class="flex flex-wrap gap-4 mb-4 pb-3 border-b border-gray-100 ">
 						{#each cumulativeChartData.datasets as dataset, i}
 							{@const color = colors[i % 6]}
 							{@const latestValue = dataset.data[dataset.data.length - 1]?.value || 0}
 							<div class="flex items-center gap-2">
 								<div class="w-3 h-3 rounded-full" style="background-color: {color}"></div>
-								<span class="text-sm text-gray-700 dark:text-gray-300">
+								<span class="text-sm text-gray-700 ">
 									{dataset.emoji} {dataset.name}
 								</span>
 								<span class="text-sm font-bold" style="color: {color}">{latestValue}</span>
@@ -1438,7 +1438,7 @@ return { days: allDays, maxCount, weeks };
 					{#if cumulativeHoverIdx !== null}
 						{@const hi = cumulativeHoverIdx}
 						{@const hoverDate = labels[hi]}
-						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 px-3 py-2 bg-gray-900 dark:bg-gray-950 rounded-lg text-xs text-white min-h-[28px]">
+						<div class="flex flex-wrap items-center gap-x-4 gap-y-1 mb-2 px-3 py-2 bg-gray-900 rounded-lg text-xs text-white min-h-[28px]">
 							<span class="font-semibold text-gray-400 shrink-0">{formatShortDate(hoverDate)}</span>
 							{#each cumulativeChartData.datasets as dataset, i}
 								{@const val = dataset.data.find(p => p.date === hoverDate)?.value ?? 0}
@@ -1487,25 +1487,25 @@ return { days: allDays, maxCount, weeks };
 									x1="50" y1={190 - ratio * 170}
 									x2="780" y2={190 - ratio * 170}
 									stroke="currentColor"
-									class="text-gray-100 dark:text-gray-700"
+									class="text-gray-100 "
 									stroke-width="1"
 									stroke-dasharray={ratio === 0 ? "0" : "4,4"}
 								/>
-								<text x="42" y={194 - ratio * 170} class="text-[10px] fill-gray-400 dark:fill-gray-500" text-anchor="end">
+								<text x="42" y={194 - ratio * 170} class="text-xs fill-gray-400 " text-anchor="end">
 									{Math.round(maxValue * ratio)}
 								</text>
 							{/each}
 
 							<!-- Month tick marks and labels -->
 							{#each cumulativeMonthTicks as tick}
-								<line x1={tick.x} y1="190" x2={tick.x} y2="196" stroke="currentColor" class="text-gray-300 dark:text-gray-600" stroke-width="1"/>
-								<text x={tick.x} y="208" class="text-[9px] fill-gray-400 dark:fill-gray-500" text-anchor="middle">{tick.name}</text>
+								<line x1={tick.x} y1="190" x2={tick.x} y2="196" stroke="currentColor" class="text-gray-300 " stroke-width="1"/>
+								<text x={tick.x} y="208" class="text-xs fill-gray-400 " text-anchor="middle">{tick.name}</text>
 							{/each}
 
 							<!-- Today marker -->
 							{#if cumulativeTodayX !== null}
 								<line x1={cumulativeTodayX} y1="10" x2={cumulativeTodayX} y2="190" stroke="#f59e0b" stroke-width="1.5" stroke-dasharray="5,3" opacity="0.7"/>
-								<text x={cumulativeTodayX} y="205" class="text-[8px] fill-amber-400" text-anchor="middle">▲</text>
+								<text x={cumulativeTodayX} y="205" class="text-[8px] fill-gold-400" text-anchor="middle">▲</text>
 							{/if}
 
 							<!-- Area fills (behind lines) -->
@@ -1577,40 +1577,40 @@ return { days: allDays, maxCount, weeks };
 			{/if}
 
 			<!-- Link to set goals -->
-			<a href="{base}/settings" class="block bg-blue-50 dark:bg-blue-900/30 border border-blue-200 dark:border-blue-700 rounded-xl p-4 text-blue-800 dark:text-blue-200 text-center hover:bg-blue-100 dark:hover:bg-blue-900/50 transition-colors">
+			<a href="{base}/settings" class="block bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-center hover:bg-brand-100 transition-colors">
 				⚙️ Set or update goals in Settings
 			</a>
 
 		{:else if activeTab === 'monthly'}
 			<!-- Monthly Overview -->
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
-				<div class="bg-amber-50 dark:bg-amber-900/30 px-4 py-3 border-b dark:border-gray-700">
-					<h3 class="font-semibold text-amber-800 dark:text-amber-300">📅 Monthly Breakdown</h3>
+			<div class="bg-surface rounded-xl overflow-hidden transition-colors duration-200">
+				<div class="bg-gold-50 px-4 py-3 border-b ">
+					<h3 class="font-semibold text-gold-800 ">📅 Monthly Breakdown</h3>
 				</div>
 				
 				{#if monthlyData.length === 0}
-					<div class="p-8 text-center text-gray-500 dark:text-gray-400">
+					<div class="p-8 text-center text-gray-500 ">
 						No entries yet this season.
 					</div>
 				{:else}
-					<div class="divide-y dark:divide-gray-700">
+					<div class="divide-y ">
 						{#each monthlyData as monthEntry}
 							<div class="p-4">
-								<h4 class="font-bold text-gray-800 dark:text-white mb-3">{monthEntry.monthLabel}</h4>
+								<h4 class="font-bold text-gray-800 mb-3">{monthEntry.monthLabel}</h4>
 								<div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
 									{#each data.metrics || [] as metric}
-										<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3">
+										<div class="bg-gray-50 rounded-lg p-3">
 											<div class="flex items-center gap-2 mb-2">
 												<span>{metric.emoji}</span>
-												<span class="font-medium text-sm text-gray-700 dark:text-gray-300">{metric.name}</span>
+												<span class="font-medium text-sm text-gray-700 ">{metric.name}</span>
 											</div>
 											<div class="space-y-1">
 												{#each statsGrid as person}
 													{@const count = monthEntry.stats[`${person.personName}-${metric.name}`] || 0}
 													{#if count > 0}
 														<div class="flex items-center justify-between text-sm">
-															<span class="text-gray-700 dark:text-gray-300">{person.personEmoji} {person.personName}</span>
-															<span class="font-medium text-indigo-600 dark:text-indigo-400">{count}</span>
+															<span class="text-gray-700 ">{person.personEmoji} {person.personName}</span>
+															<span class="font-medium text-brand-600 ">{count}</span>
 														</div>
 													{/if}
 												{/each}
@@ -1627,22 +1627,22 @@ return { days: allDays, maxCount, weeks };
 		{:else if activeTab === 'streaks'}
 			<!-- Streak Warnings (if any streaks at risk) -->
 			{#if (data.streakWarnings || []).length > 0}
-				<div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-xl p-4 mb-4">
-					<h3 class="font-semibold text-amber-800 dark:text-amber-300 flex items-center gap-2 mb-3">
+				<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 mb-4">
+					<h3 class="font-semibold text-gold-800 flex items-center gap-2 mb-3">
 						<span>⚠️</span>
 						Streaks at Risk!
 					</h3>
 					<div class="grid gap-2">
 						{#each data.streakWarnings as warning}
-							<div class="flex items-center gap-3 bg-white/50 dark:bg-gray-800/50 rounded-lg p-2">
+							<div class="flex items-center gap-3 bg-white/50 rounded-lg p-2">
 								<span class="text-xl">{warning.person_emoji}</span>
 								<div class="flex-1">
-									<span class="font-medium text-gray-800 dark:text-white">{warning.person_name}</span>
-									<span class="text-gray-500 dark:text-gray-400"> has a </span>
-									<span class="font-bold text-amber-600 dark:text-amber-400">{warning.current_streak} day</span>
-									<span class="text-gray-500 dark:text-gray-400"> {warning.metric_emoji} {warning.metric_name} streak!</span>
+									<span class="font-medium text-gray-800 ">{warning.person_name}</span>
+									<span class="text-gray-500 "> has a </span>
+									<span class="font-bold text-gold-600 ">{warning.current_streak} day</span>
+									<span class="text-gray-500 "> {warning.metric_emoji} {warning.metric_name} streak!</span>
 								</div>
-								<div class="text-xs text-amber-600 dark:text-amber-400 font-medium">
+								<div class="text-xs text-gold-600 font-medium">
 									Log today to keep it going!
 								</div>
 							</div>
@@ -1652,8 +1652,8 @@ return { days: allDays, maxCount, weeks };
 			{/if}
 			
 			<!-- Streaks Overview Card -->
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 sm:p-6 mb-4 transition-colors duration-200">
-				<h3 class="font-semibold text-gray-800 dark:text-white mb-4 flex items-center gap-2">
+			<div class="bg-surface rounded-xl p-4 sm:p-6 mb-4 transition-colors duration-200">
+				<h3 class="font-semibold text-gray-800 mb-4 flex items-center gap-2">
 					<span>🔥</span>
 					Streaks Overview
 				</h3>
@@ -1668,9 +1668,9 @@ return { days: allDays, maxCount, weeks };
 					{#if activeDailyStreaks.length === 0 && activeWeeklyStreaks.length === 0}
 						<div class="text-center py-8">
 							<div class="text-5xl mb-4">🚀</div>
-							<div class="text-gray-600 dark:text-gray-300 font-medium mb-2">No active streaks yet!</div>
-							<div class="text-sm text-gray-400 dark:text-gray-500">Log activities on consecutive days to start building streaks</div>
-							<div class="mt-4 p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-lg text-sm text-indigo-700 dark:text-indigo-300">
+							<div class="text-gray-600 font-medium mb-2">No active streaks yet!</div>
+							<div class="text-sm text-gray-400 ">Log activities on consecutive days to start building streaks</div>
+							<div class="mt-4 p-3 bg-brand-50 rounded-lg text-sm text-brand-700 ">
 								💡 <strong>Tip:</strong> A streak starts when you log the same type of activity 2+ days in a row!
 							</div>
 						</div>
@@ -1678,15 +1678,15 @@ return { days: allDays, maxCount, weeks };
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 						<!-- Active Daily Streaks -->
 						{#if activeDailyStreaks.length > 0}
-							<div class="bg-gradient-to-br from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 rounded-xl p-4">
-								<div class="text-sm font-medium text-orange-700 dark:text-orange-300 mb-3">🔥 Active Daily Streaks</div>
+							<div class="bg-gold-50 rounded-xl p-4">
+								<div class="text-sm font-medium text-gold-700 mb-3">🔥 Active Daily Streaks</div>
 								<div class="space-y-2">
 									{#each activeDailyStreaks.slice(0, 5) as streak}
-										<div class="flex items-center gap-2 bg-white/70 dark:bg-gray-800/70 rounded-lg p-2">
+										<div class="flex items-center gap-2 bg-white/70 rounded-lg p-2">
 											<span class="text-lg">{streak.person_emoji}</span>
-											<span class="text-sm text-gray-600 dark:text-gray-400">{streak.metric.emoji}</span>
-											<span class="flex-1 text-sm font-medium text-gray-800 dark:text-white">{streak.person_name}</span>
-											<span class="font-bold text-orange-600 dark:text-orange-400">{streak.current_daily_streak}d</span>
+											<span class="text-sm text-gray-600 ">{streak.metric.emoji}</span>
+											<span class="flex-1 text-sm font-medium text-gray-800 ">{streak.person_name}</span>
+											<span class="font-bold text-gold-600 ">{streak.current_daily_streak}d</span>
 										</div>
 									{/each}
 								</div>
@@ -1695,15 +1695,15 @@ return { days: allDays, maxCount, weeks };
 						
 						<!-- Active Weekly Streaks -->
 						{#if activeWeeklyStreaks.length > 0}
-							<div class="bg-gradient-to-br from-blue-50 to-indigo-50 dark:from-blue-900/20 dark:to-indigo-900/20 rounded-xl p-4">
-								<div class="text-sm font-medium text-blue-700 dark:text-blue-300 mb-3">📅 Active Weekly Streaks</div>
+							<div class="bg-brand-50 rounded-xl p-4">
+								<div class="text-sm font-medium text-brand-700 mb-3">📅 Active Weekly Streaks</div>
 								<div class="space-y-2">
 									{#each activeWeeklyStreaks.slice(0, 5) as streak}
-										<div class="flex items-center gap-2 bg-white/70 dark:bg-gray-800/70 rounded-lg p-2">
+										<div class="flex items-center gap-2 bg-white/70 rounded-lg p-2">
 											<span class="text-lg">{streak.person_emoji}</span>
-											<span class="text-sm text-gray-600 dark:text-gray-400">{streak.metric.emoji}</span>
-											<span class="flex-1 text-sm font-medium text-gray-800 dark:text-white">{streak.person_name}</span>
-											<span class="font-bold text-blue-600 dark:text-blue-400">{streak.current_weekly_streak}w</span>
+											<span class="text-sm text-gray-600 ">{streak.metric.emoji}</span>
+											<span class="flex-1 text-sm font-medium text-gray-800 ">{streak.person_name}</span>
+											<span class="font-bold text-brand-600 ">{streak.current_weekly_streak}w</span>
 										</div>
 									{/each}
 								</div>
@@ -1713,21 +1713,21 @@ return { days: allDays, maxCount, weeks };
 					
 					<!-- All-Time Records -->
 					{#if bestDailyStreak || bestWeeklyStreak}
-						<div class="mt-4 pt-4 border-t dark:border-gray-700">
-							<div class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-3">🏆 All-Time Records</div>
+						<div class="mt-4 pt-4 border-t ">
+							<div class="text-sm font-medium text-gray-700 mb-3">🏆 All-Time Records</div>
 							<div class="grid grid-cols-2 gap-3">
 								{#if bestDailyStreak && bestDailyStreak.longest_daily_streak > 1}
-									<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 text-center">
+									<div class="bg-gray-50 rounded-lg p-3 text-center">
 										<div class="text-2xl mb-1">{bestDailyStreak.person_emoji}</div>
-										<div class="text-2xl font-bold text-orange-600 dark:text-orange-400">{bestDailyStreak.longest_daily_streak}</div>
-										<div class="text-xs text-gray-500 dark:text-gray-400">days ({bestDailyStreak.metric.emoji} {bestDailyStreak.metric.name})</div>
+										<div class="text-2xl font-bold text-gold-600 ">{bestDailyStreak.longest_daily_streak}</div>
+										<div class="text-xs text-gray-500 ">days ({bestDailyStreak.metric.emoji} {bestDailyStreak.metric.name})</div>
 									</div>
 								{/if}
 								{#if bestWeeklyStreak && bestWeeklyStreak.longest_weekly_streak > 1}
-									<div class="bg-gray-50 dark:bg-gray-700/50 rounded-lg p-3 text-center">
+									<div class="bg-gray-50 rounded-lg p-3 text-center">
 										<div class="text-2xl mb-1">{bestWeeklyStreak.person_emoji}</div>
-										<div class="text-2xl font-bold text-blue-600 dark:text-blue-400">{bestWeeklyStreak.longest_weekly_streak}</div>
-										<div class="text-xs text-gray-500 dark:text-gray-400">weeks ({bestWeeklyStreak.metric.emoji} {bestWeeklyStreak.metric.name})</div>
+										<div class="text-2xl font-bold text-brand-600 ">{bestWeeklyStreak.longest_weekly_streak}</div>
+										<div class="text-xs text-gray-500 ">weeks ({bestWeeklyStreak.metric.emoji} {bestWeeklyStreak.metric.name})</div>
 									</div>
 								{/if}
 							</div>
@@ -1748,17 +1748,17 @@ return { days: allDays, maxCount, weeks };
 				{@const maxVal = Math.max(...trend.map(t => t.total), 0)}
 				{@const hasAnyEntries = streaks.some(s => s.total_entries > 0)}
 				
-				<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden transition-colors duration-200">
-					<div class="bg-orange-50 dark:bg-orange-900/30 px-4 py-3 border-b dark:border-gray-700 flex items-center gap-2">
+				<div class="bg-surface rounded-xl overflow-hidden transition-colors duration-200">
+					<div class="bg-gold-50 px-4 py-3 border-b flex items-center gap-2">
 						<span class="text-xl">{metric.emoji}</span>
-						<h3 class="font-semibold text-orange-800 dark:text-orange-300">{metric.name} Streaks & Records</h3>
+						<h3 class="font-semibold text-gold-800 ">{metric.name} Streaks & Records</h3>
 					</div>
 					
 					{#if !hasAnyEntries}
 						<div class="p-6 text-center">
 							<div class="text-4xl mb-3">🚀</div>
-							<div class="text-gray-600 dark:text-gray-300 font-medium">No {metric.name.toLowerCase()} yet!</div>
-							<div class="text-sm text-gray-400 dark:text-gray-500">Start logging to build your streaks</div>
+							<div class="text-gray-600 font-medium">No {metric.name.toLowerCase()} yet!</div>
+							<div class="text-sm text-gray-400 ">Start logging to build your streaks</div>
 						</div>
 					{:else}
 						{@const totalEntries = streaks.reduce((sum, s) => sum + s.total_entries, 0)}
@@ -1766,36 +1766,36 @@ return { days: allDays, maxCount, weeks };
 						
 						<!-- Current Activity Summary (early year) -->
 						{#if !hasRecords}
-							<div class="p-4 bg-gradient-to-r from-indigo-50 to-blue-50 dark:from-indigo-900/20 dark:to-blue-900/20 border-b dark:border-gray-700">
+							<div class="p-4 bg-brand-50 border-b ">
 								<div class="flex items-center justify-between">
 									<div>
-										<h4 class="text-sm font-semibold text-indigo-700 dark:text-indigo-300 mb-1">📊 Getting Started</h4>
-										<div class="text-xs text-gray-500 dark:text-gray-400">
+										<h4 class="text-sm font-semibold text-brand-700 mb-1">📊 Getting Started</h4>
+										<div class="text-xs text-gray-500 ">
 											{totalEntries} {totalEntries === 1 ? 'entry' : 'entries'} logged so far
 										</div>
 									</div>
 									<div class="text-right">
-										<div class="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{totalEntries}</div>
-										<div class="text-xs text-gray-500 dark:text-gray-400">total</div>
+										<div class="text-3xl font-bold text-brand-600 ">{totalEntries}</div>
+										<div class="text-xs text-gray-500 ">total</div>
 									</div>
 								</div>
-								<div class="mt-3 p-2 bg-white/50 dark:bg-gray-800/50 rounded-lg text-xs text-gray-600 dark:text-gray-400">
+								<div class="mt-3 p-2 bg-white/50 rounded-lg text-xs text-gray-600 ">
 									💡 Log on consecutive days to build daily streaks, or log weekly to build weekly streaks!
 								</div>
 							</div>
 						{:else}
 							<!-- Record Holders -->
-							<div class="p-4 bg-gradient-to-r from-orange-50 to-amber-50 dark:from-orange-900/20 dark:to-amber-900/20 border-b dark:border-gray-700">
-								<h4 class="text-sm font-semibold text-orange-700 dark:text-orange-300 mb-3">🏆 Records</h4>
+							<div class="p-4 bg-gold-50 border-b ">
+								<h4 class="text-sm font-semibold text-gold-700 mb-3">🏆 Records</h4>
 								<div class="grid grid-cols-2 gap-3">
 								<!-- Longest Daily Streak -->
 								{#if dailyChamp && dailyChamp.longest_daily_streak > 1}
-									<div class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-3">
-										<div class="text-xs text-gray-500 dark:text-gray-400 mb-1">🔥 Longest Daily</div>
+									<div class="bg-white/80 rounded-lg p-3">
+										<div class="text-xs text-gray-500 mb-1">🔥 Longest Daily</div>
 										<div class="flex items-center gap-2">
 											<span class="text-lg">{dailyChamp.person_emoji}</span>
 											<div>
-												<span class="font-bold text-orange-600 dark:text-orange-400">{dailyChamp.longest_daily_streak} days</span>
+												<span class="font-bold text-gold-600 ">{dailyChamp.longest_daily_streak} days</span>
 												{#if dailyChamp.longest_daily_streak_start && dailyChamp.longest_daily_streak_end}
 													<div class="text-xs text-gray-400">
 														{dailyChamp.longest_daily_streak_start} → {dailyChamp.longest_daily_streak_end}
@@ -1808,12 +1808,12 @@ return { days: allDays, maxCount, weeks };
 								
 								<!-- Longest Weekly Streak -->
 								{#if weeklyChamp && weeklyChamp.longest_weekly_streak > 1}
-									<div class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-3">
-										<div class="text-xs text-gray-500 dark:text-gray-400 mb-1">📅 Longest Weekly</div>
+									<div class="bg-white/80 rounded-lg p-3">
+										<div class="text-xs text-gray-500 mb-1">📅 Longest Weekly</div>
 										<div class="flex items-center gap-2">
 											<span class="text-lg">{weeklyChamp.person_emoji}</span>
 											<div>
-												<span class="font-bold text-blue-600 dark:text-blue-400">{weeklyChamp.longest_weekly_streak} weeks</span>
+												<span class="font-bold text-brand-600 ">{weeklyChamp.longest_weekly_streak} weeks</span>
 												{#if weeklyChamp.longest_weekly_streak_start && weeklyChamp.longest_weekly_streak_end}
 													<div class="text-xs text-gray-400">
 														{weeklyChamp.longest_weekly_streak_start} → {weeklyChamp.longest_weekly_streak_end}
@@ -1826,24 +1826,24 @@ return { days: allDays, maxCount, weeks };
 								
 								<!-- Longest Monthly Streak -->
 								{#if monthlyChamp && monthlyChamp.longest_monthly_streak > 1}
-									<div class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-3">
-										<div class="text-xs text-gray-500 dark:text-gray-400 mb-1">📆 Longest Monthly</div>
+									<div class="bg-white/80 rounded-lg p-3">
+										<div class="text-xs text-gray-500 mb-1">📆 Longest Monthly</div>
 										<div class="flex items-center gap-2">
 											<span class="text-lg">{monthlyChamp.person_emoji}</span>
-											<span class="font-bold text-purple-600 dark:text-purple-400">{monthlyChamp.longest_monthly_streak} months</span>
+											<span class="font-bold text-brand-600 ">{monthlyChamp.longest_monthly_streak} months</span>
 										</div>
 									</div>
 								{/if}
 								
 								<!-- Most Active -->
 								{#if mostActive && mostActive.total_entries > 0}
-									<div class="bg-white/80 dark:bg-gray-800/80 rounded-lg p-3">
-										<div class="text-xs text-gray-500 dark:text-gray-400 mb-1">⭐ Most Active</div>
+									<div class="bg-white/80 rounded-lg p-3">
+										<div class="text-xs text-gray-500 mb-1">⭐ Most Active</div>
 										<div class="flex items-center gap-2">
 											<span class="text-lg">{mostActive.person_emoji}</span>
 											<div>
-												<span class="font-bold text-green-600 dark:text-green-400">{mostActive.total_entries} entries</span>
-												<div class="text-xs text-gray-400 dark:text-gray-500">{mostActive.entries_per_week_avg}/week avg</div>
+												<span class="font-bold text-brand-600 ">{mostActive.total_entries} entries</span>
+												<div class="text-xs text-gray-400 ">{mostActive.entries_per_week_avg}/week avg</div>
 											</div>
 										</div>
 									</div>
@@ -1853,14 +1853,14 @@ return { days: allDays, maxCount, weeks };
 						{/if}
 						
 						<!-- Individual Stats -->
-						<div class="divide-y dark:divide-gray-700">
+						<div class="divide-y ">
 							{#each streaks.sort((a, b) => b.total_entries - a.total_entries) as streak}
 								{#if streak.total_entries > 0}
 									<div class="p-4">
 										<div class="flex items-start gap-3">
 											<span class="text-2xl">{streak.person_emoji}</span>
 											<div class="flex-1 min-w-0">
-												<div class="font-medium text-gray-800 dark:text-white">{streak.person_name}</div>
+												<div class="font-medium text-gray-800 ">{streak.person_name}</div>
 												<div class="text-xs text-gray-400">
 													{#if streak.first_entry}
 														First: {streak.first_entry} • Last: {streak.last_entry}
@@ -1871,36 +1871,36 @@ return { days: allDays, maxCount, weeks };
 												<div class="flex flex-wrap gap-2 mt-2">
 													<!-- Current Streaks -->
 													{#if streak.current_daily_streak > 1}
-														<span class="inline-flex items-center gap-1 bg-orange-100 dark:bg-orange-900/50 text-orange-700 dark:text-orange-300 text-xs px-2 py-1 rounded-full">
+														<span class="inline-flex items-center gap-1 bg-gold-100 text-gold-700 text-xs px-2 py-1 rounded-full">
 															🔥 {streak.current_daily_streak} days now
 														</span>
 													{/if}
 													{#if streak.current_weekly_streak > 1}
-														<span class="inline-flex items-center gap-1 bg-blue-100 dark:bg-blue-900/50 text-blue-700 dark:text-blue-300 text-xs px-2 py-1 rounded-full">
+														<span class="inline-flex items-center gap-1 bg-brand-100 text-brand-700 text-xs px-2 py-1 rounded-full">
 															📅 {streak.current_weekly_streak} weeks now
 														</span>
 													{/if}
 													{#if streak.current_monthly_streak > 1}
-														<span class="inline-flex items-center gap-1 bg-purple-100 dark:bg-purple-900/50 text-purple-700 dark:text-purple-300 text-xs px-2 py-1 rounded-full">
+														<span class="inline-flex items-center gap-1 bg-brand-100 text-brand-700 text-xs px-2 py-1 rounded-full">
 															📆 {streak.current_monthly_streak} months now
 														</span>
 													{/if}
 													
 													<!-- Best Records -->
 													{#if streak.longest_daily_streak > 1 && streak.longest_daily_streak !== streak.current_daily_streak}
-														<span class="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs px-2 py-1 rounded-full">
+														<span class="inline-flex items-center gap-1 bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">
 															Best: {streak.longest_daily_streak}d
 														</span>
 													{/if}
 													{#if streak.longest_weekly_streak > 1 && streak.longest_weekly_streak !== streak.current_weekly_streak}
-														<span class="inline-flex items-center gap-1 bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300 text-xs px-2 py-1 rounded-full">
+														<span class="inline-flex items-center gap-1 bg-gray-100 text-gray-600 text-xs px-2 py-1 rounded-full">
 															Best: {streak.longest_weekly_streak}w
 														</span>
 													{/if}
 												</div>
 												
 												<!-- Fun facts -->
-												<div class="flex flex-wrap gap-3 mt-2 text-xs text-gray-500 dark:text-gray-400">
+												<div class="flex flex-wrap gap-3 mt-2 text-xs text-gray-500 ">
 													{#if streak.busiest_day}
 														<span>📌 Loves {streak.busiest_day}s</span>
 													{/if}
@@ -1911,7 +1911,7 @@ return { days: allDays, maxCount, weeks };
 												</div>
 											</div>
 											<div class="text-right shrink-0">
-												<div class="text-2xl font-bold text-indigo-600 dark:text-indigo-400">{streak.total_entries}</div>
+												<div class="text-2xl font-bold text-brand-600 ">{streak.total_entries}</div>
 												<div class="text-xs text-gray-400">total</div>
 											</div>
 										</div>
@@ -1922,7 +1922,7 @@ return { days: allDays, maxCount, weeks };
 							<!-- People with no entries -->
 							{#each [streaks.filter(s => s.total_entries === 0)] as noEntries}
 								{#if noEntries.length > 0}
-									<div class="p-4 bg-gray-50 dark:bg-gray-700/50">
+									<div class="p-4 bg-gray-50 ">
 										<div class="text-sm text-gray-400">No entries yet:</div>
 										<div class="flex gap-2 mt-1">
 											{#each noEntries as streak}
@@ -1936,8 +1936,8 @@ return { days: allDays, maxCount, weeks };
 						
 						<!-- Monthly Trend Graph -->
 						{#if trend.length > 0}
-							<div class="border-t dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-900/50 dark:to-gray-800/30 p-4">
-								<div class="text-sm font-medium text-gray-700 dark:text-gray-300 mb-4 flex items-center justify-between">
+							<div class="border-t bg-gray-50 p-4">
+								<div class="text-sm font-medium text-gray-700 mb-4 flex items-center justify-between">
 									<span class="flex items-center gap-2">
 										<span>📊</span> Monthly Activity
 									</span>
@@ -1951,21 +1951,21 @@ return { days: allDays, maxCount, weeks };
 										{@const isLast = idx === trend.length - 1}
 										{@const isBest = point.total === maxVal && maxVal > 0}
 										<div class="flex-1 flex flex-col items-center gap-1 group relative">
-											<div class="text-xs font-semibold text-gray-600 dark:text-gray-300 mb-1">
+											<div class="text-xs font-semibold text-gray-600 mb-1">
 												{point.total}
 											</div>
 											<div 
-												class="w-full rounded-lg transition-all duration-500 hover:scale-105 relative overflow-hidden shadow-sm {isBest ? 'ring-2 ring-amber-400 ring-offset-1 dark:ring-offset-gray-800' : ''}"
+												class="w-full rounded-lg transition-all duration-500 relative overflow-hidden {isBest ? 'ring-2 ring-gold-400 ring-offset-1 ' : ''}"
 												style="height: {barHeight}px; background: linear-gradient(to top, {isLast ? '#f97316, #fb923c' : isBest ? '#f59e0b, #fbbf24' : '#fdba74, #fed7aa'})"
 											>
 												{#if isBest}
-													<div class="absolute -top-5 left-1/2 transform -translate-x-1/2 text-xs">
+													<div class="absolute -top-5 left-1/2 -translate-x-1/2 text-xs">
 														👑
 													</div>
 												{/if}
 											</div>
-											<div class="text-xs text-gray-500 dark:text-gray-400 font-medium mt-1">{formatMonthShort(point.month)}</div>
-											<div class="absolute -top-12 left-1/2 transform -translate-x-1/2 bg-gray-900 dark:bg-gray-700 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10 shadow-lg">
+											<div class="text-xs text-gray-500 font-medium mt-1">{formatMonthShort(point.month)}</div>
+											<div class="absolute -top-12 left-1/2 -translate-x-1/2 bg-gray-900 text-white text-xs px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none whitespace-nowrap z-10 ">
 												<div class="font-semibold">{formatMonth(point.month)}</div>
 												<div class="text-gray-300">{point.total} entries</div>
 											</div>
@@ -1974,8 +1974,8 @@ return { days: allDays, maxCount, weeks };
 								</div>
 							</div>
 						{:else}
-							<div class="border-t dark:border-gray-700 bg-gradient-to-b from-gray-50 to-white dark:from-gray-900/50 dark:to-gray-800/30 p-4 text-center">
-								<div class="text-gray-400 dark:text-gray-500 text-sm flex flex-col items-center gap-2">
+							<div class="border-t bg-gray-50 p-4 text-center">
+								<div class="text-gray-400 text-sm flex flex-col items-center gap-2">
 									<span class="text-2xl opacity-50">📊</span>
 									<span>Monthly trend chart will appear after the first month</span>
 								</div>
@@ -1985,7 +1985,7 @@ return { days: allDays, maxCount, weeks };
 				</div>
 			{/each}
 			
-			<div class="bg-orange-50 dark:bg-orange-900/30 border border-orange-200 dark:border-orange-700 rounded-xl p-4 text-orange-800 dark:text-orange-200 text-sm">
+			<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800 text-sm">
 				<strong>💡 Streak Types:</strong>
 				<ul class="mt-2 space-y-1 text-xs">
 					<li>🔥 <strong>Daily:</strong> Consecutive days with at least one entry</li>
@@ -2023,20 +2023,20 @@ return { days: allDays, maxCount, weeks };
 		{/if}
 
 		<!-- Previous Seasons Teaser -->
-		<div class="bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-2xl shadow-lg p-6 border border-amber-200 dark:border-amber-800 print:hidden">
+		<div class="bg-gold-50 rounded-2xl p-6 border border-gold-200 print:hidden">
 			<div class="flex items-center justify-between flex-wrap gap-4">
 				<div class="flex items-center gap-4">
 					<div class="text-4xl">📜</div>
 					<div>
-						<h3 class="text-lg font-bold text-gray-800 dark:text-white">{t.stats?.previousSeasons || 'Previous Seasons'}</h3>
-						<p class="text-sm text-gray-600 dark:text-gray-400">
+						<h3 class="text-lg font-bold text-gray-800 ">{t.stats?.previousSeasons || 'Previous Seasons'}</h3>
+						<p class="text-sm text-gray-600 ">
 							{t.stats?.seeHowWeDid || 'See how we did in earlier years'}
 						</p>
 					</div>
 				</div>
 				<a 
 					href="{base}/history"
-					class="inline-flex items-center gap-2 px-4 py-2 bg-amber-500 hover:bg-amber-600 text-white font-medium rounded-lg transition-colors shadow-md hover:shadow-lg"
+					class="inline-flex items-center gap-2 px-4 py-2 bg-gold hover:bg-gold-300 text-white font-medium rounded-lg transition-colors "
 				>
 					<span>View History</span>
 					<span>→</span>
@@ -2044,14 +2044,14 @@ return { days: allDays, maxCount, weeks };
 			</div>
 			
 			<!-- Quick preview of past winners -->
-			<div class="mt-4 pt-4 border-t border-amber-200 dark:border-amber-700 grid grid-cols-2 gap-4">
+			<div class="mt-4 pt-4 border-t border-gold-200 grid grid-cols-2 gap-4">
 				{#each (data.pastSeasons ?? []).slice(0, 2) as past}
 					{@const winners = past.results.filter((r) => r.rank === 1)}
 					<div class="flex items-center gap-3">
 						<span class="text-2xl">{past.metric_emoji}</span>
 						<div>
-							<div class="text-xs text-gray-500 dark:text-gray-400">{past.year} Winner</div>
-							<div class="font-semibold text-gray-800 dark:text-white">🥇 {winners.map((w) => w.person_name).join(' & ')} ({winners[0]?.score ?? 0})</div>
+							<div class="text-xs text-gray-500 ">{past.year} Winner</div>
+							<div class="font-semibold text-gray-800 ">🥇 {winners.map((w) => w.person_name).join(' & ')} ({winners[0]?.score ?? 0})</div>
 						</div>
 					</div>
 				{/each}

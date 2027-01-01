@@ -39,7 +39,7 @@
 </script>
 
 <!-- Head-to-Head Comparison -->
-<div class="bg-white rounded-xl shadow-lg p-4">
+<div class="bg-surface rounded-xl p-4">
 	<h2 class="font-semibold text-gray-800 mb-4">⚔️ Head-to-Head Comparison</h2>
 
 	<div class="mb-4">
@@ -48,7 +48,7 @@
 			{#each comparisons as other}
 				<button
 					onclick={() => compareWith = other.personId}
-					class="px-4 py-2 rounded-lg transition-colors {compareWith === other.personId ? 'bg-indigo-600 text-white' : 'bg-gray-100 hover:bg-gray-200'}"
+					class="px-4 py-2 rounded-lg transition-colors {compareWith === other.personId ? 'bg-solid text-white' : 'bg-gray-100 hover:bg-gray-200'}"
 				>
 					{other.personEmoji} {other.personName}
 				</button>
@@ -64,17 +64,17 @@
 				<div class="flex items-center justify-between">
 					<div class="text-center flex-1">
 						<div class="text-3xl mb-1">{person.emoji}</div>
-						<div class="text-2xl font-bold text-indigo-600">{totalEntries}</div>
+						<div class="text-2xl font-bold text-brand-600">{totalEntries}</div>
 					</div>
 					<div class="text-2xl font-bold text-gray-400">vs</div>
 					<div class="text-center flex-1">
 						<div class="text-3xl mb-1">{comparisonData.personEmoji}</div>
-						<div class="text-2xl font-bold text-indigo-600">{comparisonData.total}</div>
+						<div class="text-2xl font-bold text-brand-600">{comparisonData.total}</div>
 					</div>
 				</div>
 				{#if true}
 					{@const diff = totalEntries - comparisonData.total}
-					<div class="text-center mt-2 text-sm {diff > 0 ? 'text-green-600' : diff < 0 ? 'text-red-500' : 'text-gray-500'}">
+					<div class="text-center mt-2 text-sm {diff > 0 ? 'text-brand-600' : diff < 0 ? 'text-danger-500' : 'text-gray-500'}">
 						{#if diff > 0}
 							{person.name} is ahead by {diff}
 						{:else if diff < 0}
@@ -101,7 +101,7 @@
 							<span class="w-20 text-sm">{person.name}</span>
 							<div class="flex-1 h-6 bg-gray-200 rounded overflow-hidden">
 								<div
-									class="h-full bg-indigo-500"
+									class="h-full bg-solid"
 									style="width: {(myCount / maxOfTwo) * 100}%"
 								></div>
 							</div>
@@ -111,7 +111,7 @@
 							<span class="w-20 text-sm">{comparisonData.personName}</span>
 							<div class="flex-1 h-6 bg-gray-200 rounded overflow-hidden">
 								<div
-									class="h-full bg-pink-500"
+									class="h-full bg-cake"
 									style="width: {(theirCount / maxOfTwo) * 100}%"
 								></div>
 							</div>

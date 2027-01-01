@@ -102,30 +102,30 @@
 	</style>
 </svelte:head>
 
-<div class="min-h-screen bg-gray-100 p-4 print:bg-white print:p-0">
+<div class="min-h-screen bg-gray-100 p-4 print:bg-surface print:p-0">
 	{#if data.authorized === false}
-		<div class="max-w-4xl mx-auto bg-white rounded-xl shadow-lg p-8 text-center">
+		<div class="max-w-4xl mx-auto bg-surface rounded-xl p-8 text-center">
 			<div class="text-6xl mb-4">🔒</div>
 			<p class="text-gray-500">Please log in to view export.</p>
 		</div>
 	{:else}
 	<!-- Header - no print -->
 	<div class="no-print max-w-4xl mx-auto mb-6">
-		<div class="bg-white rounded-xl shadow-lg p-4 flex items-center justify-between">
-			<a href="{base}/stats" class="text-indigo-600 hover:text-indigo-800 flex items-center gap-2">
+		<div class="bg-surface rounded-xl p-4 flex items-center justify-between">
+			<a href="{base}/stats" class="text-brand-600 hover:text-brand-800 flex items-center gap-2">
 				← Back to Stats
 			</a>
 			<h1 class="text-xl font-bold text-gray-800">📄 Export & Print</h1>
 			<div class="flex gap-2">
 				<button
 					onclick={downloadCSV}
-					class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700"
+					class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover"
 				>
 					📥 Download CSV
 				</button>
 				<button
 					onclick={printPage}
-					class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700"
+					class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover"
 				>
 					🖨️ Print
 				</button>
@@ -134,19 +134,19 @@
 	</div>
 
 	{#if !data.season}
-		<div class="max-w-4xl mx-auto bg-yellow-50 border border-yellow-200 rounded-xl p-8 text-center text-yellow-800">
+		<div class="max-w-4xl mx-auto bg-gold-50 border border-gold-200 rounded-xl p-8 text-center text-gold-800">
 			No active season found.
 		</div>
 	{:else}
 		<!-- Person selector - no print -->
 		<div class="no-print max-w-4xl mx-auto mb-6">
-			<div class="bg-white rounded-xl shadow p-4">
+			<div class="bg-surface rounded-xl p-4">
 				<h2 class="text-sm font-medium text-gray-600 mb-3">Select person for detailed view:</h2>
 				<div class="flex flex-wrap gap-2">
 					{#each data.people || [] as person}
 						<button
 							onclick={() => selectPerson(person.id)}
-							class="px-4 py-2 rounded-lg font-medium transition-colors {selectedPerson === person.id ? 'bg-indigo-600 text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}"
+							class="px-4 py-2 rounded-lg font-medium transition-colors {selectedPerson === person.id ? 'bg-solid text-white' : 'bg-gray-100 text-gray-700 hover:bg-gray-200'}"
 						>
 							{person.emoji} {person.name}
 						</button>
@@ -163,18 +163,18 @@
 				<!-- Printable Summary -->
 				<div class="max-w-4xl mx-auto space-y-6">
 					<!-- Header -->
-					<div class="bg-white rounded-xl shadow-lg p-8 text-center print:shadow-none print:border print:border-gray-300">
+					<div class="bg-surface rounded-xl p-8 text-center print:shadow-none print:border print:border-gray-300">
 						<div class="text-6xl mb-4">{person.emoji}</div>
 						<h1 class="text-3xl font-bold text-gray-800">{person.name}'s Year in Review</h1>
 						<p class="text-gray-500 mt-2">{data.season.name}</p>
 					</div>
 
 					<!-- Summary Stats -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
+					<div class="bg-surface rounded-xl p-6 print:shadow-none print:border print:border-gray-300">
 						<h2 class="text-xl font-bold text-gray-800 mb-4">📊 Summary</h2>
 						<div class="grid grid-cols-2 sm:grid-cols-3 gap-4">
-							<div class="text-center p-4 bg-indigo-50 rounded-lg">
-								<div class="text-3xl font-bold text-indigo-600">{stats.total}</div>
+							<div class="text-center p-4 bg-brand-50 rounded-lg">
+								<div class="text-3xl font-bold text-brand-600">{stats.total}</div>
 								<div class="text-sm text-gray-600">Total Entries</div>
 							</div>
 							{#each data.metrics || [] as metric}
@@ -189,7 +189,7 @@
 
 					<!-- Goals Progress -->
 					{#if personGoals.length > 0}
-						<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
+						<div class="bg-surface rounded-xl p-6 print:shadow-none print:border print:border-gray-300">
 							<h2 class="text-xl font-bold text-gray-800 mb-4">🎯 Goals</h2>
 							<div class="space-y-4">
 								{#each personGoals as goal}
@@ -203,7 +203,7 @@
 										</div>
 										<div class="h-4 bg-gray-200 rounded-full overflow-hidden">
 											<div 
-												class="h-full {percent >= 100 ? 'bg-green-500' : 'bg-indigo-500'}"
+												class="h-full {percent >= 100 ? 'bg-solid' : 'bg-solid'}"
 												style="width: {percent}%"
 											></div>
 										</div>
@@ -214,12 +214,12 @@
 					{/if}
 
 					<!-- Streaks & Records -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300 print-break">
+					<div class="bg-surface rounded-xl p-6 print:shadow-none print:border print:border-gray-300 print-break">
 						<h2 class="text-xl font-bold text-gray-800 mb-4">🔥 Streaks & Records</h2>
 						<div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
 							{#each personStreaks as { metric, streaks }}
 								{#if streaks && streaks.total_entries > 0}
-									<div class="p-4 bg-orange-50 rounded-lg">
+									<div class="p-4 bg-gold-50 rounded-lg">
 										<div class="flex items-center gap-2 mb-2">
 											<span class="text-xl">{metric.emoji}</span>
 											<span class="font-medium">{metric.name}</span>
@@ -261,7 +261,7 @@
 					</div>
 
 					<!-- Monthly Breakdown -->
-					<div class="bg-white rounded-xl shadow-lg p-6 print:shadow-none print:border print:border-gray-300">
+					<div class="bg-surface rounded-xl p-6 print:shadow-none print:border print:border-gray-300">
 						<h2 class="text-xl font-bold text-gray-800 mb-4">📅 Monthly Breakdown</h2>
 						<div class="overflow-x-auto">
 							<table class="w-full text-sm">
@@ -282,7 +282,7 @@
 											<td class="py-2 px-3 font-medium">{monthNames[i]}</td>
 											{#each data.metrics || [] as metric}
 												{@const count = monthData.find(m => m.metric_name === metric.name)?.count || 0}
-												<td class="text-center py-2 px-3 {count > 0 ? 'text-indigo-600 font-medium' : 'text-gray-300'}">{count || '-'}</td>
+												<td class="text-center py-2 px-3 {count > 0 ? 'text-brand-600 font-medium' : 'text-gray-300'}">{count || '-'}</td>
 											{/each}
 											<td class="text-center py-2 px-3 font-bold">{monthTotal || '-'}</td>
 										</tr>
@@ -296,7 +296,7 @@
 		{:else}
 			<!-- Group overview when no person selected -->
 			<div class="max-w-4xl mx-auto">
-				<div class="bg-white rounded-xl shadow-lg p-8 text-center">
+				<div class="bg-surface rounded-xl p-8 text-center">
 					<div class="text-4xl mb-4">👆</div>
 					<p class="text-gray-600">Select a person above to see their detailed report</p>
 					<p class="text-sm text-gray-400 mt-2">Or download CSV for all data</p>

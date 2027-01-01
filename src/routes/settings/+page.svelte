@@ -314,15 +314,15 @@
 </script>
 
 <div class="space-y-6">
-	<div class="bg-white rounded-2xl shadow-lg p-6">
+	<div class="bg-surface rounded-2xl p-6">
 		<h1 class="text-2xl font-bold text-gray-800">⚙️ {t.nav.settings ?? 'Settings'}</h1>
 		<p class="text-gray-500 mt-1">Manage people and metrics</p>
 	</div>
 
 	<!-- People Section -->
-	<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-		<div class="bg-indigo-50 px-4 py-3 border-b">
-			<h2 class="font-semibold text-indigo-800">👥 People</h2>
+	<div class="bg-surface rounded-xl overflow-hidden">
+		<div class="bg-brand-50 px-4 py-3 border-b">
+			<h2 class="font-semibold text-brand-800">👥 People</h2>
 		</div>
 		
 		<div class="p-4 space-y-3">
@@ -332,7 +332,7 @@
 					type="text"
 					bind:value={newPersonEmoji}
 					placeholder="😀"
-					class="w-14 px-2 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none text-center text-xl"
+					class="w-14 px-2 py-2 border rounded-lg focus:border-brand-500 focus:outline-none text-center text-xl"
 					maxlength="2"
 					disabled={personLoading}
 				/>
@@ -340,13 +340,13 @@
 					type="text"
 					bind:value={newPersonName}
 					placeholder="New person name..."
-					class="flex-1 px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+					class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 					disabled={personLoading}
 				/>
 				<button
 					type="submit"
 					disabled={personLoading || !newPersonName.trim()}
-					class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 disabled:opacity-50 transition-colors"
+					class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover disabled:opacity-50 transition-colors"
 				>
 					Add
 				</button>
@@ -355,7 +355,7 @@
 			<p class="text-sm text-gray-600">
 				🔑 Give everyone their own PIN. With it they set their goal and log their own entries; they don't see anyone else's.
 			</p>
-			{#if personError}<p role="alert" class="text-sm text-red-600">{personError}</p>{/if}
+			{#if personError}<p role="alert" class="text-sm text-danger-600">{personError}</p>{/if}
 
 			<!-- People list -->
 			<div class="divide-y">
@@ -365,17 +365,17 @@
 							<input
 								type="text"
 								bind:value={editingPersonEmoji}
-								class="w-14 px-2 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none text-center text-xl"
+								class="w-14 px-2 py-2 border rounded-lg focus:border-brand-500 focus:outline-none text-center text-xl"
 								maxlength="2"
 							/>
 							<input
 								type="text"
 								bind:value={editingPersonName}
-								class="flex-1 px-3 py-2 border rounded-lg focus:border-indigo-500 focus:outline-none"
+								class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							/>
 							<button
 								onclick={() => updatePerson(person.id, editingPersonName, !!person.is_active, editingPersonEmoji)}
-								class="px-3 py-1 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+								class="px-3 py-1 bg-solid text-white rounded-lg text-sm hover:bg-solid-hover"
 							>
 								Save
 							</button>
@@ -398,7 +398,7 @@
 							</button>
 							<button
 								onclick={() => updatePerson(person.id, person.name, !person.is_active, person.emoji)}
-								class="px-3 py-1 {person.is_active ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-green-100 text-green-600 hover:bg-green-200'} rounded-lg text-sm"
+								class="px-3 py-1 {person.is_active ? 'bg-danger-100 text-danger-600 hover:bg-danger-200' : 'bg-brand-100 text-brand-600 hover:bg-brand-200'} rounded-lg text-sm"
 							>
 								{person.is_active ? 'Deactivate' : 'Activate'}
 							</button>
@@ -406,7 +406,7 @@
 								<button
 									onclick={() => changePersonPin(person.id, 'create')}
 									disabled={personLoading}
-									class="px-3 py-1 bg-indigo-100 text-indigo-700 rounded-lg text-sm hover:bg-indigo-200 disabled:opacity-50"
+									class="px-3 py-1 bg-brand-100 text-brand-700 rounded-lg text-sm hover:bg-brand-200 disabled:opacity-50"
 								>
 									🔑 {data.personIdsWithPin.includes(person.id) ? 'New PIN' : 'Create PIN'}
 								</button>
@@ -421,7 +421,7 @@
 								</button>
 							{/if}
 							{#if newPin?.personId === person.id}
-								<p role="status" class="w-full bg-green-50 border border-green-200 rounded-lg p-3 text-sm text-green-800">
+								<p role="status" class="w-full bg-brand-50 border border-brand-200 rounded-lg p-3 text-sm text-brand-800">
 									PIN for {person.name}: <strong class="text-lg tracking-widest">{newPin.pin}</strong><br />
 									Share it now, it won't be shown again.
 								</p>
@@ -434,9 +434,9 @@
 	</div>
 
 	<!-- Metrics Section -->
-	<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-		<div class="bg-purple-50 px-4 py-3 border-b">
-			<h2 class="font-semibold text-purple-800">📏 Metrics</h2>
+	<div class="bg-surface rounded-xl overflow-hidden">
+		<div class="bg-brand-50 px-4 py-3 border-b">
+			<h2 class="font-semibold text-brand-800">📏 Metrics</h2>
 		</div>
 		
 		<div class="p-4 space-y-3">
@@ -447,27 +447,27 @@
 						type="text"
 						bind:value={newMetricEmoji}
 						placeholder="📊"
-						class="w-14 px-2 py-2 border rounded-lg text-center text-xl focus:border-purple-500 focus:outline-none"
+						class="w-14 px-2 py-2 border rounded-lg text-center text-xl focus:border-brand-500 focus:outline-none"
 						maxlength="2"
 					/>
 					<input
 						type="text"
 						bind:value={newMetricName}
 						placeholder="Metric name (English)..."
-						class="flex-1 px-3 py-2 border rounded-lg focus:border-purple-500 focus:outline-none"
+						class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 						disabled={metricLoading}
 					/>
 					<input
 						type="text"
 						bind:value={newMetricNameNl}
 						placeholder="🇳🇱 Dutch name..."
-						class="flex-1 px-3 py-2 border rounded-lg focus:border-purple-500 focus:outline-none"
+						class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 						disabled={metricLoading}
 					/>
 					<button
 						type="submit"
 						disabled={metricLoading || !newMetricName.trim()}
-						class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 disabled:opacity-50 transition-colors"
+						class="px-4 py-2 bg-solid text-white rounded-lg hover:bg-solid-hover disabled:opacity-50 transition-colors"
 					>
 						Add
 					</button>
@@ -481,24 +481,24 @@
 							<input
 								type="text"
 								bind:value={editingMetricEmoji}
-								class="w-12 px-2 py-2 border rounded-lg text-center text-xl focus:border-purple-500 focus:outline-none"
+								class="w-12 px-2 py-2 border rounded-lg text-center text-xl focus:border-brand-500 focus:outline-none"
 								maxlength="2"
 							/>
 							<input
 								type="text"
 								bind:value={editingMetricName}
 								placeholder="English name"
-								class="flex-1 px-3 py-2 border rounded-lg focus:border-purple-500 focus:outline-none"
+								class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							/>
 							<input
 								type="text"
 								bind:value={editingMetricNameNl}
 								placeholder="🇳🇱 Dutch name"
-								class="flex-1 px-3 py-2 border rounded-lg focus:border-purple-500 focus:outline-none"
+								class="flex-1 px-3 py-2 border rounded-lg focus:border-brand-500 focus:outline-none"
 							/>
 							<button
 								onclick={() => updateMetric(metric.id, editingMetricName, !!metric.is_active, editingMetricEmoji, editingMetricNameNl)}
-								class="px-3 py-1 bg-green-600 text-white rounded-lg text-sm hover:bg-green-700"
+								class="px-3 py-1 bg-solid text-white rounded-lg text-sm hover:bg-solid-hover"
 							>
 								Save
 							</button>
@@ -524,7 +524,7 @@
 							</button>
 							<button
 								onclick={() => updateMetric(metric.id, metric.name, !metric.is_active, metric.emoji, metric.name_nl ?? undefined)}
-								class="px-3 py-1 {metric.is_active ? 'bg-red-100 text-red-600 hover:bg-red-200' : 'bg-green-100 text-green-600 hover:bg-green-200'} rounded-lg text-sm"
+								class="px-3 py-1 {metric.is_active ? 'bg-danger-100 text-danger-600 hover:bg-danger-200' : 'bg-brand-100 text-brand-600 hover:bg-brand-200'} rounded-lg text-sm"
 							>
 								{metric.is_active ? 'Deactivate' : 'Activate'}
 							</button>
@@ -535,25 +535,25 @@
 		</div>
 	</div>
 
-	<div class="bg-blue-50 border border-blue-200 rounded-xl p-4 text-blue-800 text-sm">
+	<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 		<strong>💡 Tip:</strong> Deactivating a person or metric hides them from dropdowns but keeps historical data intact.
 	</div>
 
 	<!-- Goals Section -->
 	{#if data.season}
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-			<div class="bg-green-50 px-4 py-3 border-b">
-				<h2 class="font-semibold text-green-800">🎯 Goals for {data.season.name}</h2>
-				<p class="text-sm text-green-600 mt-1">Set expected targets for each person per metric</p>
+		<div class="bg-surface rounded-xl overflow-hidden">
+			<div class="bg-brand-50 px-4 py-3 border-b">
+				<h2 class="font-semibold text-brand-800">🎯 Goals for {data.season.name}</h2>
+				<p class="text-sm text-brand-600 mt-1">Set expected targets for each person per metric</p>
 				{#if data.goalDeadline}
-					<p class="text-sm text-green-600 mt-1">
+					<p class="text-sm text-brand-600 mt-1">
 						{data.goalsLocked ? 'Sporting goals are final. A missing goal can still be set once.' : `Sporting goals can be changed up to and including ${data.goalDeadline}.`}
 					</p>
 					{#if peopleWithoutGoal.length > 0}
-						<p class="text-sm text-amber-700 mt-1">⚠️ No sporting goal yet: {peopleWithoutGoal.join(', ')}</p>
+						<p class="text-sm text-gold-700 mt-1">⚠️ No sporting goal yet: {peopleWithoutGoal.join(', ')}</p>
 					{/if}
 				{/if}
-				{#if goalError}<p role="alert" class="text-sm text-red-600 mt-1">{goalError}</p>{/if}
+				{#if goalError}<p role="alert" class="text-sm text-danger-600 mt-1">{goalError}</p>{/if}
 			</div>
 			
 			<div class="p-4">
@@ -580,7 +580,7 @@
 										max="999"
 										value={currentGoal}
 										onchange={(e) => saveGoal(person.id, metric.id, parseInt((e.target as HTMLInputElement).value) || 0)}
-										class="w-16 px-2 py-1 text-sm border rounded focus:border-green-500 focus:outline-none text-center"
+										class="w-16 px-2 py-1 text-sm border rounded focus:border-brand-500 focus:outline-none text-center"
 										disabled={goalLoading || (data.goalsLocked && currentGoal > 0 && metric.name.toLowerCase() === 'sporting')}
 									/>
 								</div>
@@ -591,15 +591,15 @@
 			</div>
 		</div>
 
-		<div class="bg-green-50 border border-green-200 rounded-xl p-4 text-green-800 text-sm">
+		<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 			<strong>💡 Tip:</strong> Goals help track progress. Set to 0 to remove a goal. Check the Stats page to see how everyone is doing!
 		</div>
 
 		<!-- Countries Section -->
-		<div class="bg-white rounded-xl shadow-lg overflow-hidden">
-			<div class="bg-teal-50 px-4 py-3 border-b">
-				<h2 class="font-semibold text-teal-800">🌍 Countries Visited</h2>
-				<p class="text-sm text-teal-600 mt-1">Track which countries each person visited this year (including Netherlands 🇳🇱)</p>
+		<div class="bg-surface rounded-xl overflow-hidden">
+			<div class="bg-brand-50 px-4 py-3 border-b">
+				<h2 class="font-semibold text-brand-800">🌍 Countries Visited</h2>
+				<p class="text-sm text-brand-600 mt-1">Track which countries each person visited this year (including Netherlands 🇳🇱)</p>
 			</div>
 			
 			<div class="p-4">
@@ -608,12 +608,12 @@
 						<div class="flex items-center gap-2 mb-3">
 							<span class="text-xl">{person.emoji}</span>
 							<h3 class="font-medium text-gray-800">{person.name}</h3>
-							<span class="text-sm text-teal-600 bg-teal-100 px-2 py-0.5 rounded-full">
+							<span class="text-sm text-brand-600 bg-brand-100 px-2 py-0.5 rounded-full">
 								{getPersonCountryCount(person.id)} countries
 							</span>
 							<button
 								onclick={() => selectedPersonForCountry = selectedPersonForCountry === person.id ? null : person.id}
-								class="ml-auto text-sm text-teal-600 hover:text-teal-800"
+								class="ml-auto text-sm text-brand-600 hover:text-brand-800"
 							>
 								{selectedPersonForCountry === person.id ? '▼ Hide' : '▶ Edit'}
 							</button>
@@ -629,7 +629,7 @@
 											<button
 												onclick={() => toggleCountry(person.id, country.code, country.name)}
 												disabled={countryLoading}
-												class="px-2 py-1 text-sm rounded-lg bg-teal-500 text-white hover:bg-teal-600 transition-colors"
+												class="px-2 py-1 text-sm rounded-lg bg-solid text-white hover:bg-solid-hover transition-colors"
 												title="Remove {country.name}"
 											>
 												{country.flag} {country.code} ✕
@@ -646,7 +646,7 @@
 									<div class="flex flex-wrap gap-1 mb-2">
 										<button
 											onclick={() => selectedCountryInitial = 'ALL'}
-											class="px-2 py-1 text-xs rounded-md transition-colors {selectedCountryInitial === 'ALL' ? 'bg-teal-600 text-white' : 'bg-white border text-gray-600 hover:bg-gray-100'}"
+											class="px-2 py-1 text-xs rounded-md transition-colors {selectedCountryInitial === 'ALL' ? 'bg-solid text-white' : 'bg-surface border text-gray-600 hover:bg-gray-100'}"
 											disabled={countryLoading}
 										>
 											All
@@ -654,7 +654,7 @@
 										{#each countryInitials as initial}
 											<button
 												onclick={() => selectedCountryInitial = initial}
-												class="w-7 h-7 text-xs rounded-md transition-colors {selectedCountryInitial === initial ? 'bg-teal-600 text-white' : 'bg-white border text-gray-600 hover:bg-gray-100'}"
+												class="w-7 h-7 text-xs rounded-md transition-colors {selectedCountryInitial === initial ? 'bg-solid text-white' : 'bg-surface border text-gray-600 hover:bg-gray-100'}"
 												disabled={countryLoading}
 											>
 												{initial}
@@ -665,16 +665,16 @@
 										type="text"
 										bind:value={countrySearch}
 										placeholder="Search country by name or code..."
-										class="w-full px-3 py-2 text-sm border rounded-lg focus:border-teal-500 focus:outline-none mb-2"
+										class="w-full px-3 py-2 text-sm border rounded-lg focus:border-brand-500 focus:outline-none mb-2"
 										disabled={countryLoading}
 									/>
-									<div class="max-h-56 overflow-y-auto border rounded-lg bg-white p-2">
+									<div class="max-h-56 overflow-y-auto border rounded-lg bg-surface p-2">
 										<div class="flex flex-wrap gap-2">
 											{#each filteredCountries as country}
 												<button
 													onclick={() => toggleCountry(person.id, country.code, country.name)}
 													disabled={countryLoading}
-													class="px-2 py-1 text-sm rounded-lg transition-colors {hasVisitedCountry(person.id, country.code) ? 'bg-teal-500 text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}"
+													class="px-2 py-1 text-sm rounded-lg transition-colors {hasVisitedCountry(person.id, country.code) ? 'bg-solid text-white' : 'bg-gray-100 hover:bg-gray-200 text-gray-700'}"
 													title={country.name}
 												>
 													{country.flag} {country.code}
@@ -704,7 +704,7 @@
 			</div>
 		</div>
 
-		<div class="bg-teal-50 border border-teal-200 rounded-xl p-4 text-teal-800 text-sm">
+		<div class="bg-brand-50 border border-brand-200 rounded-xl p-4 text-brand-800 text-sm">
 			<strong>💡 Tip:</strong> Track all the countries visited this year! This data will appear in the New Year's quiz reveal to show who traveled the most. Don't forget to include the Netherlands 🇳🇱 as our home country!
 		</div>
 	{/if}

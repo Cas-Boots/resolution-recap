@@ -118,27 +118,27 @@
 <div class="space-y-4">
 	<!-- Section 1: Level / XP Card -->
 	{#if playerStats}
-		<div class="bg-gradient-to-r from-purple-600 to-indigo-600 rounded-xl shadow-lg p-4 text-white">
+		<div class="bg-solid rounded-xl p-4 text-white">
 			<div class="flex items-center gap-4">
 				<div class="text-4xl">{playerStats.level.emoji}</div>
 				<div class="flex-1">
 					<div class="flex items-center gap-2">
 						<span class="text-lg font-bold">Level {playerStats.level.level}</span>
-						<span class="text-purple-200">•</span>
-						<span class="text-purple-200">{playerStats.level.name}</span>
+						<span class="text-brand-200">•</span>
+						<span class="text-brand-200">{playerStats.level.name}</span>
 					</div>
 					<div class="mt-2">
 						<div class="flex justify-between text-sm mb-1">
 							<span>{playerStats.xp.total.toLocaleString()} XP</span>
 							{#if playerStats.xpToNextLevel > 0}
-								<span class="text-purple-200">{playerStats.xpToNextLevel.toLocaleString()} to next level</span>
+								<span class="text-brand-200">{playerStats.xpToNextLevel.toLocaleString()} to next level</span>
 							{:else}
-								<span class="text-yellow-300">Max Level!</span>
+								<span class="text-gold-300">Max Level!</span>
 							{/if}
 						</div>
-						<div class="w-full bg-purple-900/50 rounded-full h-2.5">
+						<div class="w-full bg-solid/50 rounded-full h-2.5">
 							<div
-								class="bg-gradient-to-r from-yellow-400 to-yellow-300 h-2.5 rounded-full transition-all duration-500"
+								class="bg-solid h-2.5 rounded-full transition-all duration-500"
 								style="width: {playerStats.progress}%"
 							></div>
 						</div>
@@ -147,31 +147,31 @@
 			</div>
 			<!-- XP Breakdown toggle -->
 			<details class="mt-3">
-				<summary class="text-sm text-purple-200 cursor-pointer hover:text-white">View XP breakdown</summary>
+				<summary class="text-sm text-brand-200 cursor-pointer hover:text-white">View XP breakdown</summary>
 				<div class="grid grid-cols-3 gap-2 mt-2 text-sm">
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.entries}</div>
-						<div class="text-purple-200 text-xs">Entries</div>
+						<div class="text-brand-200 text-xs">Entries</div>
 					</div>
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.streaks}</div>
-						<div class="text-purple-200 text-xs">Streaks</div>
+						<div class="text-brand-200 text-xs">Streaks</div>
 					</div>
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.achievements}</div>
-						<div class="text-purple-200 text-xs">Badges</div>
+						<div class="text-brand-200 text-xs">Badges</div>
 					</div>
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.goals}</div>
-						<div class="text-purple-200 text-xs">Goals</div>
+						<div class="text-brand-200 text-xs">Goals</div>
 					</div>
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.variety}</div>
-						<div class="text-purple-200 text-xs">Variety</div>
+						<div class="text-brand-200 text-xs">Variety</div>
 					</div>
-					<div class="bg-purple-900/30 rounded p-2 text-center">
+					<div class="bg-solid/30 rounded p-2 text-center">
 						<div class="font-bold">{playerStats.xp.consistency}</div>
-						<div class="text-purple-200 text-xs">Consistency</div>
+						<div class="text-brand-200 text-xs">Consistency</div>
 					</div>
 				</div>
 			</details>
@@ -195,34 +195,34 @@
 
 	<!-- Section 3: Summary tiles -->
 	<div class="grid grid-cols-2 gap-4">
-		<div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4 text-center">
-			<div class="text-3xl font-bold text-indigo-600 dark:text-indigo-400">{totalEntries}</div>
-			<div class="text-sm text-gray-500 dark:text-gray-400">Total Entries</div>
+		<div class="bg-surface rounded-xl p-4 text-center">
+			<div class="text-3xl font-bold text-brand-600 ">{totalEntries}</div>
+			<div class="text-sm text-gray-500 ">Total Entries</div>
 		</div>
 		{#each metrics as metric}
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow p-4 text-center">
+			<div class="bg-surface rounded-xl p-4 text-center">
 				<div class="text-xl mb-1">{metric.emoji}</div>
-				<div class="text-2xl font-bold text-gray-800 dark:text-white">{metricTotals[metric.name] || 0}</div>
-				<div class="text-sm text-gray-500 dark:text-gray-400">{getTranslatedMetricName(metric)}</div>
+				<div class="text-2xl font-bold text-gray-800 ">{metricTotals[metric.name] || 0}</div>
+				<div class="text-sm text-gray-500 ">{getTranslatedMetricName(metric)}</div>
 			</div>
 		{/each}
 	</div>
 
 	<!-- Section 4: Streaks & records (REVAMPED) -->
-	<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors duration-200">
-		<h2 class="font-semibold text-gray-800 dark:text-white mb-3">🔥 Streaks &amp; Records</h2>
+	<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
+		<h2 class="font-semibold text-gray-800 mb-3">🔥 Streaks &amp; Records</h2>
 		<div class="space-y-3">
 			{#each metrics as metric}
 				{@const streak = streaks[metric.id]}
 				{#if streak && streak.total_entries > 0}
-					<div class="p-3 bg-orange-50 dark:bg-orange-950/30 rounded-lg">
+					<div class="p-3 bg-gold-50 rounded-lg">
 						<div class="flex items-center justify-between mb-2">
-							<span class="font-medium text-gray-800 dark:text-white">
+							<span class="font-medium text-gray-800 ">
 								{metric.emoji} {getTranslatedMetricName(metric)}
 							</span>
-							<span class="text-sm text-gray-600 dark:text-gray-400">{streak.total_entries} entries</span>
+							<span class="text-sm text-gray-600 ">{streak.total_entries} entries</span>
 						</div>
-						<div class="space-y-1 text-sm text-gray-700 dark:text-gray-300">
+						<div class="space-y-1 text-sm text-gray-700 ">
 							<div>
 								🔥 Daily: <span class="font-semibold">{streak.current_daily_streak}</span> now
 								/ <span class="font-semibold">{streak.longest_daily_streak}</span> best
@@ -235,12 +235,12 @@
 						{#if streak.busiest_day || streak.busiest_month}
 							<div class="flex flex-wrap gap-2 text-xs mt-2">
 								{#if streak.busiest_day}
-									<span class="bg-purple-100 dark:bg-purple-900/40 text-purple-700 dark:text-purple-300 px-2 py-1 rounded">
+									<span class="bg-brand-100 text-brand-700 px-2 py-1 rounded">
 										📌 {streak.busiest_day}s
 									</span>
 								{/if}
 								{#if streak.busiest_month}
-									<span class="bg-blue-100 dark:bg-blue-900/40 text-blue-700 dark:text-blue-300 px-2 py-1 rounded">
+									<span class="bg-brand-100 text-brand-700 px-2 py-1 rounded">
 										🗓️ {streak.busiest_month}
 									</span>
 								{/if}
@@ -254,8 +254,8 @@
 
 	<!-- Section 5: Goals progress -->
 	{#if goals.length > 0}
-		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors duration-200">
-			<h2 class="font-semibold text-gray-800 dark:text-white mb-3">🎯 Goals Progress</h2>
+		<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
+			<h2 class="font-semibold text-gray-800 mb-3">🎯 Goals Progress</h2>
 			<div class="space-y-3">
 				{#each goals as goal}
 					{@const metric = metrics.find((m) => m.id === goal.metric_id)}
@@ -264,11 +264,11 @@
 					<div>
 						<div class="flex justify-between text-sm mb-1">
 							<span>{metric?.emoji} {metric ? getTranslatedMetricName(metric) : ''}</span>
-							<span class="text-gray-600 dark:text-gray-400">{current} / {goal.target} ({percent}%)</span>
+							<span class="text-gray-600 ">{current} / {goal.target} ({percent}%)</span>
 						</div>
-						<div class="h-3 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
+						<div class="h-3 bg-gray-200 rounded-full overflow-hidden">
 							<div
-								class="h-full transition-all {percent >= 100 ? 'bg-green-500' : 'bg-indigo-500'}"
+								class="h-full transition-all {percent >= 100 ? 'bg-solid' : 'bg-solid'}"
 								style="width: {percent}%"
 							></div>
 						</div>
@@ -280,19 +280,19 @@
 
 	<!-- Section 6: Sport-mix preview -->
 	{#if sportingMetricId !== null && sportCounts.length > 0}
-		<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-4 transition-colors duration-200">
+		<div class="bg-surface rounded-xl p-4 transition-colors duration-200">
 			<div class="flex items-center justify-between mb-2">
-				<h2 class="font-semibold text-gray-800 dark:text-white">🏃 Sport Mix</h2>
+				<h2 class="font-semibold text-gray-800 ">🏃 Sport Mix</h2>
 				<button
 					onclick={onSwitchToInsights}
-					class="text-xs text-indigo-600 dark:text-indigo-400 hover:underline"
+					class="text-xs text-brand-600 hover:underline"
 				>
 					View full breakdown →
 				</button>
 			</div>
 			<div class="flex flex-wrap gap-2">
 				{#each topSportCounts as sc}
-					<span class="bg-orange-50 dark:bg-orange-950/30 text-orange-700 dark:text-orange-300 px-3 py-1 rounded-full text-sm font-medium">
+					<span class="bg-gold-50 text-gold-700 px-3 py-1 rounded-full text-sm font-medium">
 						{sc.tag} {sc.count}
 					</span>
 				{/each}

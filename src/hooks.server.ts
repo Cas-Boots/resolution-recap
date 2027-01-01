@@ -141,7 +141,10 @@ export const handle: Handle = async ({ event, resolve }) => {
 			redirect(302, `${base}/log`);
 		}
 
-		const response = await resolve(event);
+		event.locals.locale = event.cookies.get('locale') === 'en' ? 'en' : 'nl';
+		const response = await resolve(event, {
+			transformPageChunk: ({ html }) => html.replace('<html lang="nl">', `<html lang="${event.locals.locale}">`)
+		});
 		
 		// Log response
 		if (process.env.NODE_ENV === 'production') {

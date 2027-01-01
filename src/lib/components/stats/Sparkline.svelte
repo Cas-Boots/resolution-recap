@@ -94,7 +94,7 @@
 		<!-- Custom tooltip rendered above the sparkline -->
 		{#if hoveredDay !== null}
 			<div
-				class="absolute bottom-full mb-1 pointer-events-none z-20 bg-gray-800 text-white text-[9px] font-medium px-1.5 py-0.5 rounded whitespace-nowrap shadow-lg"
+				class="absolute bottom-full mb-1 pointer-events-none z-20 bg-gray-800 text-white text-xs font-medium px-1.5 py-0.5 rounded whitespace-nowrap "
 				style="left: {((hoveredDay + 0.5) / n * 100).toFixed(1)}%; transform: translateX(-50%)"
 			>
 				{dayLabels[hoveredDay]}: {values[hoveredDay]}

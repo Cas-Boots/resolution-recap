@@ -1033,18 +1033,18 @@
 	{#if pullDistance > 0 || isRefreshing}
 		<div 
 			class="fixed top-0 left-0 right-0 flex justify-center z-40 pointer-events-none"
-			style="transform: translateY({Math.min(pullDistance, 100)}px); transition: {isPulling ? 'none' : 'transform 0.2s ease-out'}"
+			style="transform: translateY({Math.min(pullDistance, 100)}px); transition: {isPulling ? 'none' : '0.2s ease-out'}"
 		>
-			<div class="bg-white dark:bg-gray-800 rounded-full shadow-lg px-4 py-2 flex items-center gap-2">
+			<div class="bg-surface rounded-full px-4 py-2 flex items-center gap-2">
 				{#if isRefreshing}
 					<span class="animate-spin">🔄</span>
-					<span class="text-sm text-gray-600 dark:text-gray-300">Refreshing...</span>
+					<span class="text-sm text-gray-600 ">Refreshing...</span>
 				{:else if pullDistance >= PULL_THRESHOLD}
 					<span>↓</span>
-					<span class="text-sm text-gray-600 dark:text-gray-300">Release to refresh</span>
+					<span class="text-sm text-gray-600 ">Release to refresh</span>
 				{:else}
 					<span style="transform: rotate({pullDistance * 2}deg)">↓</span>
-					<span class="text-sm text-gray-600 dark:text-gray-300">Pull to refresh</span>
+					<span class="text-sm text-gray-600 ">Pull to refresh</span>
 				{/if}
 			</div>
 		</div>
@@ -1053,16 +1053,16 @@
 	<!-- Confirmation Modal -->
 	{#if pendingAction}
 		<div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-			<div class="bg-white dark:bg-gray-800 rounded-t-2xl sm:rounded-2xl shadow-xl p-5 sm:p-6 w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto text-center safe-area-bottom">
+			<div class="bg-surface rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto text-center safe-area-bottom">
 				<div class="text-4xl sm:text-5xl mb-3 sm:mb-4">{pendingAction.personEmoji}</div>
-				<h2 class="text-lg sm:text-xl font-bold text-gray-800 dark:text-white mb-2">Confirm Entry</h2>
-				<p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 mb-3 sm:mb-4">
+				<h2 class="text-lg sm:text-xl font-bold text-gray-800 mb-2">Confirm Entry</h2>
+				<p class="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
 					Add <strong>+1 {pendingAction.metricName}</strong> {getMetricEmoji(pendingAction.metricName)} for <strong>{pendingAction.personName}</strong> today?
 				</p>
 				
 				<!-- Duplicate warning -->
 				{#if duplicateWarning}
-					<div class="mb-3 sm:mb-4 p-2.5 sm:p-3 bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-700 rounded-xl text-amber-800 dark:text-amber-200 text-xs sm:text-sm">
+					<div class="mb-3 sm:mb-4 p-2.5 sm:p-3 bg-gold-50 border border-gold-200 rounded-xl text-gold-800 text-xs sm:text-sm">
 						<p class="font-semibold">⚠️ Possible duplicate!</p>
 						<p>{duplicateWarning.personName} already has a {duplicateWarning.metricName} entry for today{duplicateWarning.tags ? ` (${duplicateWarning.tags})` : ''}.</p>
 					</div>
@@ -1071,21 +1071,21 @@
 				<!-- Sport activity selection -->
 				{#if isSportingAction}
 					<div class="mb-3 sm:mb-4">
-						<p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400 mb-2">What activity? (select one)</p>
+						<p class="text-xs sm:text-sm text-gray-500 mb-2">What activity? (select one)</p>
 						<div class="flex flex-wrap gap-1.5 sm:gap-2 justify-center max-h-40 sm:max-h-48 overflow-y-auto">
 							{#each SPORT_ACTIVITIES as activity}
 								<button
 									type="button"
 									onclick={() => selectedSportTag = selectedSportTag === activity.value ? null : activity.value}
 									class="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded-lg transition-colors {selectedSportTag === activity.value 
-										? 'bg-indigo-600 text-white' 
-										: 'bg-gray-100 dark:bg-gray-700 hover:bg-indigo-100 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-200'}"
+										? 'bg-solid text-white' 
+										: 'bg-gray-100 hover:bg-brand-100 text-gray-700 '}"
 								>
 									{activity.label}
 								</button>
 							{/each}
 						</div>
-						<p class="mt-2 text-[11px] sm:text-xs text-gray-500 dark:text-gray-400">Each sporting activity must be logged as a separate entry.</p>
+						<p class="mt-2 text-xs sm:text-xs text-gray-500 ">Each sporting activity must be logged as a separate entry.</p>
 					</div>
 				{/if}
 				
@@ -1093,20 +1093,20 @@
 					<div class="mb-3 sm:mb-4 text-left"><PhotoInput bind:photo /></div>
 				{/if}
 				{#if actionError}
-					<p role="alert" class="mb-3 text-sm text-red-600 dark:text-red-400">{actionError}</p>
+					<p role="alert" class="mb-3 text-sm text-danger-600 ">{actionError}</p>
 				{/if}
 
 				<div class="flex gap-2 sm:gap-3">
 					<button
 						onclick={cancelAction}
-						class="flex-1 py-2.5 sm:py-3 bg-gray-200 dark:bg-gray-700 text-gray-700 dark:text-gray-200 font-semibold rounded-xl hover:bg-gray-300 dark:hover:bg-gray-600 transition-colors text-sm sm:text-base"
+						class="flex-1 py-2.5 sm:py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-colors text-sm sm:text-base"
 					>
 						Cancel
 					</button>
 					<button
 						onclick={confirmAction}
 						disabled={loading || (isSportingAction && !selectedSportTag) || (needsPhoto && !photo)}
-						class="flex-1 py-2.5 sm:py-3 {duplicateWarning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'} text-white font-semibold rounded-xl disabled:opacity-50 transition-colors text-sm sm:text-base"
+						class="flex-1 py-2.5 sm:py-3 {duplicateWarning ? 'bg-gold hover:bg-gold-300' : 'bg-solid hover:bg-solid-hover'} text-white font-semibold rounded-xl disabled:opacity-50 transition-colors text-sm sm:text-base"
 					>
 						{loading ? '...' : duplicateWarning ? 'Add anyway' : 'Confirm'}
 					</button>
@@ -1119,14 +1119,14 @@
 	{#if !online || offlinePending > 0 || (online && !serverReachable)}
 		<div class="fixed top-4 right-4 z-50 flex flex-col gap-2 items-end">
 			{#if !online}
-				<div class="bg-amber-500 text-white px-4 py-2 rounded-full shadow-lg text-sm font-medium flex items-center gap-2">
+				<div class="bg-gold text-white px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2">
 					📴 Offline Mode
 				</div>
 			{/if}
 			{#if online && !serverReachable}
 				<button
 					onclick={() => void checkServerAvailabilityAndRecover()}
-					class="bg-rose-500 text-white px-3 sm:px-4 py-2 rounded-full shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-rose-600 transition-colors"
+					class="bg-cake text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-cake transition-colors"
 				>
 					🔄 Reconnecting to server… (tap to retry)
 				</button>
@@ -1141,7 +1141,7 @@
 							setTimeout(() => successMessage = '', 2000);
 						}
 					}}
-					class="bg-indigo-500 text-white px-3 sm:px-4 py-2 rounded-full shadow-lg text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-indigo-600 transition-colors"
+					class="bg-solid text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-solid-hover transition-colors"
 				>
 					⏳ {offlinePending} pending {online ? '(tap to sync)' : ''}
 				</button>
@@ -1152,7 +1152,7 @@
 	<!-- Success Toast with Undo -->
 	{#if successMessage}
 		<div class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[calc(100%-2rem)] sm:w-auto max-w-sm sm:max-w-none">
-			<div class="bg-green-500 text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-full shadow-lg text-sm sm:text-base font-medium animate-pulse flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
+			<div class="bg-solid text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-sm sm:text-base font-medium animate-pulse flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
 				<span class="flex items-center gap-1">✅ {successMessage}</span>
 				{#if lastEntryId}
 					<button
@@ -1167,17 +1167,17 @@
 		</div>
 	{/if}
 
-	<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg p-4 sm:p-6">
+	<div class="bg-surface rounded-2xl p-4 sm:p-6">
 		<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
 			<div>
-				<h1 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white mb-1">📊 {t.dashboard.title ?? 'Dashboard'}</h1>
+				<h1 class="text-xl sm:text-2xl font-bold text-gray-800 mb-1">📊 {t.dashboard.title ?? 'Dashboard'}</h1>
 				{#if data.season}
 					<p class="text-sm sm:text-base text-gray-500">{data.season.name}</p>
 				{/if}
 				{#if 'isAdmin' in data && data.isAdmin}
 					<a
 						href="{base}/admin/entries"
-						class="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-indigo-100 text-indigo-700 dark:bg-indigo-900/40 dark:text-indigo-300 rounded-lg text-xs sm:text-sm font-medium hover:bg-indigo-200 dark:hover:bg-indigo-900/60 transition-colors"
+						class="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-brand-100 text-brand-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-brand-200 transition-colors"
 					>
 						📝 Manage Activities
 					</a>
@@ -1187,10 +1187,10 @@
 			<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
 				<!-- View Mode Toggle -->
 				<div class="w-full sm:w-auto overflow-x-auto -mx-1 px-1 pb-1 sm:pb-0 scrollbar-hide">
-					<div class="inline-flex bg-gray-100 dark:bg-gray-800 rounded-2xl p-1 shadow-inner gap-1 min-w-max">
+					<div class="inline-flex bg-gray-100 rounded-2xl p-1 gap-1 min-w-max">
 						<button
 							onclick={() => { viewMode = 'default'; selectedLeaderboardMetric = null; }}
-							class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'default' ? 'bg-white dark:bg-gray-700 shadow-lg text-indigo-600 dark:text-indigo-400 scale-[1.02]' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-white/50 dark:hover:bg-gray-700/50'}"
+							class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'default' ? 'bg-surface text-brand-600 scale-[1.02]' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50 '}"
 						>
 							<span class="text-base sm:text-lg">📊</span>
 							<span>Stats</span>
@@ -1198,7 +1198,7 @@
 						{#each data.metrics || [] as metric}
 							<button
 								onclick={() => { viewMode = 'leaderboard'; selectedLeaderboardMetric = metric.name; }}
-								class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'leaderboard' && selectedLeaderboardMetric === metric.name ? 'bg-white dark:bg-gray-700 shadow-lg text-amber-600 dark:text-amber-400 scale-[1.02]' : 'text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 hover:bg-white/50 dark:hover:bg-gray-700/50'}"
+								class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'leaderboard' && selectedLeaderboardMetric === metric.name ? 'bg-surface text-gold-600 scale-[1.02]' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50 '}"
 							>
 								<span class="text-base sm:text-lg">{getMetricEmoji(metric.name)}</span>
 								<span>{getTranslatedMetricName(metric)}</span>
@@ -1211,7 +1211,7 @@
 				<div class="relative w-full sm:w-auto">
 					<select
 						bind:value={selectedPeriod}
-						class="appearance-none w-full sm:w-auto pl-4 pr-10 py-2.5 bg-white dark:bg-gray-800 rounded-xl text-sm font-semibold text-gray-700 dark:text-gray-200 border-2 border-gray-200 dark:border-gray-600 shadow-sm focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 cursor-pointer hover:border-indigo-400 dark:hover:border-indigo-500 transition-all"
+						class="appearance-none w-full sm:w-auto pl-4 pr-10 py-2.5 bg-surface rounded-xl text-sm font-semibold text-gray-700 border-2 border-gray-200 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 cursor-pointer hover:border-brand-400 transition-all"
 					>
 						<option value="all">📅  {t.dashboard.allTime ?? 'All Time'}</option>
 						<option value="month">🗓️  {t.dashboard.thisMonth ?? 'This Month'}</option>
@@ -1228,22 +1228,22 @@
 		</div>
 		
 		<!-- Keyboard shortcuts hint (desktop only) -->
-		<div class="hidden md:flex items-center gap-4 mt-4 pt-4 border-t dark:border-gray-700 text-xs text-gray-400">
+		<div class="hidden md:flex items-center gap-4 mt-4 pt-4 border-t text-xs text-gray-400">
 			<span>⌨️ Shortcuts:</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">1-9</kbd> + <kbd class="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">S/C</kbd> quick add</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">L</kbd> leaderboard</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 dark:bg-gray-700 rounded">R</kbd> refresh</span>
+			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">1-9</kbd> + <kbd class="px-1.5 py-0.5 bg-gray-100 rounded">S/C</kbd> quick add</span>
+			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">L</kbd> leaderboard</span>
+			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">R</kbd> refresh</span>
 		</div>
 	</div>
 
 	{#if !data.season}
-		<div class="bg-yellow-50 dark:bg-yellow-900/30 border border-yellow-200 dark:border-yellow-800 rounded-xl p-4 text-yellow-800 dark:text-yellow-200">
+		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800 ">
 			{t.dashboard.noActiveSeason ?? 'No active season. Ask an admin to set one up.'}
 		</div>
 	{:else}
 		<!-- TODAY'S ACTIVITY SUMMARY -->
 		{#if todaySummary}
-			<div class="bg-gradient-to-br from-emerald-500 to-teal-600 rounded-2xl shadow-lg p-4 sm:p-5 text-white">
+			<div class="bg-solid rounded-2xl p-4 sm:p-5 text-white">
 				<div class="flex items-center justify-between mb-3 gap-2">
 					<h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
 						☀️ {t.dashboard.todaysActivity ?? "Today's Activity"}
@@ -1254,11 +1254,11 @@
 				</div>
 				<div class="flex flex-wrap gap-2 sm:gap-3">
 					{#each todaySummary.byPerson as person}
-						<div class="bg-white/15 backdrop-blur rounded-xl px-3 sm:px-4 py-2 flex items-center gap-2">
+						<div class="bg-white/15 rounded-xl px-3 sm:px-4 py-2 flex items-center gap-2">
 							<span class="text-lg sm:text-xl">{person.emoji}</span>
 							<div>
 								<div class="font-medium text-xs sm:text-sm">{person.name}</div>
-								<div class="text-[10px] sm:text-xs opacity-80">
+								<div class="text-xs sm:text-xs opacity-80">
 									{person.activityIcons.join(' ')}
 									{person.entryCount}x
 								</div>
@@ -1268,7 +1268,7 @@
 				</div>
 			</div>
 		{:else}
-			<div class="bg-gradient-to-br from-gray-400 to-gray-500 rounded-2xl shadow-lg p-5 text-white">
+			<div class="bg-gray-400 rounded-2xl p-5 text-white">
 				<div class="flex items-center gap-2">
 					<span class="text-2xl">☀️</span>
 					<div>
@@ -1280,7 +1280,7 @@
 		{/if}
 
 		<!-- QUICK ACTIONS - Most prominent section -->
-		<div class="bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl shadow-lg p-4 sm:p-6 text-white">
+		<div class="bg-solid rounded-2xl p-4 sm:p-6 text-white">
 			<h2 class="text-base sm:text-lg font-bold mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
 				⚡ {t.dashboard.quickAdd ?? 'Quick Add'}
 				<span class="text-xs sm:text-sm font-normal opacity-80">— {t.dashboard.tapToLog ?? 'tap to log today'}</span>
@@ -1296,7 +1296,7 @@
 							{#each data.people || [] as person}
 								<button
 									onclick={() => showConfirmation(person.id, person.name, person.emoji || '👤', metric.id, metric.name)}
-									class="px-3 sm:px-4 py-2 bg-white/20 hover:bg-white/30 backdrop-blur rounded-xl text-sm sm:text-base font-medium transition-all active:scale-95 border border-white/20 flex items-center justify-center gap-1.5 sm:gap-2"
+									class="px-3 sm:px-4 py-2 bg-white/20 hover:bg-white/30 rounded-xl text-sm sm:text-base font-medium transition-all active:scale-95 border border-white/20 flex items-center justify-center gap-1.5 sm:gap-2"
 								>
 									<span class="text-base sm:text-lg">{person.emoji || '👤'}</span>
 									<span class="truncate">{person.name}</span>
@@ -1307,7 +1307,7 @@
 				{/each}
 			</div>
 			
-			<p class="text-[10px] sm:text-xs opacity-60 mt-3 sm:mt-4">
+			<p class="text-xs sm:text-xs opacity-60 mt-3 sm:mt-4">
 				{t.dashboard.needAdjust ?? 'Need to adjust the date or add notes? Use the'} <a href="{base}/add" class="underline">{t.dashboard.fullForm ?? 'full form'}</a>.
 			</p>
 		</div>
@@ -1315,60 +1315,60 @@
 		<!-- Stats Summary -->
 		{#if statsGrid.length === 0}
 			<!-- Enhanced Empty State -->
-			<div class="bg-gradient-to-br from-indigo-50 to-purple-50 dark:from-gray-800 dark:to-gray-900 rounded-2xl p-5 sm:p-8 text-center">
+			<div class="bg-brand-50 rounded-2xl p-5 sm:p-8 text-center">
 				<div class="text-5xl sm:text-6xl mb-3 sm:mb-4">🎯</div>
-				<h2 class="text-xl sm:text-2xl font-bold text-gray-800 dark:text-white mb-2">{t.dashboard.welcome ?? 'Welcome to Resolution Recap!'}</h2>
-				<p class="text-sm sm:text-base text-gray-600 dark:text-gray-300 mb-4 sm:mb-6 max-w-md mx-auto">
+				<h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-2">{t.dashboard.welcome ?? 'Welcome to Resolution Recap!'}</h2>
+				<p class="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 max-w-md mx-auto">
 					{t.dashboard.welcomeSubtitle ?? 'Track your progress and compete with friends'}
 				</p>
 				
 				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-left max-w-2xl mx-auto">
-					<div class="bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 shadow-sm">
+					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
 						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">1️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 dark:text-white">{t.dashboard.tapQuickAdd ?? 'Tap Quick Add'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{t.dashboard.selectActivity ?? 'Select a person and activity type to log'}</p>
+						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.tapQuickAdd ?? 'Tap Quick Add'}</h3>
+						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.selectActivity ?? 'Select a person and activity type to log'}</p>
 					</div>
-					<div class="bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 shadow-sm">
+					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
 						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">2️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 dark:text-white">{t.dashboard.buildStreaks ?? 'Build Streaks'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{t.dashboard.logDaily ?? 'Log daily to build your 🔥 streak'}</p>
+						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.buildStreaks ?? 'Build Streaks'}</h3>
+						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.logDaily ?? 'Log daily to build your 🔥 streak'}</p>
 					</div>
-					<div class="bg-white dark:bg-gray-800 rounded-xl p-3 sm:p-4 shadow-sm">
+					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
 						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">3️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 dark:text-white">{t.dashboard.reachGoals ?? 'Reach Goals'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">{t.dashboard.watchProgress ?? 'Watch your progress grow over time'}</p>
+						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.reachGoals ?? 'Reach Goals'}</h3>
+						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.watchProgress ?? 'Watch your progress grow over time'}</p>
 					</div>
 				</div>
 				
-				<div class="hidden sm:block mt-6 text-sm text-gray-400 dark:text-gray-500">
+				<div class="hidden sm:block mt-6 text-sm text-gray-400 ">
 					💡 Tip: On desktop, use keyboard shortcuts for faster logging!
 				</div>
 			</div>
 		{:else if viewMode === 'leaderboard' && selectedLeaderboardMetric}
 			<!-- Metric-Specific Leaderboard View -->
-			<div class="bg-white dark:bg-gray-800 rounded-2xl shadow-lg overflow-hidden">
-				<div class="bg-gradient-to-r from-yellow-500 to-orange-500 px-4 sm:px-6 py-3 sm:py-4">
+			<div class="bg-surface rounded-2xl overflow-hidden">
+				<div class="bg-solid px-4 sm:px-6 py-3 sm:py-4">
 					<h2 class="text-base sm:text-xl font-bold text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
 						{getMetricEmoji(selectedLeaderboardMetric)} {selectedLeaderboardMetric} Leaderboard
 						<span class="text-xs sm:text-sm font-normal opacity-80">— {selectedPeriod === 'all' ? 'All Time' : selectedPeriod === 'month' ? 'This Month' : selectedPeriod === 'week' ? 'This Week' : 'Today'}</span>
 					</h2>
 				</div>
-				<div class="divide-y dark:divide-gray-700">
+				<div class="divide-y ">
 					{#each metricLeaderboard as row, index}
 						{@const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
 						{@const count = row.metricCount}
-						<div class="px-3 sm:px-6 py-3 sm:py-4 flex items-center gap-2 sm:gap-4 {index < 3 ? 'bg-yellow-50/50 dark:bg-yellow-900/10' : ''}">
+						<div class="px-3 sm:px-6 py-3 sm:py-4 flex items-center gap-2 sm:gap-4 {index < 3 ? 'bg-gold-50/50 ' : ''}">
 							<div class="text-xl sm:text-2xl w-8 sm:w-10 text-center flex-shrink-0">{medal}</div>
 							<div class="text-2xl sm:text-3xl flex-shrink-0">{row.personEmoji}</div>
 							<div class="flex-1 min-w-0">
-								<div class="font-bold text-base sm:text-lg text-gray-800 dark:text-white truncate">{row.personName}</div>
-								<div class="text-xs sm:text-sm text-gray-500 dark:text-gray-400">
+								<div class="font-bold text-base sm:text-lg text-gray-800 truncate">{row.personName}</div>
+								<div class="text-xs sm:text-sm text-gray-500 ">
 									{count === 0 ? 'No entries yet' : count === 1 ? '1 entry' : `${count} entries`}
 								</div>
 							</div>
 							<div class="text-right flex-shrink-0">
-								<div class="text-2xl sm:text-3xl font-bold text-amber-600 dark:text-amber-400">{count}</div>
-								<div class="text-[10px] sm:text-xs text-gray-400">{getMetricEmoji(selectedLeaderboardMetric)}</div>
+								<div class="text-2xl sm:text-3xl font-bold text-gold-600 ">{count}</div>
+								<div class="text-xs sm:text-xs text-gray-400">{getMetricEmoji(selectedLeaderboardMetric)}</div>
 							</div>
 						</div>
 					{/each}
@@ -1379,7 +1379,7 @@
 			<div class="md:hidden space-y-3">
 				<!-- Swipe hint -->
 				{#if data.metrics && data.metrics.length >= 2}
-					<div class="text-center text-[10px] sm:text-xs text-white/60 flex items-center justify-center gap-3 sm:gap-4 px-2">
+					<div class="text-center text-xs sm:text-xs text-white/60 flex items-center justify-center gap-3 sm:gap-4 px-2">
 						<span>← swipe for {data.metrics[1]?.name}</span>
 						<span>swipe for {data.metrics[0]?.name} →</span>
 					</div>
@@ -1389,22 +1389,22 @@
 					{@const swipeDelta = isActiveSwipe ? swipeCurrentX - swipeStartX : 0}
 					{@const isExpanded = expandedPersonId === row.personId}
 					<div 
-						class="bg-white dark:bg-gray-800 rounded-xl shadow p-3 sm:p-4 relative overflow-hidden touch-pan-y transition-all"
+						class="bg-surface rounded-xl p-3 sm:p-4 relative overflow-hidden touch-pan-y transition-all"
 						ontouchstart={(e) => handleRowTouchStart(e, { id: row.personId, name: row.personName, emoji: row.personEmoji })}
 						ontouchmove={handleRowTouchMove}
 						ontouchend={handleRowTouchEnd}
-						style="transform: translateX({swipeDelta * 0.3}px); transition: {isActiveSwipe ? 'none' : 'transform 0.2s ease-out'}"
+						style="transform: translateX({swipeDelta * 0.3}px); transition: {isActiveSwipe ? 'none' : '0.2s ease-out'}"
 					>
 						<!-- Swipe indicators -->
 						{#if isActiveSwipe && Math.abs(swipeDelta) > 20}
-							<div class="absolute inset-y-0 {swipeDelta > 0 ? 'left-0' : 'right-0'} w-16 flex items-center justify-center {swipeDelta > 0 ? 'bg-gradient-to-r from-green-500/80' : 'bg-gradient-to-l from-blue-500/80'} to-transparent">
+							<div class="absolute inset-y-0 {swipeDelta > 0 ? 'left-0' : 'right-0'} w-16 flex items-center justify-center {swipeDelta > 0 ? 'bg-solid/80' : 'bg-solid/80'} ">
 								<span class="text-white text-2xl">{swipeDelta > 0 ? getMetricEmoji(data.metrics?.[0]?.name || '') : getMetricEmoji(data.metrics?.[1]?.name || '')}</span>
 							</div>
 						{/if}
 						
 						<!-- Clickable header to expand -->
 						<button 
-							class="w-full text-left font-semibold text-base sm:text-lg text-gray-800 dark:text-white mb-2 sm:mb-3 flex items-center gap-2"
+							class="w-full text-left font-semibold text-base sm:text-lg text-gray-800 mb-2 sm:mb-3 flex items-center gap-2"
 							onclick={() => togglePersonExpand(row.personId)}
 						>
 							<span class="text-xl sm:text-2xl">{row.personEmoji}</span>
@@ -1424,12 +1424,12 @@
 								{@const isAnimating = animatingCounters.has(`${row.personId}-${metric}`)}
 								<button
 									onclick={() => showConfirmation(row.personId, row.personName, row.personEmoji, row.metrics[metric]?.metricId, metric)}
-									class="bg-gray-50 dark:bg-gray-700 hover:bg-indigo-50 dark:hover:bg-indigo-900/50 rounded-lg p-2 sm:p-3 text-center transition-colors group relative active:scale-95"
+									class="bg-gray-50 hover:bg-brand-50 rounded-lg p-2 sm:p-3 text-center transition-colors group relative active:scale-95"
 								>
-									<div class="text-xl sm:text-2xl font-bold text-indigo-600 dark:text-indigo-400 group-hover:scale-110 transition-transform {hasOptimistic ? 'animate-pulse' : ''} {isAnimating ? 'counter-animate' : ''}">
+									<div class="text-xl sm:text-2xl font-bold text-brand-600 group-hover:scale-110 transition-transform {hasOptimistic ? 'animate-pulse' : ''} {isAnimating ? 'counter-animate' : ''}">
 										{optimisticCount}
 									</div>
-									<div class="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400 mt-0.5 sm:mt-1 truncate">{getTranslatedMetricName(metric)}</div>
+									<div class="text-xs sm:text-xs text-gray-500 mt-0.5 sm:mt-1 truncate">{getTranslatedMetricName(metric)}</div>
 
 									<!-- Streak badge -->
 									{#if streak}
@@ -1441,13 +1441,13 @@
 									<!-- Goal progress bar -->
 									{#if goal}
 										<div class="mt-1.5 sm:mt-2">
-											<div class="h-1 sm:h-1.5 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+											<div class="h-1 sm:h-1.5 bg-gray-200 rounded-full overflow-hidden">
 												<div
-													class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-green-500' : 'bg-indigo-500'}"
+													class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-solid' : 'bg-solid'}"
 													style="width: {goal.percentage}%"
 												></div>
 											</div>
-											<div class="text-[9px] sm:text-[10px] text-gray-400 mt-0.5">{goal.current}/{goal.target}</div>
+											<div class="text-xs sm:text-xs text-gray-400 mt-0.5">{goal.current}/{goal.target}</div>
 										</div>
 									{/if}
 
@@ -1466,21 +1466,21 @@
 						
 						<!-- Expandable recent history -->
 						{#if isExpanded}
-							<div class="mt-4 pt-4 border-t dark:border-gray-700">
-								<h4 class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-2">📜 {t.dashboard.recentActivity ?? 'Recent Activity'}</h4>
+							<div class="mt-4 pt-4 border-t ">
+								<h4 class="text-sm font-semibold text-gray-600 mb-2">📜 {t.dashboard.recentActivity ?? 'Recent Activity'}</h4>
 								{#if personHistory.get(row.personId)?.length}
 									<div class="space-y-2 max-h-40 overflow-y-auto">
 										{#each personHistory.get(row.personId) || [] as entry}
 											<div class="flex items-center gap-2 text-sm">
 												<span class="text-gray-400">{new Date(entry.entry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
 												{#if entry.tags}
-													<span class="text-gray-600 dark:text-gray-300">{getSportLabel(entry.tags)}</span>
+													<span class="text-gray-600 ">{getSportLabel(entry.tags)}</span>
 												{:else}
 													<span>{getMetricEmoji(entry.metric_name)}</span>
-													<span class="text-gray-600 dark:text-gray-300">{entry.metric_name}</span>
+													<span class="text-gray-600 ">{entry.metric_name}</span>
 												{/if}
 												{#if entry.notes}
-													<span class="text-amber-500 text-xs">📝</span>
+													<span class="text-gold-500 text-xs">📝</span>
 												{/if}
 											</div>
 										{/each}
@@ -1495,27 +1495,27 @@
 			</div>
 
 			<!-- Desktop table with clickable cells -->
-			<div class="hidden md:block bg-white dark:bg-gray-800 rounded-xl shadow overflow-hidden">
+			<div class="hidden md:block bg-surface rounded-xl overflow-hidden">
 				<table class="w-full">
-					<thead class="bg-gray-50 dark:bg-gray-700">
+					<thead class="bg-gray-50 ">
 						<tr>
-							<th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 dark:text-gray-200">{t.dashboard.person ?? 'Person'}</th>
+							<th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 ">{t.dashboard.person ?? 'Person'}</th>
 							{#each metricNames as metric}
-								<th class="px-6 py-3 text-center text-sm font-semibold text-gray-700 dark:text-gray-200">
+								<th class="px-6 py-3 text-center text-sm font-semibold text-gray-700 ">
 									<div>{getTranslatedMetricName(metric)}</div>
-									<div class="text-[10px] font-normal text-gray-400">7-day trend</div>
+									<div class="text-xs font-normal text-gray-400">7-day trend</div>
 								</th>
 							{/each}
 						</tr>
 					</thead>
-					<tbody class="divide-y divide-gray-100 dark:divide-gray-700">
+					<tbody class="divide-y divide-gray-100 ">
 						{#each statsGrid as row}
 							{@const isExpanded = expandedPersonId === row.personId}
-							<tr class="hover:bg-gray-50 dark:hover:bg-gray-700">
-								<td class="px-6 py-4 font-medium text-gray-800 dark:text-white">
+							<tr class="hover:bg-gray-50 ">
+								<td class="px-6 py-4 font-medium text-gray-800 ">
 									<button 
 										onclick={() => togglePersonExpand(row.personId)}
-										class="inline-flex items-center gap-2 hover:text-indigo-600 transition-colors"
+										class="inline-flex items-center gap-2 hover:text-brand-600 transition-colors"
 									>
 										<span class="text-xl">{row.personEmoji}</span>
 										<span>{row.personName}</span>
@@ -1535,7 +1535,7 @@
 										<div class="flex flex-col items-center gap-1">
 											<button
 												onclick={() => showConfirmation(row.personId, row.personName, row.personEmoji, row.metrics[metric]?.metricId, metric)}
-												class="inline-flex items-center justify-center w-12 h-12 bg-indigo-100 dark:bg-indigo-900 text-indigo-700 dark:text-indigo-300 font-bold rounded-full hover:bg-indigo-200 dark:hover:bg-indigo-800 hover:scale-110 transition-all group {hasOptimistic ? 'animate-pulse ring-2 ring-green-400' : ''} {isAnimating ? 'counter-animate' : ''}"
+												class="inline-flex items-center justify-center w-12 h-12 bg-brand-100 text-brand-700 font-bold rounded-full hover:bg-brand-200 transition-all group {hasOptimistic ? 'animate-pulse ring-2 ring-brand-400' : ''} {isAnimating ? 'counter-animate' : ''}"
 												title="Click to add +1"
 											>
 												{optimisticCount}
@@ -1549,13 +1549,13 @@
 											<!-- Goal progress bar -->
 											{#if goal}
 												<div class="w-16">
-													<div class="h-1 bg-gray-200 dark:bg-gray-600 rounded-full overflow-hidden">
+													<div class="h-1 bg-gray-200 rounded-full overflow-hidden">
 														<div
-															class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-green-500' : 'bg-indigo-500'}"
+															class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-solid' : 'bg-solid'}"
 															style="width: {goal.percentage}%"
 														></div>
 													</div>
-													<div class="text-[9px] text-gray-400 text-center">{goal.current}/{goal.target}</div>
+													<div class="text-xs text-gray-400 text-center">{goal.current}/{goal.target}</div>
 												</div>
 											{/if}
 
@@ -1572,24 +1572,24 @@
 							</tr>
 							<!-- Expandable row for history -->
 							{#if isExpanded}
-								<tr class="bg-gray-50 dark:bg-gray-900">
+								<tr class="bg-gray-50 ">
 									<td colspan={metricNames.length + 1} class="px-6 py-4">
 										<div class="flex items-start gap-4">
 											<div class="flex-1">
-												<h4 class="text-sm font-semibold text-gray-600 dark:text-gray-300 mb-2">📜 Recent Activity for {row.personName}</h4>
+												<h4 class="text-sm font-semibold text-gray-600 mb-2">📜 Recent Activity for {row.personName}</h4>
 												{#if personHistory.get(row.personId)?.length}
 													<div class="flex flex-wrap gap-2">
 														{#each personHistory.get(row.personId) || [] as entry}
-															<div class="bg-white dark:bg-gray-800 rounded-lg px-3 py-2 text-sm shadow-sm flex items-center gap-2">
+															<div class="bg-surface rounded-lg px-3 py-2 text-sm flex items-center gap-2">
 																<span class="text-gray-400">{new Date(entry.entry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
 																{#if entry.tags}
-																	<span class="text-gray-600 dark:text-gray-300">{getSportLabel(entry.tags)}</span>
+																	<span class="text-gray-600 ">{getSportLabel(entry.tags)}</span>
 																{:else}
 																	<span>{getMetricEmoji(entry.metric_name)}</span>
-																	<span class="text-gray-600 dark:text-gray-300">{entry.metric_name}</span>
+																	<span class="text-gray-600 ">{entry.metric_name}</span>
 																{/if}
 																{#if entry.notes}
-																	<span class="text-amber-500" title={entry.notes}>📝</span>
+																	<span class="text-gold-500" title={entry.notes}>📝</span>
 																{/if}
 															</div>
 														{/each}
@@ -1605,7 +1605,7 @@
 						{/each}
 					</tbody>
 				</table>
-				<div class="bg-gray-50 dark:bg-gray-700 px-6 py-2 text-xs text-gray-400 text-center">
+				<div class="bg-gray-50 px-6 py-2 text-xs text-gray-400 text-center">
 					💡 Click any number to quickly add +1 for today · Click a name to see recent history
 				</div>
 			</div>
@@ -1613,31 +1613,31 @@
 
 		<!-- Recent Entries -->
 		{#if secondaryData.recentEntries.length > 0}
-			<div class="bg-white dark:bg-gray-800 rounded-xl shadow-lg overflow-hidden">
-				<div class="bg-gray-50 dark:bg-gray-700 px-3 sm:px-4 py-2 sm:py-3 border-b dark:border-gray-600">
-					<h2 class="font-semibold text-sm sm:text-base text-gray-700 dark:text-gray-200 flex items-center gap-2">🕐 Recent Entries {#if secondaryLoading}<span class="text-xs text-gray-400">(updating...)</span>{/if}</h2>
+			<div class="bg-surface rounded-xl overflow-hidden">
+				<div class="bg-gray-50 px-3 sm:px-4 py-2 sm:py-3 border-b ">
+					<h2 class="font-semibold text-sm sm:text-base text-gray-700 flex items-center gap-2">🕐 Recent Entries {#if secondaryLoading}<span class="text-xs text-gray-400">(updating...)</span>{/if}</h2>
 				</div>
-				<div class="divide-y dark:divide-gray-700">
+				<div class="divide-y ">
 					{#each secondaryData.recentEntries.slice(0, 8) as entry}
-						<div class="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3 hover:bg-gray-50 dark:hover:bg-gray-700 transition-colors">
+						<div class="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3 hover:bg-gray-50 transition-colors">
 							<span class="text-lg sm:text-xl flex-shrink-0">{entry.person_emoji || '👤'}</span>
 							<div class="flex-1 min-w-0">
-								<div class="font-medium text-sm sm:text-base text-gray-800 dark:text-white truncate flex items-center gap-1.5 sm:gap-2">
+								<div class="font-medium text-sm sm:text-base text-gray-800 truncate flex items-center gap-1.5 sm:gap-2">
 									<span class="truncate">{entry.person_name}</span>
 									<span class="text-gray-400">·</span>
 									<span class="truncate">{entry.metric_name}</span>
 									{#if entry.notes}
-										<span class="text-amber-500 flex-shrink-0" title={entry.notes}>📝</span>
+										<span class="text-gold-500 flex-shrink-0" title={entry.notes}>📝</span>
 									{/if}
 								</div>
-								<div class="text-[10px] sm:text-xs text-gray-500 dark:text-gray-400">
+								<div class="text-xs sm:text-xs text-gray-500 ">
 									{new Date(entry.entry_date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
 									{#if entry.notes}
-										<span class="hidden sm:inline italic text-gray-400 dark:text-gray-500 ml-1">"{entry.notes.substring(0, 40)}{entry.notes.length > 40 ? '...' : ''}"</span>
+										<span class="hidden sm:inline italic text-gray-400 ml-1">"{entry.notes.substring(0, 40)}{entry.notes.length > 40 ? '...' : ''}"</span>
 									{/if}
 								</div>
 							</div>
-							<span class="text-[10px] sm:text-xs text-gray-400 whitespace-nowrap flex-shrink-0">
+							<span class="text-xs sm:text-xs text-gray-400 whitespace-nowrap flex-shrink-0">
 								{formatTimeAgo(entry.created_at)}
 							</span>
 						</div>
@@ -1649,19 +1649,19 @@
 		<!-- Previous Seasons Mini Teaser -->
 		<a 
 			href="{base}/history"
-			class="block bg-gradient-to-r from-amber-50 to-orange-50 dark:from-amber-900/20 dark:to-orange-900/20 rounded-xl p-4 border border-amber-200 dark:border-amber-800 hover:shadow-lg transition-all group"
+			class="block bg-gold-50 rounded-xl p-4 border border-gold-200 transition-all group"
 		>
 			<div class="flex items-center justify-between">
 				<div class="flex items-center gap-3">
 					<span class="text-2xl">📜</span>
 					<div>
-						<div class="font-semibold text-gray-800 dark:text-white text-sm">Previous Seasons</div>
-						<div class="text-xs text-gray-500 dark:text-gray-400">
+						<div class="font-semibold text-gray-800 text-sm">Previous Seasons</div>
+						<div class="text-xs text-gray-500 ">
 							{data.pastWinners.join(' · ')}
 						</div>
 					</div>
 				</div>
-				<span class="text-gray-400 group-hover:text-amber-500 group-hover:translate-x-1 transition-all">→</span>
+				<span class="text-gray-400 group-hover:text-gold-500 group-hover:translate-x-1 transition-all">→</span>
 			</div>
 		</a>
 	{/if}

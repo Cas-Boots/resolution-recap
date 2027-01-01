@@ -1,7 +1,8 @@
 <script lang="ts">
 	import { base } from '$app/paths';
-
+	import { L, toggleLocale, getT } from '$lib/stores/locale.svelte';
 	import type { Role } from '$lib/seasonRules';
+	import Tally from './Tally.svelte';
 
 	interface Props {
 		onSuccess: (role: Role) => void;
@@ -9,9 +10,11 @@
 
 	let { onSuccess }: Props = $props();
 
+	const t = $derived(getT());
 	let pin = $state('');
 	let error = $state('');
 	let loading = $state(false);
+	let input: HTMLInputElement | undefined = $state();
 
 	async function handleSubmit(e: Event) {
 		e.preventDefault();
@@ -24,52 +27,60 @@
 			const res = await fetch(`${base}/api/auth`, {
 				method: 'POST',
 				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ pin })
+				body: JSON.stringify({ pin: pin.trim() })
 			});
 
 			if (res.ok) {
 				const data = await res.json();
 				onSuccess(data.role);
-			} else {
-				error = res.status === 429 ? 'Too many attempts. Try again in 15 minutes.' : 'Invalid PIN';
-				pin = '';
+				return;
 			}
+			error =
+				res.status === 429
+					? L('Te vaak geprobeerd. Wacht 15 minuten en probeer het opnieuw.', 'Too many attempts. Wait 15 minutes and try again.')
+					: L('Deze PIN klopt niet. Vraag je PIN op bij de tracker.', 'This PIN is wrong. Ask the tracker for your PIN.');
+			pin = '';
 		} catch {
-			error = 'Connection error';
+			error = L('Geen verbinding. Controleer je internet en probeer het opnieuw.', 'No connection. Check your internet and try again.');
 		} finally {
 			loading = false;
 		}
+		// The field was disabled while checking, so it lost focus
+		requestAnimationFrame(() => input?.focus());
 	}
 </script>
 
-<div class="fixed inset-0 bg-gradient-to-br from-indigo-600 to-purple-700 flex items-center justify-center p-4 z-50">
-	<div class="bg-white rounded-2xl shadow-2xl p-8 w-full max-w-sm">
-		<div class="text-center mb-6">
-			<h1 class="text-2xl font-bold text-gray-800">🎯 Resolution Recap</h1>
-			<p class="text-gray-500 mt-2">Enter PIN to continue</p>
-		</div>
+<svelte:head><title>Recap</title></svelte:head>
 
-		<form onsubmit={handleSubmit} class="space-y-4">
+<main class="min-h-dvh bg-field text-white flex flex-col justify-center px-6 py-10">
+	<div class="w-full max-w-sm mx-auto">
+		<Tally count={14} size={44} class="mb-6" />
+		<h1 class="text-5xl font-extrabold leading-none">Recap</h1>
+		<p class="mt-3 text-lg text-white/85">
+			{L('Een jaar lang turven, op oudjaarsavond de uitslag.', 'A year of tallies, the results on New Year’s Eve.')}
+		</p>
+
+		<form onsubmit={handleSubmit} class="mt-8">
+			<label for="pin" class="block font-semibold mb-2">{L('Jouw PIN', 'Your PIN')}</label>
 			<input
+				id="pin"
+				bind:this={input}
 				type="password"
 				bind:value={pin}
-				placeholder="Enter PIN"
-				class="w-full px-4 py-3 text-center text-2xl tracking-widest border-2 border-gray-200 rounded-xl focus:border-indigo-500 focus:outline-none transition-colors"
+				class="w-full h-14 px-4 text-2xl tracking-[0.3em] border-2 rounded-lg"
 				disabled={loading}
-				autocomplete="off"
+				autocomplete="current-password"
+				aria-invalid={!!error}
+				aria-describedby={error ? 'pin-error' : undefined}
 			/>
-
 			{#if error}
-				<p class="text-red-500 text-center text-sm">{error}</p>
+				<p id="pin-error" role="alert" class="mt-2 rounded-lg bg-surface text-danger-700 px-3 py-2 font-medium">{error}</p>
 			{/if}
-
-			<button
-				type="submit"
-				disabled={loading || !pin.trim()}
-				class="w-full py-3 bg-indigo-600 text-white font-semibold rounded-xl hover:bg-indigo-700 disabled:opacity-50 disabled:cursor-not-allowed transition-colors"
-			>
-				{loading ? 'Checking...' : 'Enter'}
+			<button type="submit" disabled={loading || !pin.trim()} class="btn w-full h-14 mt-4 text-lg bg-gold text-gold-ink">
+				{loading ? L('Even kijken…', 'Checking…') : L('Naar mijn stand', 'Open my tally')}
 			</button>
 		</form>
+
+		<button type="button" onclick={toggleLocale} class="mt-6 min-h-11 underline underline-offset-4">{t.log.switchLanguage}</button>
 	</div>
-</div>
+</main>

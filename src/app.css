@@ -1,280 +1,312 @@
 @import 'tailwindcss';
+@import '@fontsource-variable/archivo/standard.css';
 
-:root {
-	--color-primary: #6366f1;
-	--color-primary-dark: #4f46e5;
-	--color-success: #22c55e;
-	--color-warning: #f59e0b;
-	--color-danger: #ef4444;
+/* The theme follows the button in the app (class on <html>), not the OS setting. */
+@custom-variant dark (&:where(.dark, .dark *));
+
+/*
+ * Colours. Each scale flips in dark mode below, so pages need no `dark:` variants:
+ *   50-300 tints, backgrounds and borders / 400-900 text.
+ * Use `surface`, `inset`, `solid`, `cake`, `gold` and `alert` for filled areas.
+ */
+@theme {
+	--font-sans: 'Archivo Variable', system-ui, sans-serif;
+
+	--color-page: #e4ece7;
+	--color-surface: #ffffff;
+	--color-field: #0b5a3f;
+	--color-solid: #0b6b4a;
+	--color-solid-hover: #08573c;
+	--color-cake: #a81d50;
+	--color-gold: #f5c433;
+	--color-gold-ink: #352602;
+	--color-alert: #ad3218;
+	--color-alert-hover: #8c2913;
+
+	--color-gray-50: #f1f5f2;
+	--color-gray-100: #e6ede9;
+	--color-gray-200: #d3ddd7;
+	--color-gray-300: #b5c3bb;
+	--color-gray-400: #5d6d65;
+	--color-gray-500: #52615a;
+	--color-gray-600: #414f48;
+	--color-gray-700: #323f38;
+	--color-gray-800: #1c2822;
+	--color-gray-900: #101a15;
+
+	--color-brand-50: #e7f3ec;
+	--color-brand-100: #cde6d8;
+	--color-brand-200: #a0cfb5;
+	--color-brand-300: #6ab38f;
+	--color-brand-400: #2f8c64;
+	--color-brand-500: #147852;
+	--color-brand-600: #0b6b4a;
+	--color-brand-700: #08573c;
+	--color-brand-800: #0a4531;
+	--color-brand-900: #0b3527;
+
+	--color-berry-50: #fcedf2;
+	--color-berry-100: #f8d5e0;
+	--color-berry-200: #f0aac1;
+	--color-berry-300: #e4779a;
+	--color-berry-400: #d4497a;
+	--color-berry-500: #c02a60;
+	--color-berry-600: #a81d50;
+	--color-berry-700: #891642;
+	--color-berry-800: #6d1536;
+
+	--color-gold-50: #fff6d9;
+	--color-gold-100: #ffeaa8;
+	--color-gold-200: #f7d568;
+	--color-gold-300: #e9bb2e;
+	--color-gold-400: #b98400;
+	--color-gold-500: #966a00;
+	--color-gold-600: #855c00;
+	--color-gold-700: #704d00;
+	--color-gold-800: #583c03;
+
+	--color-danger-50: #fdeeea;
+	--color-danger-100: #fad7ce;
+	--color-danger-200: #f2b0a0;
+	--color-danger-300: #e88068;
+	--color-danger-400: #db5638;
+	--color-danger-500: #c13b1e;
+	--color-danger-600: #ad3218;
+	--color-danger-700: #8c2913;
+	--color-danger-800: #6e2211;
 }
 
-html {
-	font-family: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+@layer base {
+	.dark {
+		color-scheme: dark;
+		--color-page: #0c1712;
+		--color-surface: #15241d;
+		--color-field: #0a3a2a;
+		--color-solid: #147852;
+		--color-solid-hover: #1b8a60;
+		--color-cake: #c02a60;
+		--color-alert: #b93a1e;
+		--color-alert-hover: #cc4a2c;
+
+		--color-gray-50: #1b2d25;
+		--color-gray-100: #22372d;
+		--color-gray-200: #2d4539;
+		--color-gray-300: #426052;
+		--color-gray-400: #9bb0a5;
+		--color-gray-500: #a8bbb1;
+		--color-gray-600: #bccbc3;
+		--color-gray-700: #d0dcd5;
+		--color-gray-800: #e8f0eb;
+		--color-gray-900: #f6faf7;
+
+		--color-brand-50: #14352a;
+		--color-brand-100: #194434;
+		--color-brand-200: #225c45;
+		--color-brand-300: #2f7a5b;
+		--color-brand-400: #4fae86;
+		--color-brand-500: #62c298;
+		--color-brand-600: #78d0aa;
+		--color-brand-700: #95dfbf;
+		--color-brand-800: #b6ecd4;
+		--color-brand-900: #d5f6e7;
+
+		--color-berry-50: #3a1a28;
+		--color-berry-100: #4d2033;
+		--color-berry-200: #6d2a46;
+		--color-berry-300: #9c3b64;
+		--color-berry-400: #e5749c;
+		--color-berry-500: #ec8aac;
+		--color-berry-600: #f19dba;
+		--color-berry-700: #f5b4ca;
+		--color-berry-800: #f9cddb;
+
+		--color-gold-50: #332a10;
+		--color-gold-100: #443813;
+		--color-gold-200: #65521a;
+		--color-gold-300: #927524;
+		--color-gold-400: #e2b43a;
+		--color-gold-500: #ebc150;
+		--color-gold-600: #f0ca66;
+		--color-gold-700: #f5d884;
+		--color-gold-800: #f9e5ab;
+
+		--color-danger-50: #3a1e17;
+		--color-danger-100: #4e261c;
+		--color-danger-200: #703425;
+		--color-danger-300: #a04a35;
+		--color-danger-400: #ef8a72;
+		--color-danger-500: #f29a84;
+		--color-danger-600: #f5a995;
+		--color-danger-700: #f8bdad;
+		--color-danger-800: #fbd3c8;
+	}
+
+	*,
+	::before,
+	::after {
+		border-color: var(--color-gray-200);
+	}
+
+	html {
+		background: var(--color-page);
+		font-family: var(--font-sans);
+		-webkit-text-size-adjust: 100%;
+	}
+
+	body {
+		min-height: 100dvh;
+		background: var(--color-page);
+		color: var(--color-gray-800);
+		font-variant-numeric: tabular-nums;
+	}
+
+	h1,
+	h2,
+	h3 {
+		font-stretch: 112%;
+		text-wrap: balance;
+	}
+
+	button,
+	select,
+	label[for],
+	summary {
+		cursor: pointer;
+	}
+
+	button:disabled {
+		cursor: not-allowed;
+	}
+
+	input:not([type='checkbox'], [type='radio'], [type='file']),
+	select,
+	textarea {
+		background-color: var(--color-surface);
+		border-color: var(--color-gray-300);
+		color: var(--color-gray-900);
+	}
+
+	::placeholder {
+		color: var(--color-gray-400);
+		opacity: 1;
+	}
+
+	/* One focus ring everywhere, also where a page sets outline-none */
+	:focus-visible {
+		outline: 3px solid var(--color-gold) !important;
+		outline-offset: 2px;
+		box-shadow: 0 0 0 2px var(--color-gray-900);
+	}
 }
 
-body {
-	min-height: 100vh;
-	background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
-	transition: background 0.3s ease;
+@layer components {
+	.btn {
+		display: inline-flex;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		min-height: 2.75rem;
+		padding: 0.5rem 1rem;
+		border-radius: 0.5rem;
+		font-weight: 600;
+		transition: background-color 0.15s;
+	}
+	.btn:disabled {
+		opacity: 0.5;
+	}
+	.btn-solid {
+		background: var(--color-solid);
+		color: #fff;
+	}
+	.btn-solid:not(:disabled):hover {
+		background: var(--color-solid-hover);
+	}
+	.btn-quiet {
+		background: var(--color-gray-100);
+		color: var(--color-gray-800);
+	}
+	.btn-quiet:not(:disabled):hover {
+		background: var(--color-gray-200);
+	}
+	.btn-danger {
+		background: var(--color-danger-50);
+		color: var(--color-danger-700);
+	}
+	.btn-danger:not(:disabled):hover {
+		background: var(--color-danger-100);
+	}
+	.btn-sm {
+		min-height: 2.25rem;
+		padding: 0.25rem 0.75rem;
+		font-size: 0.875rem;
+	}
+
+	.card {
+		background: var(--color-surface);
+		border-radius: 0.75rem;
+	}
+
+	/* A choice the user can switch on: who, what, which sport */
+	.chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 0.4rem;
+		min-height: 2.75rem;
+		padding: 0.4rem 0.85rem;
+		border: 2px solid var(--color-gray-200);
+		border-radius: 0.5rem;
+		background: var(--color-surface);
+		color: var(--color-gray-800);
+		font-size: 0.9375rem;
+		font-weight: 550;
+	}
+	.chip:hover {
+		border-color: var(--color-brand-400);
+	}
+	.chip[aria-pressed='true'],
+	.chip[aria-checked='true'] {
+		background: var(--color-solid);
+		border-color: var(--color-solid);
+		color: #fff;
+	}
+
+	.field {
+		width: 100%;
+		min-height: 2.75rem;
+		padding: 0.5rem 0.75rem;
+		border-width: 1px;
+		border-radius: 0.5rem;
+		font-size: 1rem;
+	}
+
+	/* Big numbers: wide and heavy, like a scoreboard */
+	.score {
+		font-stretch: 118%;
+		font-weight: 800;
+		letter-spacing: -0.02em;
+		line-height: 1;
+	}
 }
 
-/* Dark mode background */
-.dark body,
-html.dark body {
-	background: linear-gradient(135deg, #1e1b4b 0%, #312e81 100%);
-}
-
-/* ===== COMPREHENSIVE DARK MODE OVERRIDES ===== */
-
-/* Background colors */
-.dark .bg-white {
-	background-color: #1f2937;
-}
-
-.dark .bg-gray-50 {
-	background-color: #111827;
-}
-
-.dark .bg-gray-100 {
-	background-color: #1f2937;
-}
-
-.dark .bg-gray-200 {
-	background-color: #374151;
-}
-
-/* Text colors */
-.dark .text-gray-900 {
-	color: #f9fafb;
-}
-
-.dark .text-gray-800 {
-	color: #f3f4f6;
-}
-
-.dark .text-gray-700 {
-	color: #e5e7eb;
-}
-
-.dark .text-gray-600 {
-	color: #d1d5db;
-}
-
-.dark .text-gray-500 {
-	color: #9ca3af;
-}
-
-.dark .text-gray-400 {
-	color: #6b7280;
-}
-
-/* Border colors */
-.dark .border-gray-100,
-.dark .border-gray-200,
-.dark .border-gray-300 {
-	border-color: #374151;
-}
-
-.dark .border-b {
-	border-color: #374151;
-}
-
-.dark .border-t {
-	border-color: #374151;
-}
-
-/* Dividers */
-.dark .divide-gray-100 > :not([hidden]) ~ :not([hidden]),
-.dark .divide-gray-200 > :not([hidden]) ~ :not([hidden]) {
-	border-color: #374151;
-}
-
-/* Hover states */
-.dark .hover\:bg-gray-50:hover {
-	background-color: #374151;
-}
-
-.dark .hover\:bg-gray-100:hover {
-	background-color: #374151;
-}
-
-.dark .hover\:bg-gray-200:hover {
-	background-color: #4b5563;
-}
-
-/* Hide scrollbar utility */
-.scrollbar-hide {
-	-ms-overflow-style: none;
+@utility scrollbar-hide {
 	scrollbar-width: none;
-}
-.scrollbar-hide::-webkit-scrollbar {
-	display: none;
-}
-
-/* Extra small breakpoint for 2-column grid on tiny screens */
-@media (min-width: 360px) {
-	.xs\:flex {
-		display: flex;
-	}
-	.xs\:flex-wrap {
-		flex-wrap: wrap;
+	&::-webkit-scrollbar {
+		display: none;
 	}
 }
 
-/* Safe area padding for modal bottom sheets on iOS */
+/* Keeps sheets clear of the home indicator */
 .safe-area-bottom {
 	padding-bottom: max(1.25rem, env(safe-area-inset-bottom));
 }
 
-/* Shadows (more subtle in dark mode) */
-.dark .shadow,
-.dark .shadow-md,
-.dark .shadow-lg,
-.dark .shadow-xl {
-	--tw-shadow-color: rgba(0, 0, 0, 0.3);
-}
-
-/* Form inputs */
-.dark input,
-.dark select,
-.dark textarea {
-	background-color: #374151;
-	border-color: #4b5563;
-	color: #f9fafb;
-}
-
-.dark input::placeholder,
-.dark textarea::placeholder {
-	color: #9ca3af;
-}
-
-.dark input:focus,
-.dark select:focus,
-.dark textarea:focus {
-	border-color: #6366f1;
-	outline-color: #6366f1;
-}
-
-/* Special colored backgrounds in dark mode */
-.dark .bg-indigo-50 {
-	background-color: rgba(99, 102, 241, 0.15);
-}
-
-.dark .bg-indigo-100 {
-	background-color: rgba(99, 102, 241, 0.25);
-}
-
-.dark .bg-green-50 {
-	background-color: rgba(34, 197, 94, 0.15);
-}
-
-.dark .bg-green-100 {
-	background-color: rgba(34, 197, 94, 0.25);
-}
-
-.dark .bg-yellow-50 {
-	background-color: rgba(234, 179, 8, 0.15);
-}
-
-.dark .bg-yellow-100 {
-	background-color: rgba(234, 179, 8, 0.25);
-}
-
-.dark .bg-red-50 {
-	background-color: rgba(239, 68, 68, 0.15);
-}
-
-.dark .bg-red-100 {
-	background-color: rgba(239, 68, 68, 0.25);
-}
-
-.dark .bg-amber-50 {
-	background-color: rgba(245, 158, 11, 0.15);
-}
-
-.dark .bg-purple-50 {
-	background-color: rgba(168, 85, 247, 0.15);
-}
-
-.dark .bg-blue-50 {
-	background-color: rgba(59, 130, 246, 0.15);
-}
-
-.dark .bg-orange-50 {
-	background-color: rgba(249, 115, 22, 0.15);
-}
-
-/* Colored text adjustments */
-.dark .text-indigo-800,
-.dark .text-indigo-700 {
-	color: #a5b4fc;
-}
-
-.dark .text-green-800,
-.dark .text-green-700 {
-	color: #86efac;
-}
-
-.dark .text-yellow-800,
-.dark .text-yellow-700 {
-	color: #fde047;
-}
-
-.dark .text-red-800,
-.dark .text-red-700 {
-	color: #fca5a5;
-}
-
-.dark .text-amber-800,
-.dark .text-amber-700 {
-	color: #fcd34d;
-}
-
-/* Colored borders */
-.dark .border-yellow-200,
-.dark .border-amber-200 {
-	border-color: rgba(234, 179, 8, 0.4);
-}
-
-.dark .border-green-200 {
-	border-color: rgba(34, 197, 94, 0.4);
-}
-
-.dark .border-red-200 {
-	border-color: rgba(239, 68, 68, 0.4);
-}
-
-.dark .border-indigo-200 {
-	border-color: rgba(99, 102, 241, 0.4);
-}
-
-/* Gradient backgrounds for dark mode */
-.dark .from-yellow-100 {
-	--tw-gradient-from: rgba(234, 179, 8, 0.2);
-}
-
-.dark .to-amber-100 {
-	--tw-gradient-to: rgba(245, 158, 11, 0.2);
-}
-
-/* Button hover states in dark mode */
-.dark .hover\:bg-indigo-100:hover {
-	background-color: rgba(99, 102, 241, 0.3);
-}
-
-.dark .hover\:text-indigo-700:hover {
-	color: #a5b4fc;
-}
-
-.dark .hover\:bg-gray-200:hover {
-	background-color: #4b5563;
-}
-
-/* Undo button dark mode */
-.dark .text-red-600 {
-	color: #f87171;
-}
-
-.dark .hover\:text-red-800:hover {
-	color: #fca5a5;
+@media (prefers-reduced-motion: reduce) {
+	*,
+	::before,
+	::after {
+		animation-duration: 0.01ms !important;
+		animation-iteration-count: 1 !important;
+		transition-duration: 0.01ms !important;
+		scroll-behavior: auto !important;
+	}
 }

@@ -1,4 +1,5 @@
 import { browser } from '$app/environment';
+import { L } from '$lib/stores/locale.svelte';
 
 export interface AchievementCelebration {
 	key: string;
@@ -83,8 +84,8 @@ export function pushAchievementCelebrations(personId: number, personName: string
 		enqueueToast(
 			{
 				type: 'achievement',
-				title: 'Achievement unlocked',
-				message: `${personName} unlocked ${achievement.name}`,
+				title: L('Prestatie behaald', 'Achievement unlocked'),
+				message: `${personName}: ${achievement.name}`,
 				emoji: achievement.emoji
 			},
 			`achievement:${personId}:${achievement.key}`
@@ -96,8 +97,8 @@ export function pushMilestoneCelebration(personId: number, metricName: string, m
 	enqueueToast(
 		{
 			type: 'milestone',
-			title: 'Milestone reached',
-			message: `${personName} hit ${milestone} ${metricName}`,
+			title: L('Mijlpaal gehaald', 'Milestone reached'),
+			message: `${personName}: ${milestone} × ${metricName}`,
 			emoji: '🎉'
 		},
 		`milestone:${personId}:${metricName.toLowerCase()}:${milestone}`

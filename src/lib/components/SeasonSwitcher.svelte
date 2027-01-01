@@ -1,6 +1,6 @@
 <script lang="ts">
 	import { base } from '$app/paths';
-	import { getT } from '$lib/stores/locale.svelte';
+	import { getT, L } from '$lib/stores/locale.svelte';
 
 	interface Props {
 		seasons: { id: number; year: number; name: string }[];
@@ -12,6 +12,7 @@
 
 	const t = $derived(getT());
 	const viewingOther = $derived(viewedId !== activeId);
+	const activeYear = $derived(seasons.find((s) => s.id === activeId)?.year);
 
 	async function view(seasonId: number) {
 		const res = await fetch(`${base}/api/view-season`, {
@@ -24,25 +25,42 @@
 	}
 </script>
 
-<div
-	class="mb-4 flex flex-wrap items-center gap-2 text-sm print:hidden {viewingOther
-		? 'bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800 rounded-xl p-3 text-amber-800 dark:text-amber-200'
-		: 'justify-end text-white'}"
+<select
+	value={viewedId}
+	onchange={(e) => view(Number(e.currentTarget.value))}
+	aria-label={t.log.season}
+	class="season-select"
+	class:past={viewingOther}
 >
-	<label for="view-season">📅 {viewingOther ? t.log.viewingPast : t.log.season}</label>
-	<select
-		id="view-season"
-		value={viewedId}
-		onchange={(e) => view(Number(e.currentTarget.value))}
-		class="px-2 py-1 border rounded-lg bg-white dark:bg-gray-700 text-gray-800 dark:text-white dark:border-gray-600"
-	>
-		{#each seasons as season}
-			<option value={season.id}>{season.year}</option>
-		{/each}
-	</select>
-	{#if viewingOther && activeId !== null}
-		<button type="button" onclick={() => view(activeId)} class="ml-auto font-medium underline">
-			{t.log.backToActive}
-		</button>
-	{/if}
-</div>
+	{#each seasons as season}
+		<option value={season.id}>{season.year}</option>
+	{/each}
+</select>
+{#if viewingOther && activeId !== null}
+	<button type="button" onclick={() => view(activeId)} class="on-field">
+		{L('Terug naar', 'Back to')}
+		{activeYear}
+	</button>
+{/if}
+
+<style>
+	.season-select {
+		min-height: 2.75rem;
+		padding: 0.25rem 0.5rem 0.25rem 0.85rem;
+		border: 1px solid rgb(255 255 255 / 0.45);
+		border-radius: 0.5rem;
+		background: transparent;
+		color: #fff;
+		font-weight: 800;
+		font-stretch: 115%;
+	}
+	.season-select.past {
+		background: var(--color-gold);
+		border-color: var(--color-gold);
+		color: var(--color-gold-ink);
+	}
+	.season-select option {
+		background: var(--color-surface);
+		color: var(--color-gray-900);
+	}
+</style>

@@ -236,30 +236,30 @@
 </script>
 
 <div class="space-y-6">
-	<div class="bg-white dark:bg-gray-800/90 dark:backdrop-blur-sm rounded-2xl shadow-lg dark:shadow-indigo-500/10 p-6 dark:border dark:border-gray-700/50">
-		<h1 class="text-2xl font-bold text-gray-800 dark:text-white mb-1">➕ {t.nav.add ?? 'Add Entry'}</h1>
+	<div class="bg-surface rounded-2xl p-6 ">
+		<h1 class="text-2xl font-bold text-gray-800 mb-1">➕ {t.nav.add ?? 'Add Entry'}</h1>
 		{#if data.season}
-			<p class="text-gray-500 dark:text-gray-400">{data.season.name}</p>
+			<p class="text-gray-500 ">{data.season.name}</p>
 		{/if}
 	</div>
 
 	{#if !data.season}
-		<div class="bg-yellow-50 border border-yellow-200 rounded-xl p-4 text-yellow-800">
+		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800">
 			No active season. Ask an admin to set one up.
 		</div>
 	{:else}
-		<form onsubmit={handleSubmit} class="bg-white dark:bg-gray-800/90 dark:backdrop-blur-sm rounded-xl shadow-lg dark:shadow-indigo-500/10 p-6 space-y-5 dark:border dark:border-gray-700/50">
+		<form onsubmit={handleSubmit} class="bg-surface rounded-xl p-6 space-y-5 ">
 			<!-- Person -->
 			<div>
-				<p class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">Who?</p>
+				<p class="block text-sm font-medium text-gray-700 mb-2">Who?</p>
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Person selection">
 					{#each data.people || [] as person}
 						<button
 							type="button"
 							onclick={() => personId = person.id}
 							class="px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 border-2 {personId === person.id 
-								? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-400 shadow-lg shadow-indigo-500/40' 
-								: 'bg-white dark:bg-gray-700/80 text-gray-700 dark:text-gray-100 border-gray-200 dark:border-gray-500 hover:border-indigo-400 dark:hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/40'}"
+								? 'bg-solid text-white border-brand-600 ' 
+								: 'bg-surface text-gray-700 border-gray-200 hover:border-brand-400 hover:bg-brand-50 '}"
 						>
 							{person.emoji || '👤'} {person.name}
 						</button>
@@ -269,15 +269,15 @@
 
 			<!-- Metric -->
 			<div>
-				<p class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">What?</p>
+				<p class="block text-sm font-medium text-gray-700 mb-2">What?</p>
 				<div class="flex flex-wrap gap-2" role="group" aria-label="Metric selection">
 					{#each data.metrics || [] as metric}
 						<button
 							type="button"
 							onclick={() => metricId = metric.id}
 							class="px-4 py-2.5 text-sm font-medium rounded-xl transition-all duration-200 border-2 {metricId === metric.id 
-								? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-400 shadow-lg shadow-indigo-500/40' 
-								: 'bg-white dark:bg-gray-700/80 text-gray-700 dark:text-gray-100 border-gray-200 dark:border-gray-500 hover:border-indigo-400 dark:hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/40'}"
+								? 'bg-solid text-white border-brand-600 ' 
+								: 'bg-surface text-gray-700 border-gray-200 hover:border-brand-400 hover:bg-brand-50 '}"
 						>
 							{getMetricEmoji(metric.name)} {metric.name}
 						</button>
@@ -288,21 +288,21 @@
 			<!-- Activity Type (only for Sporting) -->
 			{#if isSportingMetric}
 				<div>
-					<p class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-						Activity Type <span class="text-gray-400 dark:text-gray-500">(select one)</span>
+					<p class="block text-sm font-medium text-gray-700 mb-2">
+						Activity Type <span class="text-gray-400 ">(select one)</span>
 					</p>
 					<div class="space-y-3" role="group" aria-label="Activity type selection">
 						{#each SPORT_GROUPS as group}
 							<div>
-								<p class="text-xs font-semibold text-gray-400 dark:text-gray-500 uppercase tracking-wide mb-1">{group.label}</p>
+								<p class="text-xs font-semibold text-gray-400 mb-1">{group.label}</p>
 								<div class="flex flex-wrap gap-2">
 									{#each group.sports as activity}
 										<button
 											type="button"
 											onclick={() => selectTag(activity.value)}
 											class="px-3 py-2 text-sm font-medium rounded-xl transition-all duration-200 border-2 {selectedTag === activity.value
-												? 'bg-indigo-600 dark:bg-indigo-500 text-white border-indigo-600 dark:border-indigo-400 shadow-lg shadow-indigo-500/40'
-												: 'bg-white dark:bg-gray-700/80 text-gray-700 dark:text-gray-100 border-gray-200 dark:border-gray-500 hover:border-indigo-400 dark:hover:border-indigo-400 hover:bg-indigo-50 dark:hover:bg-indigo-900/40'}"
+												? 'bg-solid text-white border-brand-600 '
+												: 'bg-surface text-gray-700 border-gray-200 hover:border-brand-400 hover:bg-brand-50 '}"
 										>
 											{activity.label}
 										</button>
@@ -311,30 +311,30 @@
 							</div>
 						{/each}
 					</div>
-					<p class="mt-2 text-xs text-gray-500 dark:text-gray-400">Each sporting activity must be logged as a separate entry.</p>
+					<p class="mt-2 text-xs text-gray-500 ">Each sporting activity must be logged as a separate entry.</p>
 				</div>
 			{/if}
 
 			<!-- Date -->
 			<div>
-				<label for="date" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">When?</label>
+				<label for="date" class="block text-sm font-medium text-gray-700 mb-2">When?</label>
 				<input
 					type="date"
 					id="date"
 					bind:value={entryDate}
 					min={seasonMinDate}
 					max={seasonMaxDate}
-					class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none text-lg"
+					class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-brand-500 focus:outline-none text-lg"
 				/>
 				{#if data.season?.year}
-					<p class="mt-1 text-xs text-gray-500 dark:text-gray-400">Entries limited to {data.season.year} season</p>
+					<p class="mt-1 text-xs text-gray-500 ">Entries limited to {data.season.year} season</p>
 				{/if}
 				<div class="mt-2 flex gap-2">
 					{#if isDateInSeason(0)}
 						<button
 							type="button"
 							onclick={() => entryDate = getDateDaysAgo(0)}
-							class="px-3 py-1 text-xs rounded-lg transition-all {entryDate === getDateDaysAgo(0) ? 'bg-indigo-600 text-white shadow-sm' : 'bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300'}"
+							class="px-3 py-1 text-xs rounded-lg transition-all {entryDate === getDateDaysAgo(0) ? 'bg-solid text-white ' : 'bg-gray-100 hover:bg-gray-200 text-gray-700 '}"
 						>
 							Today
 						</button>
@@ -343,7 +343,7 @@
 						<button
 							type="button"
 							onclick={() => entryDate = getDateDaysAgo(1)}
-							class="px-3 py-1 text-xs rounded-lg transition-all bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300"
+							class="px-3 py-1 text-xs rounded-lg transition-all bg-gray-100 hover:bg-gray-200 text-gray-700 "
 						>
 							Yesterday
 						</button>
@@ -352,7 +352,7 @@
 						<button
 							type="button"
 							onclick={() => entryDate = getDateDaysAgo(2)}
-							class="px-3 py-1 text-xs rounded-lg transition-all bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300"
+							class="px-3 py-1 text-xs rounded-lg transition-all bg-gray-100 hover:bg-gray-200 text-gray-700 "
 						>
 							2 days ago
 						</button>
@@ -362,15 +362,15 @@
 
 			<!-- Notes -->
 			<div>
-				<label for="notes" class="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-					Notes <span class="text-gray-400 dark:text-gray-500">(optional)</span>
+				<label for="notes" class="block text-sm font-medium text-gray-700 mb-2">
+					Notes <span class="text-gray-400 ">(optional)</span>
 				</label>
 				<textarea
 					id="notes"
 					bind:value={notes}
 					rows="2"
 					placeholder="Evidence details, context..."
-					class="w-full px-4 py-3 border-2 border-gray-200 dark:border-gray-600 dark:bg-gray-700 dark:text-white dark:placeholder-gray-400 rounded-xl focus:border-indigo-500 dark:focus:border-indigo-400 focus:outline-none resize-none"
+					class="w-full px-4 py-3 border-2 border-gray-200 rounded-xl focus:border-brand-500 focus:outline-none resize-none"
 				></textarea>
 			</div>
 
@@ -379,20 +379,20 @@
 			{/if}
 
 			{#if error}
-				<div class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800/50 rounded-lg p-3 text-red-700 dark:text-red-300 text-sm">
+				<div class="bg-danger-50 border border-danger-200 rounded-lg p-3 text-danger-700 text-sm">
 					{error}
 				</div>
 			{/if}
 
 			{#if duplicateWarning}
-				<div class="bg-amber-50 dark:bg-amber-900/30 border border-amber-200 dark:border-amber-800/50 rounded-lg p-3 text-amber-800 dark:text-amber-300 text-sm">
+				<div class="bg-gold-50 border border-gold-200 rounded-lg p-3 text-gold-800 text-sm">
 					<p class="font-semibold">⚠️ Possible duplicate!</p>
 					<p>{duplicateWarning.personName} already has a {duplicateWarning.metricName} entry for this date{duplicateWarning.tags ? ` (${duplicateWarning.tags})` : ''}.</p>
 				</div>
 			{/if}
 
 			{#if success}
-				<div class="bg-green-50 dark:bg-green-900/30 border border-green-200 dark:border-green-800/50 rounded-lg p-3 text-green-700 dark:text-green-300 text-sm flex items-center justify-between">
+				<div class="bg-brand-50 border border-brand-200 rounded-lg p-3 text-brand-700 text-sm flex items-center justify-between">
 					<div class="flex items-center gap-2">
 						<span>✅</span> Entry added successfully!
 					</div>
@@ -416,7 +416,7 @@
 									// Ignore
 								}
 							}}
-							class="text-red-600 dark:text-red-400 hover:text-red-800 dark:hover:text-red-300 text-xs font-medium underline"
+							class="text-danger-600 hover:text-danger-800 text-xs font-medium underline"
 						>
 							Undo
 						</button>
@@ -427,7 +427,7 @@
 			<button
 				type="submit"
 				disabled={loading || !personId || !metricId || (isSportingMetric && !selectedTag) || (needsPhoto && !photo)}
-				class="w-full py-4 {duplicateWarning ? 'bg-amber-500 hover:bg-amber-600 dark:bg-amber-600 dark:hover:bg-amber-500' : 'bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-500 dark:hover:bg-indigo-400'} text-white font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-lg shadow-lg shadow-indigo-500/25 dark:shadow-indigo-500/40"
+				class="w-full py-4 {duplicateWarning ? 'bg-gold hover:bg-gold-300 ' : 'bg-solid hover:bg-solid-hover '} text-white font-semibold rounded-xl disabled:opacity-50 disabled:cursor-not-allowed transition-colors text-lg "
 			>
 				{loading ? 'Adding...' : duplicateWarning ? '⚠️ Add anyway' : '➕ Add Entry'}
 			</button>

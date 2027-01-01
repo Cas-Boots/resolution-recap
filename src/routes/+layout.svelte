@@ -2,8 +2,8 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
-	import SeasonSwitcher from '$lib/components/SeasonSwitcher.svelte';
-	import { getT, toggleLocale } from '$lib/stores/locale.svelte';
+	import { getT, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { browser } from '$app/environment';
 	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
 	import { goto, invalidateAll } from '$app/navigation';
@@ -17,6 +17,8 @@
 	}
 
 	let { data, children }: Props = $props();
+
+	if (!browser) setServerLocale(data.locale);
 
 	// We intentionally capture initial role and update it locally on auth changes
 	const initialRole = data.role;
@@ -94,37 +96,30 @@
 	});
 </script>
 
-<svelte:head>
-	<meta name="theme-color" content="#6366f1" />
-</svelte:head>
-
 {#if !role}
 	<PinOverlay onSuccess={handleAuthSuccess} />
 {:else}
-	<div class="min-h-screen flex flex-col">
+	<div class="min-h-dvh flex flex-col overflow-x-clip">
 		<!-- Navigation loading bar -->
 		{#if isNavigating}
-			<div class="fixed top-0 left-0 right-0 z-50 h-1 bg-indigo-100 dark:bg-indigo-900 overflow-hidden">
-				<div class="h-full bg-indigo-500 animate-loading-bar"></div>
+			<div class="fixed top-0 left-0 right-0 z-50 h-1 bg-field overflow-hidden">
+				<div class="h-full bg-gold animate-loading-bar"></div>
 			</div>
 		{/if}
 		
 		{#if role === 'participant'}
-			<header class="bg-white dark:bg-gray-800 border-b border-gray-200 dark:border-gray-700">
-				<div class="max-w-4xl mx-auto px-4 h-14 flex items-center gap-2 text-gray-700 dark:text-gray-200">
-					<span class="font-bold flex-1">🎯 Recap</span>
-					<button onclick={toggleLocale} class="p-2" aria-label={t.log.switchLanguage}>{t.log.languageFlag}</button>
-					<button onclick={logoutParticipant} class="p-2 text-sm underline">{t.log.logout}</button>
+			<header class="bg-field text-white border-b border-white/25">
+				<div class="max-w-4xl mx-auto px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
+					<span class="font-extrabold text-lg flex-1">Recap</span>
+					<button onclick={toggleLocale} class="min-h-11 px-3 text-sm font-semibold">{t.log.switchLanguage}</button>
+					<button onclick={logoutParticipant} class="min-h-11 px-3 text-sm font-semibold">{t.log.logout}</button>
 				</div>
 			</header>
 		{:else}
 			<Navigation {role} onLogout={handleLogout} />
 		{/if}
 		<CelebrationToaster />
-		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-20 md:pb-4">
-			{#if data.seasonSwitch && data.seasonSwitch.seasons.length > 1}
-				<SeasonSwitcher {...data.seasonSwitch} />
-			{/if}
+		<main class="flex-1 p-4 max-w-4xl mx-auto w-full pb-28 lg:pb-10">
 			{@render children()}
 		</main>
 	</div>

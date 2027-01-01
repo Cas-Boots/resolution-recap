@@ -80,18 +80,18 @@
 </script>
 
 <div
-	class="bg-white dark:bg-gray-800 rounded-xl shadow-lg p-5 transition-colors duration-200"
+	class="bg-surface rounded-xl p-5 transition-colors duration-200"
 >
 	<div class="flex items-center justify-between mb-4">
-		<h3 class="font-semibold text-gray-800 dark:text-white flex items-center gap-2">
+		<h3 class="font-semibold text-gray-800 flex items-center gap-2">
 			<span>{personEmoji}</span>
 			<span>{personName}</span>
-			<span class="font-normal text-gray-500 dark:text-gray-400">— {seasonYear}</span>
+			<span class="font-normal text-gray-500 ">— {seasonYear}</span>
 		</h3>
 		{#if sorted.length > 0}
-			<div class="flex items-center gap-4 text-xs text-gray-500 dark:text-gray-400">
+			<div class="flex items-center gap-4 text-xs text-gray-500 ">
 				<span class="flex items-center gap-1">
-					<span class="inline-block w-5 border-t-2 border-indigo-500"></span>
+					<span class="inline-block w-5 border-t-2 border-brand-500"></span>
 					Actual
 				</span>
 				<span class="flex items-center gap-1">
@@ -104,7 +104,7 @@
 
 	{#if sorted.length === 0}
 		<div
-			class="flex items-center justify-center text-gray-400 dark:text-gray-500 text-sm"
+			class="flex items-center justify-center text-gray-400 text-sm"
 			style="height: 220px"
 		>
 			No entries yet this season
@@ -134,14 +134,14 @@
 						x2={RIGHT}
 						y2={y}
 						stroke="currentColor"
-						class="text-gray-100 dark:text-gray-700"
+						class="text-gray-100 "
 						stroke-width="1"
 						stroke-dasharray={ratio === 0 ? '0' : '4,4'}
 					/>
 					<text
 						x={LEFT - 8}
 						y={y + 4}
-						class="text-[10px] fill-gray-400 dark:fill-gray-500"
+						class="text-xs fill-gray-400 "
 						text-anchor="end"
 					>
 						{Math.round(maxValue * ratio)}
@@ -191,13 +191,13 @@
 				{/if}
 
 				<!-- X-axis date labels -->
-				<text x={LEFT} y="210" class="text-[10px] fill-gray-400 dark:fill-gray-500">
+				<text x={LEFT} y="210" class="text-xs fill-gray-400 ">
 					{formatShortDate(firstDate)}
 				</text>
 				<text
 					x={RIGHT}
 					y="210"
-					class="text-[10px] fill-gray-400 dark:fill-gray-500"
+					class="text-xs fill-gray-400 "
 					text-anchor="end"
 				>
 					{formatShortDate(lastDate)}

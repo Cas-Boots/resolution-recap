@@ -9,6 +9,7 @@ declare global {
 			personId?: number;
 			/** Season a tracker/admin chose to look at instead of the active one */
 			viewSeasonId?: number;
+			locale: import('$lib/i18n').Locale;
 		}
 		// interface PageData {}
 		// interface PageState {}
