@@ -1241,6 +1241,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			`);
 			for (const goal of data.goals) {
 				try {
+					if (!Number.isInteger(goal.target) || goal.target < 1) throw new Error('target must be a whole number');
 					insertGoal.run(goal.id, goal.season_id, goal.person_id, goal.metric_id, goal.target, goal.created_at, goal.updated_at);
 					imported.goals = (imported.goals || 0) + 1;
 				} catch (e) {
@@ -1358,6 +1359,14 @@ export function generatePersonPin(personId: number): string {
 	} while (validatePin(pin) || findPersonByPin(pin));
 	setSetting(personPinKey(personId), hashPin(pin));
 	return pin;
+}
+
+/** Sets a PIN the person chose. Returns false if someone already logs in with it. */
+export function setPersonPin(personId: number, pin: string): boolean {
+	const owner = findPersonByPin(pin);
+	if (validatePin(pin) || (owner && owner.id !== personId)) return false;
+	setSetting(personPinKey(personId), hashPin(pin));
+	return true;
 }
 
 export function removePersonPin(personId: number): void {

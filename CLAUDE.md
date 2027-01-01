@@ -55,7 +55,7 @@ Copy `.env.example`. Required variables:
 `src/lib/server/auth.ts` implements PIN-based role auth:
 - Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person, only `/log` with their own entries and goal).
 - Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data.
-- The invite link `/join/<token>` (made in Settings, stored as `invite_token`) lets anyone who has it claim an active person without a PIN; that logs them in and shows their generated PIN once. It is the only page shown without a login.
+- The invite link `/join/<token>` (made in Settings, stored as `invite_token`) lets anyone who has it claim an active person without a PIN; that logs them in and shows their generated PIN once. Participants can choose another 6-digit PIN on `/log` (`POST /api/pin`); PINs are unique because the PIN alone decides who logs in. It is the only page shown without a login.
 - `POST /api/auth` validates a PIN against env vars, calls `signRole()` to produce an HMAC-SHA256 signed token, and sets an `auth_role` httpOnly cookie (1 year, renewed on every visit).
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
 - In-memory rate limiter: 5 failed attempts per IP per 15 minutes. Behind the proxy this needs `ADDRESS_HEADER`, otherwise all visitors share one address.
@@ -76,12 +76,12 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 - `getActiveSeason()` is the season new participant entries go to; `getViewedSeason(locals)` is what tracker/admin pages show (the season switcher sets a `view_season` cookie). New tracker/admin pages should use the latter.
 - An entry's date decides its season, not the active season.
-- `src/lib/seasonRules.ts` holds the rules from 2027 on: photo proof for every entry, and sporting goals that are final after 7 January.
+- `src/lib/seasonRules.ts` holds the rules from 2027 on: photo proof for every entry, and sporting goals that are final after 7 January. Goals are whole numbers from 1 to 999: use `parseGoal()` for typed input.
 - Finished seasons show up in the history automatically via `getHistoricalSeasons()`.
 
 ### Photos
 
-`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. The daily backup does **not** include these files. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
+`src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. `/proof` shows all photos to the tracker only, because participants may not see each other's entries. The daily backup does **not** include these files. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
 
 ### Offline Queue
 

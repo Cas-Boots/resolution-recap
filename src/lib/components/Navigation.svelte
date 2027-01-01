@@ -8,6 +8,7 @@
 	import Trophy from '@lucide/svelte/icons/trophy';
 	import History from '@lucide/svelte/icons/history';
 	import Menu from '@lucide/svelte/icons/menu';
+	import Camera from '@lucide/svelte/icons/camera';
 	import MapIcon from '@lucide/svelte/icons/map';
 	import MessageCircle from '@lucide/svelte/icons/message-circle';
 	import PartyPopper from '@lucide/svelte/icons/party-popper';
@@ -55,6 +56,7 @@
 	]);
 
 	const secondaryLinks = $derived([
+		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
 		{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
@@ -111,7 +113,7 @@
 			<a
 				href={link.href}
 				aria-current={isActive(link.href) ? 'page' : undefined}
-				class="px-2.5 h-full flex items-center text-[0.9375rem] border-b-4 {isActive(link.href)
+				class="px-1.5 xl:px-2.5 h-full flex items-center text-[0.9375rem] border-b-4 {isActive(link.href)
 					? 'border-gold font-bold'
 					: 'border-transparent font-medium text-white/85 hover:text-white'}"
 			>

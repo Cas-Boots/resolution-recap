@@ -39,3 +39,16 @@ export function seasonDayOfYear(year: number, now = new Date()): number {
 	) + 1;
 	return Math.min(daysInYear(year), Math.max(1, days));
 }
+
+export const MAX_GOAL = 999;
+
+/** A goal as typed: a whole number from 1 to MAX_GOAL, otherwise null. "12,5" is refused, not rounded. */
+export function parseGoal(text: string): number | null {
+	const value = /^\d+$/.test(text.trim()) ? Number(text) : 0;
+	return value >= 1 && value <= MAX_GOAL ? value : null;
+}
+
+/** Codes anyone would try first: one repeated digit, or digits that count up or down. */
+export function isEasyPin(pin: string): boolean {
+	return /^(\d)\1*$/.test(pin) || '01234567890'.includes(pin) || '09876543210'.includes(pin);
+}

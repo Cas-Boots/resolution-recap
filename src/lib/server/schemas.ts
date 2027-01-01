@@ -1,4 +1,5 @@
 import * as v from 'valibot';
+import { MAX_GOAL } from '$lib/seasonRules';
 
 export const EntryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
@@ -58,7 +59,7 @@ export const PinChangeSchema = v.object({
 export const GoalCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
 	metricId: v.pipe(v.number(), v.integer()),
-	target: v.pipe(v.number(), v.integer(), v.minValue(1))
+	target: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_GOAL))
 });
 
 export const CountryCreateSchema = v.object({
