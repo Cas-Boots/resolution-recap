@@ -4,7 +4,7 @@ import type { Database as DatabaseType } from 'better-sqlite3';
 import path from 'path';
 import fs from 'fs';
 import { createHash, scryptSync, randomBytes, randomInt, timingSafeEqual } from 'node:crypto';
-import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
+import { daysInYear, localDateString, seasonDayOfYear } from '$lib/seasonRules';
 
 // Check if we're in build phase - don't initialize DB during build
 // Only check npm_lifecycle_event which is set during npm run build
@@ -720,28 +720,9 @@ export function getEntriesForSeasonInRange(seasonId: number, startDate: string, 
 	`).all(seasonId, startDate, endDate) as EntryWithNames[];
 }
 
-// Get daily counts for sparkline charts (last N days per person per metric)
-export function getDailyCountsForSparkline(seasonId: number, days = 7): { person_id: number; metric_id: number; entry_date: string; count: number }[] {
-	const startDate = new Date();
-	startDate.setDate(startDate.getDate() - days + 1);
-	const startDateStr = startDate.toISOString().split('T')[0];
-	
-	return db.prepare(`
-		SELECT 
-			e.person_id,
-			e.metric_id,
-			e.entry_date,
-			COUNT(*) as count
-		FROM entries e
-		WHERE e.season_id = ? AND e.entry_date >= ? AND e.deleted_at IS NULL
-		GROUP BY e.person_id, e.metric_id, e.entry_date
-		ORDER BY e.entry_date ASC
-	`).all(seasonId, startDateStr) as { person_id: number; metric_id: number; entry_date: string; count: number }[];
-}
-
 // Get today's entries for the activity summary
 export function getTodayEntries(seasonId: number): EntryWithNames[] {
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 	return db.prepare(`
 		SELECT e.*, p.name as person_name, p.emoji as person_emoji, m.name as metric_name
 		FROM entries e
@@ -781,10 +762,10 @@ export function getWeeklyComparison(seasonId: number): { person_id: number; metr
 	const lastSunday = new Date(thisMonday);
 	lastSunday.setDate(thisMonday.getDate() - 1);
 	
-	const thisMondayStr = thisMonday.toISOString().split('T')[0];
-	const lastMondayStr = lastMonday.toISOString().split('T')[0];
-	const lastSundayStr = lastSunday.toISOString().split('T')[0];
-	const todayStr = now.toISOString().split('T')[0];
+	const thisMondayStr = localDateString(thisMonday);
+	const lastMondayStr = localDateString(lastMonday);
+	const lastSundayStr = localDateString(lastSunday);
+	const todayStr = localDateString(now);
 	
 	return db.prepare(`
 		SELECT 
@@ -826,13 +807,13 @@ export function getStreaksSimple(seasonId: number): { person_id: number; metric_
 			let checkDate = new Date(today);
 			
 			// Check if today has an entry, if not check yesterday
-			const todayStr = checkDate.toISOString().split('T')[0];
+			const todayStr = localDateString(checkDate);
 			if (!entryDates.has(todayStr)) {
 				checkDate.setDate(checkDate.getDate() - 1);
 			}
 			
 			while (true) {
-				const dateStr = checkDate.toISOString().split('T')[0];
+				const dateStr = localDateString(checkDate);
 				if (entryDates.has(dateStr)) {
 					currentStreak++;
 					checkDate.setDate(checkDate.getDate() - 1);
@@ -905,14 +886,14 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 	
 	switch (period) {
 		case 'today':
-			startDate = now.toISOString().split('T')[0];
+			startDate = localDateString(now);
 			break;
 		case 'week':
 			const dayOfWeek = now.getDay();
 			const mondayOffset = dayOfWeek === 0 ? -6 : 1 - dayOfWeek;
 			const monday = new Date(now);
 			monday.setDate(now.getDate() + mondayOffset);
-			startDate = monday.toISOString().split('T')[0];
+			startDate = localDateString(monday);
 			break;
 		case 'month':
 			startDate = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-01`;
@@ -923,7 +904,7 @@ export function getSeasonStatsFiltered(seasonId: number, period: 'today' | 'week
 			break;
 	}
 	
-	const endDate = now.toISOString().split('T')[0];
+	const endDate = localDateString(now);
 	
 	return db.prepare(`
 		SELECT 
@@ -1621,7 +1602,7 @@ export function getStreaks(seasonId: number, metricId: number): StreakData[] {
 		byPerson.get(entry.person_id)!.dates.push(entry.entry_date);
 	}
 	
-	const today = new Date().toISOString().split('T')[0];
+	const today = localDateString();
 	const results: StreakData[] = [];
 	
 	for (const [personId, data] of byPerson) {
@@ -3199,8 +3180,8 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	if (dates.length > 0) {
 		longestStreak = 1;
 		currentStreak = 1;
-		const today = new Date().toISOString().split('T')[0];
-		const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+		const today = localDateString();
+		const yesterday = localDateString(new Date(Date.now() - 86400000));
 		
 		for (let i = 1; i < dates.length; i++) {
 			const prev = new Date(dates[i - 1].entry_date);

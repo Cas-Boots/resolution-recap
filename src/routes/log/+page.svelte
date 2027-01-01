@@ -3,7 +3,7 @@
 	import { onMount } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
-	import { getLocale, getT } from '$lib/stores/locale.svelte';
+	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import {
 		createEntryWithOfflineFallback,
 		getPendingEntriesCount,
@@ -11,8 +11,13 @@
 		syncPendingEntries
 	} from '$lib/stores/offlineQueue.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { canonicalSportTag, findSport, groupedSports } from '$lib/sports';
+	import { canonicalSportTag, findSport } from '$lib/sports';
+	import { metricEmoji, sportFirst } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import Tally from '$lib/components/Tally.svelte';
+	import SportPicker from '$lib/components/SportPicker.svelte';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -55,7 +60,7 @@
 	});
 
 	function formatDate(date: string): string {
-		return new Date(`${date}T00:00:00`).toLocaleDateString(locale === 'nl' ? 'nl-NL' : 'en-GB', {
+		return new Date(`${date}T00:00:00`).toLocaleDateString(getDateLocale(), {
 			day: 'numeric',
 			month: 'long'
 		});
@@ -130,168 +135,140 @@
 			body: JSON.stringify({ id })
 		}).catch(() => null);
 		if (res?.ok) await invalidateAll();
-		else error = t.log.saveFailed;
+		else error = L('Verwijderen is niet gelukt. Probeer het opnieuw.', 'Deleting failed. Try again.');
 	}
+
+	const recentSports = $derived(data.entries.flatMap((e) => (e.tags && e.metric_id === data.sportingMetricId ? [e.tags] : [])));
+	const left = $derived(data.goal === null ? 0 : data.goal - data.sportingCount);
+	const progress = $derived(
+		left > 0
+			? L(`Nog ${left} te gaan.`, `${left} to go.`)
+			: left === 0
+				? L('Doel gehaald!', 'Goal reached!')
+				: L(`Doel gehaald, met ${-left} extra.`, `Goal reached, plus ${-left} more.`)
+	);
 </script>
 
-<svelte:head><title>Resolution Recap</title></svelte:head>
-
 {#snippet goalForm()}
-	<form onsubmit={saveGoal} class="flex gap-2 mt-3">
-		<input
-			type="number"
-			min="1"
-			max="999"
-			required
-			bind:value={goalInput}
-			aria-label={t.log.goalTitle}
-			class="w-28 px-3 py-2 border rounded-lg text-center text-lg "
-		/>
-		<button type="submit" disabled={busy || !goalInput} class="px-4 py-2 bg-solid text-white rounded-lg disabled:opacity-50">
-			{t.log.saveGoal}
-		</button>
+	<form onsubmit={saveGoal} class="mt-4">
+		<label for="goal" class="block font-semibold mb-2">{L('Aantal keer sporten', 'Number of sessions')}</label>
+		<div class="flex gap-2">
+			<input id="goal" type="number" inputmode="numeric" min="1" max="999" required bind:value={goalInput} class="field score !w-32 h-14 text-3xl text-center" />
+			<button type="submit" disabled={busy || !goalInput} class="btn btn-solid h-14 flex-1 sm:flex-none">{L('Doel opslaan', 'Save goal')}</button>
+		</div>
+		{#if goalInput}
+			<p class="mt-2 text-gray-600">
+				{L('Dat is gemiddeld', 'That is about')}
+				{(goalInput / 52).toLocaleString(getDateLocale(), { maximumFractionDigits: 1 })}
+				{L('keer per week.', 'times a week.')}
+			</p>
+		{/if}
 	</form>
 {/snippet}
 
-<div class="space-y-4">
-	<div class="bg-surface rounded-2xl p-6">
-		<h1 class="text-2xl font-bold text-gray-800 ">{data.person.emoji} {data.person.name}</h1>
-		{#if data.season}
-			<p class="text-gray-500 ">{t.log.season} {data.season.year}</p>
-		{/if}
-	</div>
-
-	{#if error}
-		<p role="alert" class="bg-danger-50 border border-danger-200 rounded-xl p-3 text-sm text-danger-700 ">{error}</p>
+<PageHeader title="{data.person.emoji ?? ''} {data.person.name}" subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
+	{#if data.season && data.goal !== null}
+		<p class="mt-5 flex flex-wrap items-baseline gap-x-3">
+			<span class="score text-6xl">{data.sportingCount}</span>
+			<span class="text-lg">{L('van de', 'of')} {data.goal} {L('keer gesport.', 'sessions.')} {progress}</span>
+		</p>
+		<Tally count={data.sportingCount} target={data.goal} size={20} class="mt-4" />
 	{/if}
+</PageHeader>
+
+<div class="space-y-4">
+	{#if error}<p role="alert" class="rounded-lg bg-danger-50 text-danger-700 p-3">{error}</p>{/if}
 
 	{#if !data.season}
-		<p class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800">{t.log.noSeason}</p>
+		<p class="card p-6">{t.log.noSeason}</p>
 	{:else}
-		{#if data.sportingMetricId !== null}
-			<section class="bg-surface rounded-2xl p-6 text-gray-800 ">
-				<h2 class="font-semibold">🎯 {t.log.goalTitle} {data.season.year}</h2>
-				{#if data.goal === null}
-					<p class="text-sm text-gray-600 mt-1">{t.log.goalIntro}</p>
-					{@render goalForm()}
-				{:else}
-					<p class="mt-1 text-2xl font-bold text-brand-600 ">{data.sportingCount} / {data.goal}</p>
-					{#if editingGoal}
-						{@render goalForm()}
-					{/if}
-				{/if}
-				<div class="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-gray-500 ">
-					{#if data.goalLocked}
-						<span>{data.goal === null ? t.log.goalOnce : t.log.goalFixed}</span>
-					{:else if data.goalDeadline}
-						<span>{t.log.goalUntil} {formatDate(data.goalDeadline)}</span>
-					{/if}
-					{#if data.goal !== null && !data.goalLocked && !editingGoal}
-						<button
-							type="button"
-							class="underline text-brand-600 "
-							onclick={() => { goalInput = data.goal; editingGoal = true; }}
-						>
-							{t.log.changeGoal}
-						</button>
-					{/if}
-				</div>
+		{#if needsGoal}
+			<section class="card p-4 sm:p-6">
+				<h2 class="text-xl font-extrabold">{t.log.goalTitle} {data.season.year}</h2>
+				<p class="mt-1 text-gray-600">{t.log.goalIntro}</p>
+				{@render goalForm()}
+				<p class="mt-4 text-gray-600">
+					{#if data.goalLocked}{t.log.goalOnce}{:else if data.goalDeadline}{t.log.goalUntil} {formatDate(data.goalDeadline)}.{/if}
+				</p>
 			</section>
-		{/if}
-
-		{#if !needsGoal}
-			<form onsubmit={submit} class="bg-surface rounded-2xl p-6 space-y-5">
-				<div role="group" aria-label={t.log.what}>
-					<p class="text-sm font-medium text-gray-700 mb-2">{t.log.what}</p>
-					<div class="flex flex-wrap gap-2">
-						{#each data.metrics as metric}
-							<button
-								type="button"
-								aria-pressed={metricId === metric.id}
-								onclick={() => (metricId = metric.id)}
-								class="px-4 py-2.5 text-sm font-medium rounded-xl border-2 {metricId === metric.id
-									? 'bg-solid text-white border-brand-600'
-									: 'bg-surface text-gray-700 border-gray-200 '}"
-							>
-								{translateMetric(metric.name, locale, metric.name_nl)}
+		{:else}
+			<form onsubmit={submit} class="card p-4 sm:p-6 space-y-7">
+				<fieldset>
+					<legend class="font-semibold mb-2">{t.log.what}</legend>
+					<div class="grid grid-cols-2 gap-2">
+						{#each sportFirst(data.metrics) as metric (metric.id)}
+							<button type="button" class="chip" aria-pressed={metricId === metric.id} onclick={() => (metricId = metric.id)}>
+								<span aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
+								<span class="truncate">{translateMetric(metric.name, locale, metric.name_nl)}</span>
 							</button>
 						{/each}
 					</div>
+				</fieldset>
+
+				{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+
+				<div>
+					<label for="date" class="block font-semibold mb-2">{t.log.when}</label>
+					<input id="date" type="date" required bind:value={entryDate} min="{data.season.year}-01-01" max={maxDate} class="field" />
 				</div>
 
-				{#if isSporting}
-					<label class="block text-sm font-medium text-gray-700 ">
-						{t.log.sport}
-						<select
-							bind:value={sport}
-							class="mt-2 w-full px-3 py-3 border-2 border-gray-200 rounded-xl bg-surface "
-						>
-							<option value="" disabled>…</option>
-							{#each groupedSports() as group}
-								<optgroup label={group.label}>
-									{#each group.sports as s}
-										<option value={s.value}>{s.emoji} {t.sports[s.translationKey] ?? s.englishLabel}</option>
-									{/each}
-								</optgroup>
-							{/each}
-						</select>
-					</label>
-				{/if}
+				{#if needsPhoto}<PhotoInput bind:photo />{/if}
 
-				<label class="block text-sm font-medium text-gray-700 ">
-					{t.log.when}
-					<input
-						type="date"
-						required
-						bind:value={entryDate}
-						min="{data.season.year}-01-01"
-						max={maxDate}
-						class="mt-2 w-full px-3 py-3 border-2 border-gray-200 rounded-xl "
-					/>
-				</label>
-
-				{#if needsPhoto}
-					<PhotoInput bind:photo />
-				{/if}
-
-				<button
-					type="submit"
-					disabled={!canSubmit}
-					class="w-full py-4 bg-solid text-white text-lg font-semibold rounded-xl disabled:opacity-50"
-				>
-					{busy ? '…' : t.log.submit}
+				<button type="submit" disabled={!canSubmit} class="btn btn-solid w-full h-14 text-lg">
+					{busy ? L('Opslaan…', 'Saving…') : t.log.submit}
 				</button>
-				{#if message}
-					<p role="status" class="text-sm text-brand-700 ">✅ {message}</p>
-				{/if}
-				{#if pending > 0}
-					<p class="text-sm text-gold-700 ">⏳ {pending} {t.log.waiting}</p>
-				{/if}
+				<div role="status" class="empty:hidden">
+					{#if message}<p class="font-semibold text-brand-700">{message}</p>{/if}
+					{#if pending > 0}<p class="text-gray-600">{pending} {t.log.waiting}</p>{/if}
+				</div>
 			</form>
-		{/if}
 
-		{#if data.entries.length > 0}
-			<section class="bg-surface rounded-2xl p-6 text-gray-800 ">
-				<h2 class="font-semibold mb-3">{t.log.mine}</h2>
-				<ul class="divide-y ">
-					{#each data.entries as entry (entry.id)}
-						<li class="py-3 flex items-center gap-3">
-							{#if entry.hasPhoto}
-								<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener">
-									<img src="{base}/api/entries/{entry.id}/photo" alt={t.log.photo} loading="lazy" class="w-12 h-12 object-cover rounded-lg" />
-								</a>
-							{/if}
-							<div class="flex-1 min-w-0">
-								<div class="truncate">{entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</div>
-								<div class="text-sm text-gray-500 ">{formatDate(entry.entry_date)}</div>
-							</div>
-							<button type="button" onclick={() => remove(entry.id)} class="text-sm text-danger-600 underline">
-								{t.log.delete}
-							</button>
-						</li>
-					{/each}
-				</ul>
+			<section class="card p-4 sm:p-6">
+				<h2 class="text-lg font-bold">{L('Jouw logs', 'Your entries')}</h2>
+				{#if data.entries.length === 0}
+					<p class="mt-1 text-gray-600">{L('Nog niets gelogd. Je eerste streepje zet je hierboven.', 'Nothing logged yet. Add your first mark above.')}</p>
+				{:else}
+					<ul class="mt-2 divide-y divide-gray-200">
+						{#each data.entries as entry (entry.id)}
+							<li class="py-2 flex items-center gap-3">
+								{#if entry.hasPhoto}
+									<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener">
+										<img src="{base}/api/entries/{entry.id}/photo" alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
+									</a>
+								{/if}
+								<div class="flex-1 min-w-0">
+									<p class="font-medium truncate">{entry.tags && entry.metric_id === data.sportingMetricId ? sportLabel(entry.tags) : metricLabel(entry.metric_id)}</p>
+									<p class="text-gray-600">{formatDate(entry.entry_date)}</p>
+								</div>
+								<button
+									type="button"
+									onclick={() => remove(entry.id)}
+									aria-label={L(`Log van ${formatDate(entry.entry_date)} verwijderen`, `Delete entry of ${formatDate(entry.entry_date)}`)}
+									class="grid place-items-center w-11 h-11 rounded-lg text-danger-700 hover:bg-danger-50"
+								>
+									<Trash2 size={20} aria-hidden="true" />
+								</button>
+							</li>
+						{/each}
+					</ul>
+				{/if}
 			</section>
+
+			{#if data.goal !== null}
+				<section class="card p-4 sm:p-6">
+					<h2 class="text-lg font-bold">{L('Je doel', 'Your goal')}: {data.goal}</h2>
+					{#if data.goalLocked}
+						<p class="mt-1 text-gray-600">{t.log.goalFixed}</p>
+					{:else}
+						{#if data.goalDeadline}<p class="mt-1 text-gray-600">{t.log.goalUntil} {formatDate(data.goalDeadline)}.</p>{/if}
+						{#if editingGoal}
+							{@render goalForm()}
+						{:else}
+							<button type="button" class="btn btn-quiet mt-3" onclick={() => { goalInput = data.goal; editingGoal = true; }}>{t.log.changeGoal}</button>
+						{/if}
+					{/if}
+				</section>
+			{/if}
 		{/if}
 	{/if}
 </div>

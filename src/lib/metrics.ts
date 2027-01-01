@@ -35,3 +35,9 @@ export function metricEmoji(name: string, chosen?: string | null): string {
 export function isCake(name: string): boolean {
 	return name.toLowerCase() === 'cakes eaten';
 }
+
+/** Sport is the main event, so it comes before the other metrics. */
+export function sportFirst<T extends { name: string }>(metrics: T[]): T[] {
+	const isSport = (m: T) => Number(m.name.toLowerCase() === 'sporting');
+	return [...metrics].sort((a, b) => isSport(b) - isSport(a) || a.name.localeCompare(b.name));
+}

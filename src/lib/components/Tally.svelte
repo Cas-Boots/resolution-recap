@@ -23,6 +23,17 @@
 		}));
 	});
 
+	// A mark that is added while you watch gets drawn; marks that were already there just appear
+	// svelte-ignore state_referenced_locally
+	let settled = $state(shown);
+	$effect(() => {
+		if (shown < settled) settled = shown;
+		else if (shown > settled) {
+			const timer = setTimeout(() => (settled = shown), 600);
+			return () => clearTimeout(timer);
+		}
+	});
+
 	// Small fixed offsets, so it looks drawn by hand but never jumps between renders
 	const wobble = (i: number, k: number) => (((i * 7 + k * 13) % 5) - 2) * 0.45;
 </script>
@@ -31,11 +42,23 @@
 	{#each bundles as bundle, i}
 		<svg width={size * 1.15} height={size} viewBox="0 0 23 20" fill="none" stroke="currentColor" stroke-width="2.1" stroke-linecap="round">
 			{#each Array(Math.min(4, bundle.marks)) as _, k}
-				<path d="M{4 + k * 5 + wobble(i, k)} 2.5 L{4 + k * 5 - wobble(i, k + 2)} 17.5" opacity={k < bundle.done ? 1 : 0.22} />
+				<path d="M{4 + k * 5 + wobble(i, k)} 2.5 L{4 + k * 5 - wobble(i, k + 2)} 17.5" opacity={k < bundle.done ? 1 : 0.22} pathLength="1" class:draw={i * 5 + k >= settled && k < bundle.done} />
 			{/each}
 			{#if bundle.marks === 5}
-				<path d="M1.5 {14.5 + wobble(i, 1)} L21.5 {5 + wobble(i, 3)}" opacity={bundle.done === 5 ? 1 : 0.22} />
+				<path d="M1.5 {14.5 + wobble(i, 1)} L21.5 {5 + wobble(i, 3)}" opacity={bundle.done === 5 ? 1 : 0.22} pathLength="1" class:draw={i * 5 + 4 >= settled && bundle.done === 5} />
 			{/if}
 		</svg>
 	{/each}
 </span>
+
+<style>
+	.draw {
+		stroke-dasharray: 1;
+		animation: draw 0.45s ease-out;
+	}
+	@keyframes draw {
+		from {
+			stroke-dashoffset: 1;
+		}
+	}
+</style>

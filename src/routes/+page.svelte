@@ -1,1668 +1,519 @@
 <script lang="ts">
 	import type { PageData } from './$types';
-	import { goto, invalidate, invalidateAll } from '$app/navigation';
+	import { goto, invalidate } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
 	import {
-		initOfflineSupport,
-		createEntryWithOfflineFallback,
-		getPendingEntriesCount,
 		getIsOnline,
+		getPendingEntriesCount,
+		initOfflineSupport,
 		syncPendingEntries
 	} from '$lib/stores/offlineQueue.svelte';
-	import { getLocale, getT } from '$lib/stores/locale.svelte';
+	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { pushAchievementCelebrations, pushMilestoneCelebration } from '$lib/stores/celebrations.svelte';
-	import { SPORTS, canonicalSportTag } from '$lib/sports';
+	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { translateMetric } from '$lib/i18n';
+	import { isCake, metricEmoji, sportFirst } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import PhotoInput from '$lib/components/PhotoInput.svelte';
-	import Sparkline from '$lib/components/stats/Sparkline.svelte';
-	import StreakBadge from '$lib/components/stats/StreakBadge.svelte';
-	import WeeklyDiffBadge from '$lib/components/stats/WeeklyDiffBadge.svelte';
+	import { getRank } from '$lib/ranking';
+	import PageHeader from '$lib/components/PageHeader.svelte';
+	import Tally from '$lib/components/Tally.svelte';
+	import QuickLog, { type LogResult } from './QuickLog.svelte';
+	import Plus from '@lucide/svelte/icons/plus';
+	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 
-	const locale = $derived(getLocale());
-	const t = $derived(getT());
-	const pendingEntriesCount = $derived(getPendingEntriesCount());
-	const isOnline = $derived(getIsOnline());
+	let { data }: { data: PageData } = $props();
 
-	function getTranslatedMetricName(metric: string | { name: string; name_nl?: string | null }): string {
-		if (typeof metric === 'string') {
-			return translateMetric(metric, locale);
-		}
-		return translateMetric(metric.name, locale, metric.name_nl);
-	}
-
-	const SPORT_ACTIVITIES = $derived(
-		SPORTS.map(s => ({
-			value: s.value,
-			label: `${s.emoji} ${t.sports[s.translationKey] ?? s.englishLabel}`
-		}))
-	);
-
-	interface Props {
-		data: PageData;
-	}
-
-	type DashboardPeriod = 'today' | 'week' | 'month' | 'all';
-	type SparklineEntry = { person_id: number; metric_id: number; entry_date: string; count: number };
-	type WeeklyComparisonEntry = { person_id: number; metric_id: number; this_week: number; last_week: number };
-	type TodayEntry = { person_name: string; person_emoji?: string | null; metric_name: string; tags?: string | null };
-	type StreakEntry = { person_id: number; metric_id: number; current_streak: number; longest_streak: number };
-	type GoalProgressEntry = { person_id: number; metric_id: number; target: number; current: number; person_name: string; metric_name: string };
-	type RecentEntry = {
-		person_emoji?: string | null;
+	type Period = 'today' | 'week' | 'month' | 'all';
+	type Person = PageData['people'][number];
+	type Metric = PageData['metrics'][number];
+	interface Entry {
+		id: number;
+		person_id: number;
+		metric_id: number;
 		person_name: string;
+		person_emoji?: string | null;
 		metric_name: string;
 		entry_date: string;
-		created_at: string;
+		tags?: string | null;
 		notes?: string | null;
-	};
+	}
+	/** Loaded after the first paint: the board itself does not need it */
+	interface Extras {
+		recentEntries: Entry[];
+		todayEntries: Entry[];
+		weeklyComparison: { person_id: number; metric_id: number; this_week: number; last_week: number }[];
+		streaks: { person_id: number; metric_id: number; current_streak: number; longest_streak: number }[];
+		goals: { person_id: number; metric_id: number; target: number; current: number }[];
+	}
 
-	type SecondaryDashboardData = {
-		recentEntries: RecentEntry[];
-		sparklineData: SparklineEntry[];
-		todayEntries: TodayEntry[];
-		weeklyComparison: WeeklyComparisonEntry[];
-		streaks: StreakEntry[];
-		goals: GoalProgressEntry[];
-	};
-
-	let { data }: Props = $props();
-	let secondaryData = $state<SecondaryDashboardData>({
-		recentEntries: (data.recentEntries as RecentEntry[]) ?? [],
-		sparklineData: (data.sparklineData as SparklineEntry[]) ?? [],
-		todayEntries: (data.todayEntries as TodayEntry[]) ?? [],
-		weeklyComparison: (data.weeklyComparison as WeeklyComparisonEntry[]) ?? [],
-		streaks: (data.streaks as StreakEntry[]) ?? [],
-		goals: (data.goals as GoalProgressEntry[]) ?? []
-	});
-	let secondaryLoading = $state(false);
-	let secondaryInFlight: Promise<void> | null = null;
-
-	// Quick action state
-	let pendingAction = $state<{ personId: number; personName: string; personEmoji: string; metricId: number; metricName: string } | null>(null);
-	let selectedSportTag = $state<string | null>(null);
-	let photo = $state<string | null>(null);
-	let actionError = $state('');
-	const needsPhoto = $derived(!!data.season && photoRequired(data.season.year));
-	let duplicateWarning = $state<{ personName: string; metricName: string; tags?: string } | null>(null);
-	let loading = $state(false);
-	let successMessage = $state('');
-	let lastEntryId = $state<number | null>(null);
-	let offlinePending = $state(0);
-	let online = $state(true);
-	$effect(() => { offlinePending = pendingEntriesCount; });
-	$effect(() => { online = isOnline; });
-
-	// Optimistic UI state
-	let optimisticUpdates = $state<Map<string, number>>(new Map());
-
-	// Pull-to-refresh state
-	let pullStartY = $state(0);
-	let pullDistance = $state(0);
-	let isPulling = $state(false);
-	let isRefreshing = $state(false);
+	const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
 	const PULL_THRESHOLD = 80;
-	let refreshInFlight: Promise<void> | null = null;
+
+	const t = $derived(getT());
+	const locale = $derived(getLocale());
+	const pending = $derived(getPendingEntriesCount());
+	const online = $derived(getIsOnline());
+
+	let extras = $state<Extras | null>(null);
 	let serverReachable = $state(true);
-	let serverRecoveryIntervalId: ReturnType<typeof setInterval> | null = null;
+	let logging = $state<{ person: Person; metric: Metric; recentSports: string[] } | null>(null);
+	let toast = $state<{ text: string; undoId: number | null } | null>(null);
+	let toastTimer: ReturnType<typeof setTimeout> | undefined;
+	let openPersonId = $state<number | null>(null);
+	let personEntries = $state<Record<number, Entry[] | 'failed'>>({});
+	/** 'name' or the name of a metric */
+	let order = $state('name');
+	let pullStartY: number | null = null;
+	let pullDistance = $state(0);
+	let refreshing = $state(false);
 
-	// Swipe gesture state
-	let swipeStartX = $state(0);
-	let swipeStartY = $state(0);
-	let swipeCurrentX = $state(0);
-	let swipeActiveRow = $state<{ personId: number; personName: string; personEmoji: string } | null>(null);
-	const SWIPE_THRESHOLD = 80;
+	const metrics = $derived(sportFirst(data.metrics));
+	const mainMetric = $derived(metrics[0] as Metric | undefined);
 
-	// Expandable person details state
-	let expandedPersonId = $state<number | null>(null);
-	let personHistory = $state<Map<number, { person_name: string; metric_name: string; entry_date: string; notes?: string; tags?: string | null }[]>>(new Map());
+	const counts = $derived(new Map(data.stats.map((s) => [`${s.person_id}-${s.metric_id}`, s.count])));
+	const countOf = (personId: number, metricId: number) => counts.get(`${personId}-${metricId}`) ?? 0;
+	const find = <T extends { person_id: number; metric_id: number }>(list: T[] | undefined, personId: number, metricId: number) =>
+		list?.find((x) => x.person_id === personId && x.metric_id === metricId);
 
-	// Time period filter state
-	let selectedPeriod = $state<DashboardPeriod>((data.selectedPeriod as DashboardPeriod) ?? 'all');
-	
-	// View mode state - supports per-metric leaderboards
-	let viewMode = $state<'default' | string>('default');
-	let selectedLeaderboardMetric = $state<string | null>(null);
-	
-	// Animation tracking for counter changes
-	let animatingCounters = $state<Set<string>>(new Set());
-
-	// Check if pending action is for sporting
-	let isSportingAction = $derived(pendingAction?.metricName?.toLowerCase() === 'sporting');
-
-	// Sort metrics with Sporting first, then by name
-	const sortedMetrics = $derived.by(() => {
-		const metrics = data.metrics || [];
-		return [...metrics].sort((a, b) => {
-			// Sporting first
-			if (a.name.toLowerCase() === 'sporting') return -1;
-			if (b.name.toLowerCase() === 'sporting') return 1;
-			// Then alphabetical
-			return a.name.localeCompare(b.name);
-		});
+	const rows = $derived.by(() => {
+		const metric = metrics.find((m) => m.name === order);
+		if (!metric) return data.people.map((person) => ({ person, rank: null }));
+		const sorted = [...data.people].sort((a, b) => countOf(b.id, metric.id) - countOf(a.id, metric.id));
+		return sorted.map((person, i) => ({ person, rank: getRank(i, sorted, (p) => countOf(p.id, metric.id)) }));
 	});
 
-	onMount(() => {
-		const cleanupOffline = initOfflineSupport();
-		void loadSecondaryDashboardData('secondary-hydration');
-
-		const handleOfflineSyncComplete = () => {
-			void refreshDashboard({ source: 'reconnect-auto' });
-		};
-
-		const handleWindowFocus = () => {
-			void checkServerAvailabilityAndRecover();
-		};
-
-		window.addEventListener('offline-sync-complete', handleOfflineSyncComplete);
-		window.addEventListener('focus', handleWindowFocus);
-
-		serverRecoveryIntervalId = setInterval(() => {
-			void checkServerAvailabilityAndRecover();
-		}, 10000);
-		
-		// Keyboard shortcuts handler
-		function handleKeyDown(e: KeyboardEvent) {
-			// Ignore if user is typing in an input
-			if (e.target instanceof HTMLInputElement || e.target instanceof HTMLTextAreaElement) return;
-			if (pendingAction) return; // Don't trigger if modal is open
-			
-			const people = data.people || [];
-			const metrics = data.metrics || [];
-			
-			// Number keys 1-9 for person selection + letter for metric
-			if (e.key >= '1' && e.key <= '9') {
-				const personIndex = parseInt(e.key) - 1;
-				if (personIndex < people.length) {
-					const person = people[personIndex];
-					// Wait for next key for metric
-					const metricHandler = (e2: KeyboardEvent) => {
-						const key = e2.key.toLowerCase();
-						let metric = null;
-						
-						// S for sporting, C for cake, or first letter of metric
-						for (const m of metrics) {
-							if (m.name.toLowerCase().startsWith(key)) {
-								metric = m;
-								break;
-							}
-						}
-						
-						if (metric) {
-							showConfirmation(person.id, person.name, person.emoji || '👤', metric.id, metric.name);
-						}
-						
-						document.removeEventListener('keydown', metricHandler);
-					};
-					
-					document.addEventListener('keydown', metricHandler, { once: true });
-					// Auto-remove after 2 seconds
-					setTimeout(() => document.removeEventListener('keydown', metricHandler), 2000);
-				}
-			}
-			
-			// L for leaderboard toggle (cycles through metrics)
-			if (e.key === 'l' || e.key === 'L') {
-				const metricsList = data.metrics?.map((m: { name: string }) => m.name) || [];
-				if (viewMode === 'default') {
-					// Switch to first metric leaderboard
-					if (metricsList.length > 0) {
-						viewMode = 'leaderboard';
-						selectedLeaderboardMetric = metricsList[0];
-					}
-				} else if (viewMode === 'leaderboard' && selectedLeaderboardMetric) {
-					// Cycle through metrics or back to default
-					const currentIndex = metricsList.indexOf(selectedLeaderboardMetric);
-					if (currentIndex < metricsList.length - 1) {
-						selectedLeaderboardMetric = metricsList[currentIndex + 1];
-					} else {
-						viewMode = 'default';
-						selectedLeaderboardMetric = null;
-					}
-				}
-			}
-			
-			// R for refresh
-			if (e.key === 'r' || e.key === 'R') {
-				void refreshDashboard({ source: 'keyboard-refresh' });
-			}
-		}
-		
-		document.addEventListener('keydown', handleKeyDown);
-		
-		return () => {
-			cleanupOffline?.();
-			window.removeEventListener('offline-sync-complete', handleOfflineSyncComplete);
-			window.removeEventListener('focus', handleWindowFocus);
-			if (serverRecoveryIntervalId) {
-				clearInterval(serverRecoveryIntervalId);
-				serverRecoveryIntervalId = null;
-			}
-			document.removeEventListener('keydown', handleKeyDown);
-		};
+	const subtitle = $derived.by(() => {
+		if (!data.season) return undefined;
+		if (!data.isCurrent) return L(`Zo eindigde ${data.season.year}.`, `How ${data.season.year} ended.`);
+		if (!extras) return undefined;
+		const n = extras.todayEntries.length;
+		if (n === 0) return L('Vandaag is er nog niets gelogd.', 'Nothing logged today yet.');
+		const names = [...new Set(extras.todayEntries.map((e) => e.person_name))];
+		const list = new Intl.ListFormat(getDateLocale(), { type: 'conjunction' }).format(names);
+		return n === 1
+			? L(`Vandaag 1 log, van ${list}.`, `1 entry today, by ${list}.`)
+			: L(`Vandaag ${n} logs, van ${list}.`, `${n} entries today, by ${list}.`);
 	});
 
-	$effect(() => {
-		if (typeof window === 'undefined') return;
+	const periods = $derived<{ id: Period; label: string }[]>([
+		{ id: 'all', label: L('Hele seizoen', 'Whole season') },
+		{ id: 'month', label: t.dashboard.thisMonth },
+		{ id: 'week', label: t.dashboard.thisWeek },
+		{ id: 'today', label: t.dashboard.today }
+	]);
 
-		const currentUrl = new URL(window.location.href);
-		const currentPeriod = (currentUrl.searchParams.get('period') as DashboardPeriod | null) ?? 'all';
-		if (currentPeriod === selectedPeriod) return;
+	const metricLabel = (m: { name: string; name_nl?: string | null }) => translateMetric(m.name, locale, m.name_nl);
+	const days = (n: number) => `${n} ${n === 1 ? L('dag', 'day') : L('dagen', 'days')}`;
+	const formatDate = (date: string) =>
+		new Date(`${date}T00:00:00`).toLocaleDateString(getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
-		if (selectedPeriod === 'all') {
-			currentUrl.searchParams.delete('period');
-		} else {
-			currentUrl.searchParams.set('period', selectedPeriod);
-		}
+	function entryLabel(entry: Entry): string {
+		const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
+		if (sport) return `${sport.emoji} ${t.sports[sport.translationKey] ?? sport.englishLabel}`;
+		const metric = data.metrics.find((m) => m.id === entry.metric_id) ?? { name: entry.metric_name };
+		return `${metricEmoji(entry.metric_name)} ${metricLabel(metric)}`;
+	}
 
-		const nextUrl = `${currentUrl.pathname}${currentUrl.search}${currentUrl.hash}`;
-		void goto(nextUrl, { replaceState: true, noScroll: true, keepFocus: true });
-		void sendRefreshTelemetry({ source: 'period-change', durationMs: 0, success: true });
-	});
+	async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
+		return fetch(url, { cache: 'no-store', signal: AbortSignal.timeout(timeoutMs) });
+	}
 
-	async function sendRefreshTelemetry(payload: {
-		source: string;
-		durationMs: number;
-		success: boolean;
-	}): Promise<void> {
+	function sendTelemetry(source: string, durationMs: number, success: boolean) {
 		const body = JSON.stringify({
-			...payload,
-			period: selectedPeriod,
+			source,
+			durationMs,
+			success,
+			period: data.selectedPeriod,
 			online,
-			pendingOfflineCount: offlinePending,
+			pendingOfflineCount: pending,
 			timestamp: new Date().toISOString()
 		});
+		navigator.sendBeacon?.(`${base}/api/telemetry/refresh`, new Blob([body], { type: 'application/json' }));
+	}
 
+	async function timed(source: string, work: () => Promise<void>): Promise<void> {
+		const start = performance.now();
 		try {
-			if (navigator.sendBeacon) {
-				const blob = new Blob([body], { type: 'application/json' });
-				navigator.sendBeacon(`${base}/api/telemetry/refresh`, blob);
-				return;
-			}
-
-			await fetch(`${base}/api/telemetry/refresh`, {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body,
-				keepalive: true
-			});
+			await work();
+			serverReachable = true;
+			sendTelemetry(source, performance.now() - start, true);
 		} catch {
-			// Best-effort telemetry
+			serverReachable = false;
+			sendTelemetry(source, performance.now() - start, false);
 		}
 	}
 
-	async function fetchWithTimeout(input: RequestInfo | URL, init: RequestInit = {}, timeoutMs = 8000): Promise<Response> {
-		const controller = new AbortController();
-		const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
-
-		try {
-			return await fetch(input, { ...init, signal: controller.signal });
-		} finally {
-			clearTimeout(timeoutId);
-		}
-	}
-
-	async function loadSecondaryDashboardData(source: string = 'secondary-hydration'): Promise<void> {
-		if (!data.season) {
-			secondaryData = {
-				recentEntries: [],
-				sparklineData: [],
-				todayEntries: [],
-				weeklyComparison: [],
-				streaks: [],
-				goals: []
-			};
-			return;
-		}
-
-		if (secondaryInFlight) return secondaryInFlight;
-
-		const start = performance.now();
-		secondaryLoading = true;
-		secondaryInFlight = (async () => {
-			let success = false;
-			try {
-				const res = await fetchWithTimeout(`${base}/api/dashboard/secondary`, { cache: 'no-store' }, 8000);
-				if (!res.ok) {
-					if (res.status === 401) {
-						await invalidateAll();
-						return;
-					}
-					serverReachable = false;
-					return;
-				}
-
-				const payload = await res.json();
-				secondaryData = {
-					recentEntries: payload.recentEntries ?? [],
-					sparklineData: payload.sparklineData ?? [],
-					todayEntries: payload.todayEntries ?? [],
-					weeklyComparison: payload.weeklyComparison ?? [],
-					streaks: payload.streaks ?? [],
-					goals: payload.goals ?? []
-				};
-				serverReachable = true;
-				success = true;
-			} catch {
-				serverReachable = false;
-			} finally {
-				secondaryLoading = false;
-				secondaryInFlight = null;
-				void sendRefreshTelemetry({
-					source,
-					durationMs: performance.now() - start,
-					success
-				});
-			}
-		})();
-
-		return secondaryInFlight;
-	}
-
-	async function refreshDashboard(options: { showIndicator?: boolean; source?: string } = {}): Promise<void> {
-		if (refreshInFlight) return refreshInFlight;
-
-		const { showIndicator = false, source = 'manual-refresh' } = options;
-		const start = performance.now();
-		if (showIndicator) {
-			isRefreshing = true;
-		}
-
-		refreshInFlight = (async () => {
-			let success = false;
-			try {
-				await invalidate('app:dashboard');
-				serverReachable = true;
-				success = true;
-			} catch {
-				serverReachable = false;
-				try {
-					await invalidateAll();
-					serverReachable = true;
-					success = true;
-				} catch {
-					serverReachable = false;
-					success = false;
-				}
-			} finally {
-				void sendRefreshTelemetry({
-					source,
-					durationMs: performance.now() - start,
-					success
-				});
-				void loadSecondaryDashboardData('post-refresh-secondary');
-			}
-		})().finally(() => {
-			if (showIndicator) {
-				isRefreshing = false;
-			}
-			refreshInFlight = null;
+	const loadExtras = (source: string) =>
+		timed(source, async () => {
+			if (!data.season) return;
+			const res = await fetchWithTimeout(`${base}/api/dashboard/secondary`);
+			// Logged out on another device: reloading shows the login screen
+			if (res.status === 401) return location.reload();
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			extras = await res.json();
 		});
 
-		return refreshInFlight;
+	async function refresh(source: string) {
+		personEntries = {};
+		await timed(source, () => invalidate('app:dashboard'));
+		await loadExtras('post-refresh-secondary');
+		if (openPersonId !== null) void loadPersonEntries(openPersonId);
 	}
 
-	async function checkServerAvailabilityAndRecover(): Promise<void> {
+	async function checkServer() {
 		if (!online) return;
-
+		const wasReachable = serverReachable;
 		try {
-			const response = await fetchWithTimeout(`${base}/health`, { cache: 'no-store' }, 5000);
-			if (!response.ok) {
-				serverReachable = false;
-				return;
-			}
-
-			const wasReachable = serverReachable;
-			serverReachable = true;
-
-			if (!wasReachable) {
-				await refreshDashboard({ source: 'server-recovered' });
-			}
+			serverReachable = (await fetchWithTimeout(`${base}/health`, 5000)).ok;
 		} catch {
 			serverReachable = false;
 		}
+		if (serverReachable && !wasReachable) await refresh('server-recovered');
 	}
 
-	// Helper to get optimistic count
-	function getOptimisticCount(personId: number, metricName: string, actualCount: number): number {
-		const key = `${personId}-${metricName}`;
-		const optimistic = optimisticUpdates.get(key) || 0;
-		return actualCount + optimistic;
-	}
-
-	// Apply optimistic update
-	function applyOptimisticUpdate(personId: number, metricName: string) {
-		const key = `${personId}-${metricName}`;
-		const newMap = new Map(optimisticUpdates);
-		newMap.set(key, (newMap.get(key) || 0) + 1);
-		optimisticUpdates = newMap;
-	}
-
-	// Clear optimistic update after server confirms
-	function clearOptimisticUpdate(personId: number, metricName: string) {
-		const key = `${personId}-${metricName}`;
-		const newMap = new Map(optimisticUpdates);
-		newMap.delete(key);
-		optimisticUpdates = newMap;
-	}
-
-	// Revert optimistic update on error
-	function revertOptimisticUpdate(personId: number, metricName: string) {
-		const key = `${personId}-${metricName}`;
-		const newMap = new Map(optimisticUpdates);
-		const current = newMap.get(key) || 0;
-		if (current <= 1) {
-			newMap.delete(key);
-		} else {
-			newMap.set(key, current - 1);
-		}
-		optimisticUpdates = newMap;
-	}
-
-	// Pull-to-refresh handlers
-	function handleTouchStart(e: TouchEvent) {
-		if (window.scrollY === 0 && !isRefreshing) {
-			pullStartY = e.touches[0].clientY;
-			isPulling = true;
+	async function loadPersonEntries(personId: number): Promise<Entry[]> {
+		const known = personEntries[personId];
+		if (Array.isArray(known)) return known;
+		try {
+			const res = await fetchWithTimeout(`${base}/api/entries?personId=${personId}&limit=10`, 4000);
+			if (!res.ok) throw new Error(`HTTP ${res.status}`);
+			const entries: Entry[] = await res.json();
+			personEntries[personId] = entries;
+			return entries;
+		} catch {
+			personEntries[personId] = 'failed';
+			return [];
 		}
 	}
 
-	function handleTouchMove(e: TouchEvent) {
-		if (!isPulling || isRefreshing) return;
-		const currentY = e.touches[0].clientY;
-		pullDistance = Math.max(0, Math.min((currentY - pullStartY) * 0.5, 120));
-		if (pullDistance > 10) {
-			e.preventDefault();
+	function toggle(personId: number) {
+		openPersonId = openPersonId === personId ? null : personId;
+		if (openPersonId !== null) void loadPersonEntries(personId);
+	}
+
+	async function startLog(person: Person, metric: Metric) {
+		// This person's own sports come first. Wait for them briefly, so the buttons never move under a finger.
+		const entries = await Promise.race([
+			loadPersonEntries(person.id),
+			new Promise<Entry[]>((resolve) => setTimeout(() => resolve([]), 500))
+		]);
+		logging ??= { person, metric, recentSports: entries.flatMap((e) => (e.tags ? [e.tags] : [])) };
+	}
+
+	function showToast(text: string, undoId: number | null = null) {
+		clearTimeout(toastTimer);
+		toast = { text, undoId };
+		// Undo needs time to read and reach
+		toastTimer = setTimeout(() => (toast = null), undoId === null ? 4000 : 10000);
+	}
+
+	function onLogged(result: LogResult) {
+		if (!logging) return;
+		const { person, metric } = logging;
+		const what = metricLabel(metric).toLowerCase();
+		if (result.offline) {
+			showToast(L(`${person.name}: ${what} bewaard. Wordt verstuurd zodra je online bent.`, `${person.name}: ${what} saved. It is sent once you are online.`));
+			return;
+		}
+		pushAchievementCelebrations(person.id, person.name, result.newAchievements);
+		// The board can show just this week, so the milestone uses the season total
+		const goal = find(extras?.goals, person.id, metric.id);
+		const total = (data.selectedPeriod === 'all' ? countOf(person.id, metric.id) : (goal?.current ?? -1)) + 1;
+		if (MILESTONES.includes(total)) pushMilestoneCelebration(person.id, what, total, person.name);
+		showToast(L(`${person.name}: ${what} gelogd`, `${person.name}: ${what} logged`), result.id);
+		void refresh('post-entry');
+	}
+
+	async function undo() {
+		const id = toast?.undoId;
+		if (!id) return;
+		const res = await fetch(`${base}/api/entries`, {
+			method: 'DELETE',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ id })
+		}).catch(() => null);
+		if (!res?.ok) {
+			showToast(L('Ongedaan maken is niet gelukt. Verwijder de log bij de persoon.', 'Undo failed. Delete the entry on the person’s page.'));
+			return;
+		}
+		showToast(L('Log verwijderd', 'Entry deleted'));
+		await refresh('undo-entry');
+	}
+
+	async function syncNow() {
+		const { synced, failed } = await syncPendingEntries();
+		if (synced > 0) {
+			showToast(synced === 1 ? L('1 log verstuurd', '1 entry sent') : L(`${synced} logs verstuurd`, `${synced} entries sent`));
+			await refresh('manual-sync');
+		} else if (failed > 0) {
+			showToast(L('Versturen is niet gelukt. Je logs blijven op dit apparaat bewaard.', 'Sending failed. Your entries stay saved on this device.'));
 		}
 	}
 
-	async function handleTouchEnd() {
-		if (!isPulling) return;
-		isPulling = false;
-		
-		if (pullDistance >= PULL_THRESHOLD) {
-			await refreshDashboard({ showIndicator: true, source: 'pull-to-refresh' });
+	function selectPeriod(period: string) {
+		const url = new URL(location.href);
+		if (period === 'all') url.searchParams.delete('period');
+		else url.searchParams.set('period', period);
+		void goto(url, { replaceState: true, noScroll: true, keepFocus: true });
+	}
+
+	// Keyboard: a person's number, then the first letter of what to log. L changes the order, R refreshes.
+	let pickedPerson: { person: Person; at: number } | null = null;
+	function onkeydown(e: KeyboardEvent) {
+		if (logging || e.ctrlKey || e.metaKey || e.altKey) return;
+		if (e.target instanceof HTMLElement && e.target.closest('input, textarea, select, dialog')) return;
+		const key = e.key.toLowerCase();
+		if (pickedPerson && Date.now() - pickedPerson.at < 2000) {
+			const metric = metrics.find((m) => m.name.toLowerCase().startsWith(key));
+			const { person } = pickedPerson;
+			pickedPerson = null;
+			if (metric) {
+				void startLog(person, metric);
+				return;
+			}
 		}
+		if (key >= '1' && key <= '9' && data.isCurrent) {
+			const person = data.people[Number(key) - 1];
+			if (person) pickedPerson = { person, at: Date.now() };
+		} else if (key === 'l') {
+			const orders = ['name', ...metrics.map((m) => m.name)];
+			order = orders[(orders.indexOf(order) + 1) % orders.length];
+		} else if (key === 'r') {
+			void refresh('keyboard-refresh');
+		}
+	}
+
+	function ontouchstart(e: TouchEvent) {
+		pullStartY = scrollY <= 0 && !refreshing && !logging ? e.touches[0].clientY : null;
+	}
+	function ontouchmove(e: TouchEvent) {
+		if (pullStartY !== null) pullDistance = Math.max(0, Math.min((e.touches[0].clientY - pullStartY) * 0.5, 120));
+	}
+	async function ontouchend() {
+		const pulled = pullStartY !== null && pullDistance >= PULL_THRESHOLD;
+		pullStartY = null;
 		pullDistance = 0;
+		if (!pulled) return;
+		refreshing = true;
+		await refresh('pull-to-refresh');
+		refreshing = false;
 	}
 
-	// Swipe gesture handlers
-	function handleRowTouchStart(e: TouchEvent, person: { id: number; name: string; emoji?: string }) {
-		swipeStartX = e.touches[0].clientX;
-		swipeStartY = e.touches[0].clientY;
-		swipeCurrentX = swipeStartX;
-		swipeActiveRow = { personId: person.id, personName: person.name, personEmoji: person.emoji || '👤' };
-	}
-
-	function handleRowTouchMove(e: TouchEvent) {
-		if (!swipeActiveRow) return;
-		const currentX = e.touches[0].clientX;
-		const currentY = e.touches[0].clientY;
-		const deltaX = currentX - swipeStartX;
-		const deltaY = Math.abs(currentY - swipeStartY);
-		
-		// Only track horizontal swipes
-		if (Math.abs(deltaX) > deltaY && Math.abs(deltaX) > 10) {
-			e.preventDefault();
-			swipeCurrentX = currentX;
-		}
-	}
-
-	function handleRowTouchEnd() {
-		if (!swipeActiveRow) return;
-		const deltaX = swipeCurrentX - swipeStartX;
-		const metrics = data.metrics || [];
-		
-		// Swipe right = first metric, swipe left = second metric
-		if (deltaX >= SWIPE_THRESHOLD && metrics[0]) {
-			showConfirmation(
-				swipeActiveRow.personId,
-				swipeActiveRow.personName,
-				swipeActiveRow.personEmoji,
-				metrics[0].id,
-				metrics[0].name
-			);
-		} else if (deltaX <= -SWIPE_THRESHOLD && metrics[1]) {
-			showConfirmation(
-				swipeActiveRow.personId,
-				swipeActiveRow.personName,
-				swipeActiveRow.personEmoji,
-				metrics[1].id,
-				metrics[1].name
-			);
-		}
-		
-		swipeActiveRow = null;
-		swipeCurrentX = swipeStartX;
-	}
-
-	// Create emoji lookup from people
-	const personEmojis = $derived(() => {
-		const map = new Map<number, string>();
-		for (const person of data.people || []) {
-			map.set(person.id, person.emoji || '👤');
-		}
-		return map;
-	});
-
-	// Group stats by person
-	interface StatRow {
-		personName: string;
-		personId: number;
-		personEmoji: string;
-		metrics: Record<string, { count: number; metricId: number }>;
-	}
-
-	const statsGrid = $derived.by(() => {
-		if (!data.stats || !data.metrics) return [];
-		
-		const grouped = new Map<string, { personId: number; personEmoji: string; metrics: Record<string, { count: number; metricId: number }> }>();
-		
-		for (const stat of data.stats) {
-			if (!grouped.has(stat.person_name)) {
-				const emoji = personEmojis().get(stat.person_id) || '👤';
-				grouped.set(stat.person_name, { personId: stat.person_id, personEmoji: emoji, metrics: {} });
-			}
-			grouped.get(stat.person_name)!.metrics[stat.metric_name] = { 
-				count: stat.count, 
-				metricId: stat.metric_id 
-			};
-		}
-
-		return Array.from(grouped.entries()).map(([personName, data]) => ({
-			personName,
-			personId: data.personId,
-			personEmoji: data.personEmoji,
-			metrics: data.metrics
-		}));
-	});
-
-	const metricNames = $derived(data.metrics?.map((m: { name: string }) => m.name) || []);
-
-	// Build sparkline data lookup: Map<"personId-metricId", number[]>
-	const sparklineMap = $derived.by(() => {
-		const map = new Map<string, number[]>();
-		if (!secondaryData.sparklineData) return map;
-		
-		// Generate last 7 days
-		const days: string[] = [];
-		for (let i = 6; i >= 0; i--) {
-			const d = new Date();
-			d.setDate(d.getDate() - i);
-			days.push(d.toISOString().split('T')[0]);
-		}
-		
-		// Initialize all person-metric combinations with zeros
-		for (const person of data.people || []) {
-			for (const metric of data.metrics || []) {
-				map.set(`${person.id}-${metric.id}`, new Array(7).fill(0));
-			}
-		}
-		
-		// Fill in actual counts
-		for (const entry of secondaryData.sparklineData) {
-			const key = `${entry.person_id}-${entry.metric_id}`;
-			const arr = map.get(key);
-			if (arr) {
-				const dayIndex = days.indexOf(entry.entry_date);
-				if (dayIndex >= 0) {
-					arr[dayIndex] = entry.count;
-				}
-			}
-		}
-		
-		return map;
-	});
-
-
-	// Build weekly comparison lookup: Map<"personId-metricId", { thisWeek: number, lastWeek: number, diff: number }>
-	const weeklyComparisonMap = $derived.by(() => {
-		const map = new Map<string, { thisWeek: number; lastWeek: number; diff: number }>();
-		if (!secondaryData.weeklyComparison) return map;
-		
-		for (const item of secondaryData.weeklyComparison) {
-			const key = `${item.person_id}-${item.metric_id}`;
-			map.set(key, {
-				thisWeek: item.this_week,
-				lastWeek: item.last_week,
-				diff: item.this_week - item.last_week
-			});
-		}
-		
-		return map;
-	});
-
-	// Today's activity summary
-	const todaySummary = $derived.by(() => {
-		if (!secondaryData.todayEntries || secondaryData.todayEntries.length === 0) return null;
-		
-		const byPerson = new Map<string, { emoji: string; activityIcons: string[]; entryCount: number }>();
-		for (const entry of secondaryData.todayEntries) {
-			const name = entry.person_name;
-			if (!byPerson.has(name)) {
-				byPerson.set(name, { emoji: entry.person_emoji || '👤', activityIcons: [], entryCount: 0 });
-			}
-			byPerson.get(name)!.activityIcons.push(getTodayActivityIcon(entry));
-			byPerson.get(name)!.entryCount += 1;
-		}
-		
-		return {
-			totalCount: secondaryData.todayEntries.length,
-			byPerson: Array.from(byPerson.entries()).map(([name, data]) => ({
-				name,
-				emoji: data.emoji,
-				activityIcons: data.activityIcons,
-				entryCount: data.entryCount
-			}))
+	onMount(() => {
+		const stopOffline = initOfflineSupport();
+		void loadExtras('secondary-hydration');
+		const onSynced = () => void refresh('reconnect-auto');
+		const onFocus = () => void checkServer();
+		window.addEventListener('offline-sync-complete', onSynced);
+		window.addEventListener('focus', onFocus);
+		const timer = setInterval(checkServer, 10000);
+		return () => {
+			stopOffline?.();
+			window.removeEventListener('offline-sync-complete', onSynced);
+			window.removeEventListener('focus', onFocus);
+			clearInterval(timer);
+			clearTimeout(toastTimer);
 		};
 	});
-
-	// Streaks lookup: Map<"personId-metricId", { current: number, longest: number }>
-	const streaksMap = $derived.by(() => {
-		const map = new Map<string, { current: number; longest: number }>();
-		if (!secondaryData.streaks) return map;
-		
-		for (const streak of secondaryData.streaks) {
-			const key = `${streak.person_id}-${streak.metric_id}`;
-			map.set(key, {
-				current: streak.current_streak,
-				longest: streak.longest_streak
-			});
-		}
-		
-		return map;
-	});
-
-	// Goals lookup: Map<"personId-metricId", { target: number, current: number }>
-	const goalsMap = $derived.by(() => {
-		const map = new Map<string, { target: number; current: number; percentage: number }>();
-		if (!secondaryData.goals) return map;
-		
-		for (const goal of secondaryData.goals) {
-			const key = `${goal.person_id}-${goal.metric_id}`;
-			const percentage = Math.min(100, Math.round((goal.current / goal.target) * 100));
-			map.set(key, {
-				target: goal.target,
-				current: goal.current,
-				percentage
-			});
-		}
-		
-		return map;
-	});
-
-	// Metric-specific leaderboard (sorted by count for selected metric)
-	const metricLeaderboard = $derived.by(() => {
-		if (!statsGrid || statsGrid.length === 0 || !selectedLeaderboardMetric) return [];
-		
-		const metric = selectedLeaderboardMetric;
-		return [...statsGrid]
-			.map(row => {
-				const metricCount = row.metrics[metric]?.count || 0;
-				return { ...row, metricCount };
-			})
-			.sort((a, b) => b.metricCount - a.metricCount);
-	});
-
-	// Milestone thresholds for celebrations
-	const MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250, 500, 1000];
-
-	function checkMilestone(personId: number, personName: string, metricName: string, newCount: number) {
-		if (MILESTONES.includes(newCount)) {
-			pushMilestoneCelebration(personId, metricName, newCount, personName);
-		}
-	}
-
-	// Trigger counter animation
-	function animateCounter(personId: number, metricName: string) {
-		const key = `${personId}-${metricName}`;
-		const newSet = new Set(animatingCounters);
-		newSet.add(key);
-		animatingCounters = newSet;
-		
-		setTimeout(() => {
-			const updated = new Set(animatingCounters);
-			updated.delete(key);
-			animatingCounters = updated;
-		}, 500);
-	}
-
-	async function showConfirmation(personId: number, personName: string, personEmoji: string, metricId: number, metricName: string) {
-		const today = localDateString();
-		// Quick add logs for today; in another season a date has to be picked
-		if (data.season?.year !== Number(today.slice(0, 4))) {
-			await goto(`${base}/add`);
-			return;
-		}
-		selectedSportTag = null;
-		photo = null;
-		actionError = '';
-		// Check for duplicate first
-		duplicateWarning = null;
-		
-		try {
-			const res = await fetchWithTimeout(`${base}/api/entries/check-duplicate?personId=${personId}&metricId=${metricId}&entryDate=${today}`, { cache: 'no-store' }, 5000);
-			if (res.ok) {
-				const data = await res.json();
-				if (data.isDuplicate && data.existing) {
-					duplicateWarning = {
-						personName: data.existing.personName,
-						metricName: data.existing.metricName,
-						tags: data.existing.tags
-					};
-				}
-			}
-		} catch {
-			// Continue without duplicate check if offline
-		}
-		
-		pendingAction = { personId, personName, personEmoji, metricId, metricName };
-	}
-
-	function cancelAction() {
-		pendingAction = null;
-		selectedSportTag = null;
-		duplicateWarning = null;
-	}
-
-	async function confirmAction() {
-		if (!pendingAction || !data.season) return;
-		if (isSportingAction && !selectedSportTag) return;
-		if (needsPhoto && !photo) return;
-		actionError = '';
-
-		loading = true;
-		
-		// Apply optimistic update immediately
-		const actionPersonId = pendingAction.personId;
-		const actionMetricName = pendingAction.metricName;
-		const actionPersonName = pendingAction.personName;
-		const actionMetricId = pendingAction.metricId;
-		applyOptimisticUpdate(actionPersonId, actionMetricName);
-		animateCounter(actionPersonId, actionMetricName);
-
-		// Get current count for milestone check
-		const currentCount = statsGrid.find(r => r.personId === actionPersonId)?.metrics[actionMetricName]?.count || 0;
-		const newCount = currentCount + 1;
-
-		try {
-			const result = await createEntryWithOfflineFallback(
-				pendingAction.personId,
-				pendingAction.metricId,
-				localDateString(),
-				undefined,
-				selectedSportTag || undefined,
-				photo ?? undefined
-			);
-
-			if (result.success) {
-				if (result.offline) {
-					// Queued for offline sync
-					successMessage = `${pendingAction.personEmoji} +1 ${pendingAction.metricName} saved offline!`;
-				} else {
-					// Successfully synced
-					lastEntryId = (result.data as { id: number })?.id || null;
-					
-					// Check for new achievements
-					const data = result.data as { newAchievements?: { key: string; name: string; emoji: string; description?: string }[] };
-					if (data?.newAchievements && data.newAchievements.length > 0) {
-						pushAchievementCelebrations(actionPersonId, actionPersonName, data.newAchievements);
-					}
-					
-					// Check for milestones
-					checkMilestone(actionPersonId, actionPersonName, actionMetricName, newCount);
-					
-					successMessage = `${pendingAction.personEmoji} +1 ${pendingAction.metricName} for ${pendingAction.personName}!`;
-				}
-				
-				pendingAction = null;
-				selectedSportTag = null;
-				duplicateWarning = null;
-				
-				// Clear optimistic update after server data loads
-				await refreshDashboard({ source: 'post-entry' });
-				clearOptimisticUpdate(actionPersonId, actionMetricName);
-				
-				setTimeout(() => {
-					successMessage = '';
-				}, 3000);
-			} else {
-				// Revert on failure
-				actionError = t.log.saveFailed;
-				revertOptimisticUpdate(actionPersonId, actionMetricName);
-			}
-		} catch {
-			// Revert optimistic update on error
-			actionError = t.log.saveFailed;
-			revertOptimisticUpdate(actionPersonId, actionMetricName);
-		} finally {
-			loading = false;
-		}
-	}
-
-	async function undoLastEntry() {
-		if (!lastEntryId) return;
-		
-		try {
-			const res = await fetch(`${base}/api/entries`, {
-				method: 'DELETE',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify({ id: lastEntryId })
-			});
-			
-			if (res.ok) {
-				successMessage = '↩️ Entry undone!';
-				lastEntryId = null;
-				await refreshDashboard({ source: 'undo-entry' });
-				
-				setTimeout(() => {
-					successMessage = '';
-				}, 2000);
-			}
-		} catch {
-			// Silently fail
-		}
-	}
-
-	function getMetricEmoji(metric: string): string {
-		const lower = metric.toLowerCase();
-		if (lower.includes('sport')) return '🏃';
-		if (lower.includes('cake')) return '🍰';
-		return '📊';
-	}
-
-	function getSportTagEmoji(tag: string): string {
-		switch (tag) {
-			case 'running': return '🏃';
-			case 'cycling': return '🚴';
-			case 'mountain-biking': return '🚵';
-			case 'kick-scooter': return '🛴';
-			case 'steppen': return '🛴';
-			case 'swimming': return '🏊';
-			case 'gym': return '🏋️';
-			case 'yoga': return '🧘';
-			case 'hiking': return '🥾';
-			case 'tennis': return '🎾';
-			case 'padel': return '🎾';
-			case 'football': return '⚽';
-			case 'basketball': return '🏀';
-			case 'hockey': return '🏑';
-			case 'volleyball': return '🏐';
-			case 'climbing': return '🧗';
-			case 'bouldering': return '🧗';
-			case 'skiing': return '⛷️';
-			case 'indoor-skiing': return '⛷️';
-			case 'ice-skating': return '⛸️';
-			case 'road-skating': return '🛼';
-			case 'skating': return '⛸️';
-			case 'inline-skating': return '🛼';
-			case 'skeeleren': return '🛼';
-			case 'snowboarding': return '🏂';
-			case 'sledding': return '🛷';
-			case 'physio': return '🧑‍⚕️';
-			case 'boxing': return '🥊';
-			case 'martial-arts': return '🥋';
-			case 'dance': return '💃';
-			case 'hyrox': return '🏆';
-			default: return '🏅';
-		}
-	}
-
-	function parseSportTags(tags: string | null | undefined): string[] {
-		if (!tags) return [];
-
-		try {
-			const parsed = JSON.parse(tags);
-			if (Array.isArray(parsed)) {
-				return parsed.filter((tag): tag is string => typeof tag === 'string' && tag.length > 0);
-			}
-			if (typeof parsed === 'string' && parsed.length > 0) {
-				return [parsed];
-			}
-		} catch {
-			// Handle non-JSON tag format below
-		}
-
-		return tags
-			.split(',')
-			.map((tag) => tag.trim())
-			.filter((tag) => tag.length > 0);
-	}
-
-	function getTodayActivityIcon(entry: TodayEntry): string {
-		if (entry.metric_name.toLowerCase() !== 'sporting') {
-			return getMetricEmoji(entry.metric_name);
-		}
-
-		const tags = parseSportTags(entry.tags);
-		if (tags.length === 0) return getMetricEmoji(entry.metric_name);
-		return getSportTagEmoji(tags[0]);
-	}
-
-	// Get sport activity label from tag value
-	function getSportLabel(tag: string | null): string | null {
-		if (!tag) return null;
-		const activity = SPORT_ACTIVITIES.find(a => a.value === canonicalSportTag(tag));
-		return activity?.label ?? tag;
-	}
-
-	function formatTimeAgo(dateStr: string): string {
-		const date = new Date(dateStr);
-		const now = new Date();
-		const diffMs = now.getTime() - date.getTime();
-		const diffMins = Math.floor(diffMs / 60000);
-		const diffHours = Math.floor(diffMins / 60);
-		const diffDays = Math.floor(diffHours / 24);
-
-		if (diffMins < 1) return 'just now';
-		if (diffMins < 60) return `${diffMins}m ago`;
-		if (diffHours < 24) return `${diffHours}h ago`;
-		if (diffDays === 1) return 'yesterday';
-		if (diffDays < 7) return `${diffDays}d ago`;
-		return date.toLocaleDateString('en-GB', { day: 'numeric', month: 'short' });
-	}
-
-	// Toggle expandable person details
-	async function togglePersonExpand(personId: number) {
-		if (expandedPersonId === personId) {
-			expandedPersonId = null;
-			return;
-		}
-		
-		expandedPersonId = personId;
-		
-		// Fetch recent history if not cached
-		if (!personHistory.has(personId)) {
-			try {
-				const res = await fetch(`${base}/api/entries?personId=${personId}&limit=10`);
-				if (res.ok) {
-					const entries = await res.json();
-					const newMap = new Map(personHistory);
-					newMap.set(personId, entries);
-					personHistory = newMap;
-				}
-			} catch {
-				// Use empty array on error
-				const newMap = new Map(personHistory);
-				newMap.set(personId, []);
-				personHistory = newMap;
-			}
-		}
-	}
-
-	// Get weekly diff indicator
-	function getWeeklyDiff(personId: number, metricId: number): { diff: number; thisWeek: number; lastWeek: number } | null {
-		const key = `${personId}-${metricId}`;
-		return weeklyComparisonMap.get(key) || null;
-	}
-
-	// Get streak for person/metric
-	function getStreak(personId: number, metricId: number): { current: number; longest: number } | null {
-		const key = `${personId}-${metricId}`;
-		return streaksMap.get(key) || null;
-	}
-
-	// Get goal progress for person/metric
-	function getGoalProgress(personId: number, metricId: number): { target: number; current: number; percentage: number } | null {
-		const key = `${personId}-${metricId}`;
-		return goalsMap.get(key) || null;
-	}
 </script>
 
-<style>
-	/* Counter animation */
-	@keyframes countBounce {
-		0%, 100% { transform: scale(1); }
-		50% { transform: scale(1.3); }
-	}
-	
-	.counter-animate {
-		animation: countBounce 0.5s ease-out;
-	}
-	
-</style>
+<svelte:window {onkeydown} {ontouchstart} {ontouchmove} {ontouchend} />
 
-<div 
-	class="space-y-6"
-	ontouchstart={handleTouchStart}
-	ontouchmove={handleTouchMove}
-	ontouchend={handleTouchEnd}
->
-	<!-- Pull-to-refresh indicator -->
-	{#if pullDistance > 0 || isRefreshing}
-		<div 
-			class="fixed top-0 left-0 right-0 flex justify-center z-40 pointer-events-none"
-			style="transform: translateY({Math.min(pullDistance, 100)}px); transition: {isPulling ? 'none' : '0.2s ease-out'}"
-		>
-			<div class="bg-surface rounded-full px-4 py-2 flex items-center gap-2">
-				{#if isRefreshing}
-					<span class="animate-spin">🔄</span>
-					<span class="text-sm text-gray-600 ">Refreshing...</span>
-				{:else if pullDistance >= PULL_THRESHOLD}
-					<span>↓</span>
-					<span class="text-sm text-gray-600 ">Release to refresh</span>
-				{:else}
-					<span style="transform: rotate({pullDistance * 2}deg)">↓</span>
-					<span class="text-sm text-gray-600 ">Pull to refresh</span>
+{#if refreshing || pullDistance > 10}
+	<p class="fixed top-3 left-1/2 -translate-x-1/2 z-50 rounded-lg bg-surface px-4 py-2 font-semibold" role="status">
+		{refreshing
+			? L('Vernieuwen…', 'Refreshing…')
+			: pullDistance >= PULL_THRESHOLD
+				? L('Laat los om te vernieuwen', 'Release to refresh')
+				: L('Trek verder om te vernieuwen', 'Pull further to refresh')}
+	</p>
+{/if}
+
+<PageHeader title={L('Turfstaat', 'Tally board')} {subtitle} />
+
+{#if !data.season}
+	<div class="card p-6">
+		<h2 class="text-lg font-bold">{L('Er is nog geen seizoen', 'There is no season yet')}</h2>
+		<p class="mt-1 text-gray-600">{L('De beheerder kan er een aanmaken in het beheerscherm.', 'The admin can create one on the admin page.')}</p>
+	</div>
+{:else}
+	<div class="space-y-4">
+		{#if !online || !serverReachable || pending > 0}
+			<div class="card p-4 flex flex-wrap items-center gap-3" role="status">
+				<p class="flex-1 min-w-48">
+					{#if !online}
+						<strong>{L('Je bent offline.', 'You are offline.')}</strong>
+						{L('Loggen werkt gewoon, versturen gebeurt later.', 'You can still log. Entries are sent later.')}
+					{:else if !serverReachable}
+						<strong>{L('De server reageert niet.', 'The server does not respond.')}</strong>
+						{L('We proberen het elke 10 seconden opnieuw.', 'Trying again every 10 seconds.')}
+					{/if}
+					{#if pending > 0}
+						{pending === 1 ? L('1 log wacht op verzending.', '1 entry is waiting to be sent.') : L(`${pending} logs wachten op verzending.`, `${pending} entries are waiting to be sent.`)}
+					{/if}
+				</p>
+				{#if online && pending > 0}
+					<button type="button" onclick={syncNow} class="btn btn-solid btn-sm">{L('Nu versturen', 'Send now')}</button>
 				{/if}
 			</div>
-		</div>
-	{/if}
+		{/if}
 
-	<!-- Confirmation Modal -->
-	{#if pendingAction}
-		<div class="fixed inset-0 bg-black/50 flex items-end sm:items-center justify-center p-0 sm:p-4 z-50">
-			<div class="bg-surface rounded-t-2xl sm:rounded-2xl p-5 sm:p-6 w-full sm:max-w-sm max-h-[90dvh] overflow-y-auto text-center safe-area-bottom">
-				<div class="text-4xl sm:text-5xl mb-3 sm:mb-4">{pendingAction.personEmoji}</div>
-				<h2 class="text-lg sm:text-xl font-bold text-gray-800 mb-2">Confirm Entry</h2>
-				<p class="text-sm sm:text-base text-gray-600 mb-3 sm:mb-4">
-					Add <strong>+1 {pendingAction.metricName}</strong> {getMetricEmoji(pendingAction.metricName)} for <strong>{pendingAction.personName}</strong> today?
-				</p>
-				
-				<!-- Duplicate warning -->
-				{#if duplicateWarning}
-					<div class="mb-3 sm:mb-4 p-2.5 sm:p-3 bg-gold-50 border border-gold-200 rounded-xl text-gold-800 text-xs sm:text-sm">
-						<p class="font-semibold">⚠️ Possible duplicate!</p>
-						<p>{duplicateWarning.personName} already has a {duplicateWarning.metricName} entry for today{duplicateWarning.tags ? ` (${duplicateWarning.tags})` : ''}.</p>
-					</div>
-				{/if}
-				
-				<!-- Sport activity selection -->
-				{#if isSportingAction}
-					<div class="mb-3 sm:mb-4">
-						<p class="text-xs sm:text-sm text-gray-500 mb-2">What activity? (select one)</p>
-						<div class="flex flex-wrap gap-1.5 sm:gap-2 justify-center max-h-40 sm:max-h-48 overflow-y-auto">
-							{#each SPORT_ACTIVITIES as activity}
+		<div class="flex gap-3">
+			{#if data.isCurrent}
+				<label class="flex-1 min-w-0 text-sm font-medium text-gray-600">
+					{L('Periode', 'Period')}
+					<select class="field mt-1" value={data.selectedPeriod} onchange={(e) => selectPeriod(e.currentTarget.value)}>
+						{#each periods as p}<option value={p.id}>{p.label}</option>{/each}
+					</select>
+				</label>
+			{/if}
+			<label class="flex-1 min-w-0 sm:max-w-xs text-sm font-medium text-gray-600">
+				{L('Volgorde', 'Order')}
+				<select class="field mt-1" bind:value={order}>
+					<option value="name">{L('Op naam', 'By name')}</option>
+					{#each metrics as m}<option value={m.name}>{L('Meeste', 'Most')} {metricLabel(m).toLowerCase()}</option>{/each}
+				</select>
+			</label>
+		</div>
+
+		<ul class="card divide-y divide-gray-200">
+			{#each rows as { person, rank } (person.id)}
+				{@const open = openPersonId === person.id}
+				<li class="p-4">
+					<div class="flex items-center gap-2">
+						<button
+							type="button"
+							onclick={() => toggle(person.id)}
+							aria-expanded={open}
+							class="flex-1 min-w-0 min-h-11 flex items-center gap-2 text-left rounded-lg"
+						>
+							<span class="text-2xl" aria-hidden="true">{person.emoji || '👤'}</span>
+							<span class="text-lg font-bold truncate">{person.name}</span>
+							{#if rank !== null}
+								<span class="rounded px-1.5 text-sm font-bold {rank === 1 ? 'bg-gold text-gold-ink' : 'bg-gray-100 text-gray-700'}">
+									{rank}<span class="sr-only">{L('e plaats', ' place')}</span>
+								</span>
+							{/if}
+							<ChevronDown size={18} aria-hidden="true" class="shrink-0 text-gray-500 transition-transform {open ? 'rotate-180' : ''}" />
+						</button>
+						{#if data.isCurrent}
+							{#each metrics as metric}
 								<button
 									type="button"
-									onclick={() => selectedSportTag = selectedSportTag === activity.value ? null : activity.value}
-									class="px-2.5 sm:px-3 py-1.5 sm:py-2 text-xs sm:text-sm rounded-lg transition-colors {selectedSportTag === activity.value 
-										? 'bg-solid text-white' 
-										: 'bg-gray-100 hover:bg-brand-100 text-gray-700 '}"
+									onclick={() => startLog(person, metric)}
+									aria-label={L(`${metricLabel(metric)} loggen voor ${person.name}`, `Log ${metricLabel(metric)} for ${person.name}`)}
+									class="btn text-white px-3 gap-1 {isCake(metric.name) ? 'bg-cake' : 'btn-solid'}"
 								>
-									{activity.label}
+									<Plus size={18} strokeWidth={3} aria-hidden="true" />
+									<span class="text-lg leading-none" aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
 								</button>
 							{/each}
-						</div>
-						<p class="mt-2 text-xs sm:text-xs text-gray-500 ">Each sporting activity must be logged as a separate entry.</p>
+						{/if}
 					</div>
-				{/if}
-				
-				{#if needsPhoto}
-					<div class="mb-3 sm:mb-4 text-left"><PhotoInput bind:photo /></div>
-				{/if}
-				{#if actionError}
-					<p role="alert" class="mb-3 text-sm text-danger-600 ">{actionError}</p>
-				{/if}
 
-				<div class="flex gap-2 sm:gap-3">
-					<button
-						onclick={cancelAction}
-						class="flex-1 py-2.5 sm:py-3 bg-gray-200 text-gray-700 font-semibold rounded-xl hover:bg-gray-300 transition-colors text-sm sm:text-base"
-					>
-						Cancel
-					</button>
-					<button
-						onclick={confirmAction}
-						disabled={loading || (isSportingAction && !selectedSportTag) || (needsPhoto && !photo)}
-						class="flex-1 py-2.5 sm:py-3 {duplicateWarning ? 'bg-gold hover:bg-gold-300' : 'bg-solid hover:bg-solid-hover'} text-white font-semibold rounded-xl disabled:opacity-50 transition-colors text-sm sm:text-base"
-					>
-						{loading ? '...' : duplicateWarning ? 'Add anyway' : 'Confirm'}
-					</button>
-				</div>
-			</div>
-		</div>
-	{/if}
-
-	<!-- Offline/Pending/Server indicator -->
-	{#if !online || offlinePending > 0 || (online && !serverReachable)}
-		<div class="fixed top-4 right-4 z-50 flex flex-col gap-2 items-end">
-			{#if !online}
-				<div class="bg-gold text-white px-4 py-2 rounded-full text-sm font-medium flex items-center gap-2">
-					📴 Offline Mode
-				</div>
-			{/if}
-			{#if online && !serverReachable}
-				<button
-					onclick={() => void checkServerAvailabilityAndRecover()}
-					class="bg-cake text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-cake transition-colors"
-				>
-					🔄 Reconnecting to server… (tap to retry)
-				</button>
-			{/if}
-			{#if offlinePending > 0}
-				<button
-					onclick={async () => {
-						const result = await syncPendingEntries();
-						if (result.synced > 0) {
-							successMessage = `✅ Synced ${result.synced} entries!`;
-							await refreshDashboard({ source: 'manual-sync' });
-							setTimeout(() => successMessage = '', 2000);
-						}
-					}}
-					class="bg-solid text-white px-3 sm:px-4 py-2 rounded-full text-xs sm:text-sm font-medium flex items-center gap-2 hover:bg-solid-hover transition-colors"
-				>
-					⏳ {offlinePending} pending {online ? '(tap to sync)' : ''}
-				</button>
-			{/if}
-		</div>
-	{/if}
-
-	<!-- Success Toast with Undo -->
-	{#if successMessage}
-		<div class="fixed top-4 left-1/2 -translate-x-1/2 z-50 flex flex-col items-center gap-2 w-[calc(100%-2rem)] sm:w-auto max-w-sm sm:max-w-none">
-			<div class="bg-solid text-white px-4 sm:px-6 py-2.5 sm:py-3 rounded-full text-sm sm:text-base font-medium animate-pulse flex items-center gap-2 sm:gap-3 flex-wrap justify-center">
-				<span class="flex items-center gap-1">✅ {successMessage}</span>
-				{#if lastEntryId}
-					<button
-						onclick={undoLastEntry}
-						class="bg-white/20 hover:bg-white/30 px-2.5 sm:px-3 py-1 rounded-full text-xs sm:text-sm transition-colors whitespace-nowrap"
-					>
-						↩️ Undo
-					</button>
-				{/if}
-			</div>
-			
-		</div>
-	{/if}
-
-	<div class="bg-surface rounded-2xl p-4 sm:p-6">
-		<div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
-			<div>
-				<h1 class="text-xl sm:text-2xl font-bold text-gray-800 mb-1">📊 {t.dashboard.title ?? 'Dashboard'}</h1>
-				{#if data.season}
-					<p class="text-sm sm:text-base text-gray-500">{data.season.name}</p>
-				{/if}
-				{#if 'isAdmin' in data && data.isAdmin}
-					<a
-						href="{base}/admin/entries"
-						class="inline-flex items-center gap-1.5 mt-2 px-3 py-1.5 bg-brand-100 text-brand-700 rounded-lg text-xs sm:text-sm font-medium hover:bg-brand-200 transition-colors"
-					>
-						📝 Manage Activities
-					</a>
-				{/if}
-			</div>
-			
-			<div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-3 sm:gap-4">
-				<!-- View Mode Toggle -->
-				<div class="w-full sm:w-auto overflow-x-auto -mx-1 px-1 pb-1 sm:pb-0 scrollbar-hide">
-					<div class="inline-flex bg-gray-100 rounded-2xl p-1 gap-1 min-w-max">
-						<button
-							onclick={() => { viewMode = 'default'; selectedLeaderboardMetric = null; }}
-							class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'default' ? 'bg-surface text-brand-600 scale-[1.02]' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50 '}"
-						>
-							<span class="text-base sm:text-lg">📊</span>
-							<span>Stats</span>
-						</button>
-						{#each data.metrics || [] as metric}
-							<button
-								onclick={() => { viewMode = 'leaderboard'; selectedLeaderboardMetric = metric.name; }}
-								class="flex items-center gap-1.5 sm:gap-2 px-3 sm:px-5 py-2 sm:py-2.5 text-xs sm:text-sm font-semibold rounded-xl transition-all duration-200 {viewMode === 'leaderboard' && selectedLeaderboardMetric === metric.name ? 'bg-surface text-gold-600 scale-[1.02]' : 'text-gray-500 hover:text-gray-700 hover:bg-white/50 '}"
-							>
-								<span class="text-base sm:text-lg">{getMetricEmoji(metric.name)}</span>
-								<span>{getTranslatedMetricName(metric)}</span>
-							</button>
+					<div class="mt-2 flex flex-wrap items-baseline gap-x-6 gap-y-1">
+						{#each metrics as metric}
+							{@const goal = data.selectedPeriod === 'all' ? find(extras?.goals, person.id, metric.id) : undefined}
+							<p class="text-gray-600">
+								<span class="score text-3xl {isCake(metric.name) ? 'text-berry-600' : 'text-brand-600'}">{countOf(person.id, metric.id)}</span>
+								{metricLabel(metric).toLowerCase()}{#if goal}, {L('doel', 'goal')} {goal.target}{/if}
+							</p>
 						{/each}
 					</div>
-				</div>
-				
-				<!-- Time Period Filter -->
-				<div class="relative w-full sm:w-auto">
-					<select
-						bind:value={selectedPeriod}
-						class="appearance-none w-full sm:w-auto pl-4 pr-10 py-2.5 bg-surface rounded-xl text-sm font-semibold text-gray-700 border-2 border-gray-200 focus:ring-2 focus:ring-brand-500 focus:border-brand-500 cursor-pointer hover:border-brand-400 transition-all"
-					>
-						<option value="all">📅  {t.dashboard.allTime ?? 'All Time'}</option>
-						<option value="month">🗓️  {t.dashboard.thisMonth ?? 'This Month'}</option>
-						<option value="week">📆  {t.dashboard.thisWeek ?? 'This Week'}</option>
-						<option value="today">☀️  {t.dashboard.today ?? 'Today'}</option>
-					</select>
-					<div class="pointer-events-none absolute inset-y-0 right-0 flex items-center pr-3 text-gray-400">
-						<svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-							<path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 9l-7 7-7-7"></path>
-						</svg>
-					</div>
-				</div>
-			</div>
-		</div>
-		
-		<!-- Keyboard shortcuts hint (desktop only) -->
-		<div class="hidden md:flex items-center gap-4 mt-4 pt-4 border-t text-xs text-gray-400">
-			<span>⌨️ Shortcuts:</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">1-9</kbd> + <kbd class="px-1.5 py-0.5 bg-gray-100 rounded">S/C</kbd> quick add</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">L</kbd> leaderboard</span>
-			<span><kbd class="px-1.5 py-0.5 bg-gray-100 rounded">R</kbd> refresh</span>
-		</div>
-	</div>
+					{#if mainMetric && countOf(person.id, mainMetric.id) > 0}
+						<Tally count={countOf(person.id, mainMetric.id)} size={15} class="mt-2 text-brand-500" />
+					{/if}
 
-	{#if !data.season}
-		<div class="bg-gold-50 border border-gold-200 rounded-xl p-4 text-gold-800 ">
-			{t.dashboard.noActiveSeason ?? 'No active season. Ask an admin to set one up.'}
-		</div>
-	{:else}
-		<!-- TODAY'S ACTIVITY SUMMARY -->
-		{#if todaySummary}
-			<div class="bg-solid rounded-2xl p-4 sm:p-5 text-white">
-				<div class="flex items-center justify-between mb-3 gap-2">
-					<h2 class="text-base sm:text-lg font-bold flex items-center gap-2">
-						☀️ {t.dashboard.todaysActivity ?? "Today's Activity"}
-					</h2>
-					<span class="bg-white/20 px-2 sm:px-3 py-1 rounded-full text-xs sm:text-sm font-medium whitespace-nowrap">
-						{todaySummary.totalCount} {todaySummary.totalCount === 1 ? (t.dashboard.entry ?? 'entry') : (t.dashboard.entries ?? 'entries')}
-					</span>
-				</div>
-				<div class="flex flex-wrap gap-2 sm:gap-3">
-					{#each todaySummary.byPerson as person}
-						<div class="bg-white/15 rounded-xl px-3 sm:px-4 py-2 flex items-center gap-2">
-							<span class="text-lg sm:text-xl">{person.emoji}</span>
-							<div>
-								<div class="font-medium text-xs sm:text-sm">{person.name}</div>
-								<div class="text-xs sm:text-xs opacity-80">
-									{person.activityIcons.join(' ')}
-									{person.entryCount}x
-								</div>
-							</div>
-						</div>
-					{/each}
-				</div>
-			</div>
-		{:else}
-			<div class="bg-gray-400 rounded-2xl p-5 text-white">
-				<div class="flex items-center gap-2">
-					<span class="text-2xl">☀️</span>
-					<div>
-						<h2 class="font-bold">{t.dashboard.noActivityYet ?? 'No activity yet today'}</h2>
-						<p class="text-sm opacity-80">{t.dashboard.getStarted ?? 'Use Quick Add below to get started!'}</p>
-					</div>
-				</div>
-			</div>
-		{/if}
-
-		<!-- QUICK ACTIONS - Most prominent section -->
-		<div class="bg-solid rounded-2xl p-4 sm:p-6 text-white">
-			<h2 class="text-base sm:text-lg font-bold mb-3 sm:mb-4 flex flex-wrap items-center gap-2">
-				⚡ {t.dashboard.quickAdd ?? 'Quick Add'}
-				<span class="text-xs sm:text-sm font-normal opacity-80">— {t.dashboard.tapToLog ?? 'tap to log today'}</span>
-			</h2>
-			
-			<div class="space-y-3 sm:space-y-4">
-				{#each sortedMetrics as metric}
-					<div>
-						<div class="text-xs sm:text-sm opacity-80 mb-2 flex items-center gap-1">
-							{getMetricEmoji(metric.name)} {getTranslatedMetricName(metric)}
-						</div>
-						<div class="grid grid-cols-2 xs:flex xs:flex-wrap gap-2">
-							{#each data.people || [] as person}
-								<button
-									onclick={() => showConfirmation(person.id, person.name, person.emoji || '👤', metric.id, metric.name)}
-									class="px-3 sm:px-4 py-2 bg-white/20 hover:bg-white/30 rounded-xl text-sm sm:text-base font-medium transition-all active:scale-95 border border-white/20 flex items-center justify-center gap-1.5 sm:gap-2"
-								>
-									<span class="text-base sm:text-lg">{person.emoji || '👤'}</span>
-									<span class="truncate">{person.name}</span>
-								</button>
-							{/each}
-						</div>
-					</div>
-				{/each}
-			</div>
-			
-			<p class="text-xs sm:text-xs opacity-60 mt-3 sm:mt-4">
-				{t.dashboard.needAdjust ?? 'Need to adjust the date or add notes? Use the'} <a href="{base}/add" class="underline">{t.dashboard.fullForm ?? 'full form'}</a>.
-			</p>
-		</div>
-
-		<!-- Stats Summary -->
-		{#if statsGrid.length === 0}
-			<!-- Enhanced Empty State -->
-			<div class="bg-brand-50 rounded-2xl p-5 sm:p-8 text-center">
-				<div class="text-5xl sm:text-6xl mb-3 sm:mb-4">🎯</div>
-				<h2 class="text-xl sm:text-2xl font-bold text-gray-800 mb-2">{t.dashboard.welcome ?? 'Welcome to Resolution Recap!'}</h2>
-				<p class="text-sm sm:text-base text-gray-600 mb-4 sm:mb-6 max-w-md mx-auto">
-					{t.dashboard.welcomeSubtitle ?? 'Track your progress and compete with friends'}
-				</p>
-				
-				<div class="grid grid-cols-1 sm:grid-cols-3 gap-3 sm:gap-4 text-left max-w-2xl mx-auto">
-					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
-						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">1️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.tapQuickAdd ?? 'Tap Quick Add'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.selectActivity ?? 'Select a person and activity type to log'}</p>
-					</div>
-					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
-						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">2️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.buildStreaks ?? 'Build Streaks'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.logDaily ?? 'Log daily to build your 🔥 streak'}</p>
-					</div>
-					<div class="bg-surface rounded-xl p-3 sm:p-4 ">
-						<div class="text-xl sm:text-2xl mb-1 sm:mb-2">3️⃣</div>
-						<h3 class="font-semibold text-sm sm:text-base text-gray-800 ">{t.dashboard.reachGoals ?? 'Reach Goals'}</h3>
-						<p class="text-xs sm:text-sm text-gray-500 ">{t.dashboard.watchProgress ?? 'Watch your progress grow over time'}</p>
-					</div>
-				</div>
-				
-				<div class="hidden sm:block mt-6 text-sm text-gray-400 ">
-					💡 Tip: On desktop, use keyboard shortcuts for faster logging!
-				</div>
-			</div>
-		{:else if viewMode === 'leaderboard' && selectedLeaderboardMetric}
-			<!-- Metric-Specific Leaderboard View -->
-			<div class="bg-surface rounded-2xl overflow-hidden">
-				<div class="bg-solid px-4 sm:px-6 py-3 sm:py-4">
-					<h2 class="text-base sm:text-xl font-bold text-white flex flex-wrap items-center gap-1.5 sm:gap-2">
-						{getMetricEmoji(selectedLeaderboardMetric)} {selectedLeaderboardMetric} Leaderboard
-						<span class="text-xs sm:text-sm font-normal opacity-80">— {selectedPeriod === 'all' ? 'All Time' : selectedPeriod === 'month' ? 'This Month' : selectedPeriod === 'week' ? 'This Week' : 'Today'}</span>
-					</h2>
-				</div>
-				<div class="divide-y ">
-					{#each metricLeaderboard as row, index}
-						{@const medal = index === 0 ? '🥇' : index === 1 ? '🥈' : index === 2 ? '🥉' : `#${index + 1}`}
-						{@const count = row.metricCount}
-						<div class="px-3 sm:px-6 py-3 sm:py-4 flex items-center gap-2 sm:gap-4 {index < 3 ? 'bg-gold-50/50 ' : ''}">
-							<div class="text-xl sm:text-2xl w-8 sm:w-10 text-center flex-shrink-0">{medal}</div>
-							<div class="text-2xl sm:text-3xl flex-shrink-0">{row.personEmoji}</div>
-							<div class="flex-1 min-w-0">
-								<div class="font-bold text-base sm:text-lg text-gray-800 truncate">{row.personName}</div>
-								<div class="text-xs sm:text-sm text-gray-500 ">
-									{count === 0 ? 'No entries yet' : count === 1 ? '1 entry' : `${count} entries`}
-								</div>
-							</div>
-							<div class="text-right flex-shrink-0">
-								<div class="text-2xl sm:text-3xl font-bold text-gold-600 ">{count}</div>
-								<div class="text-xs sm:text-xs text-gray-400">{getMetricEmoji(selectedLeaderboardMetric)}</div>
-							</div>
-						</div>
-					{/each}
-				</div>
-			</div>
-		{:else}
-			<!-- Mobile cards with swipe -->
-			<div class="md:hidden space-y-3">
-				<!-- Swipe hint -->
-				{#if data.metrics && data.metrics.length >= 2}
-					<div class="text-center text-xs sm:text-xs text-white/60 flex items-center justify-center gap-3 sm:gap-4 px-2">
-						<span>← swipe for {data.metrics[1]?.name}</span>
-						<span>swipe for {data.metrics[0]?.name} →</span>
-					</div>
-				{/if}
-				{#each statsGrid as row}
-					{@const isActiveSwipe = swipeActiveRow?.personId === row.personId}
-					{@const swipeDelta = isActiveSwipe ? swipeCurrentX - swipeStartX : 0}
-					{@const isExpanded = expandedPersonId === row.personId}
-					<div 
-						class="bg-surface rounded-xl p-3 sm:p-4 relative overflow-hidden touch-pan-y transition-all"
-						ontouchstart={(e) => handleRowTouchStart(e, { id: row.personId, name: row.personName, emoji: row.personEmoji })}
-						ontouchmove={handleRowTouchMove}
-						ontouchend={handleRowTouchEnd}
-						style="transform: translateX({swipeDelta * 0.3}px); transition: {isActiveSwipe ? 'none' : '0.2s ease-out'}"
-					>
-						<!-- Swipe indicators -->
-						{#if isActiveSwipe && Math.abs(swipeDelta) > 20}
-							<div class="absolute inset-y-0 {swipeDelta > 0 ? 'left-0' : 'right-0'} w-16 flex items-center justify-center {swipeDelta > 0 ? 'bg-solid/80' : 'bg-solid/80'} ">
-								<span class="text-white text-2xl">{swipeDelta > 0 ? getMetricEmoji(data.metrics?.[0]?.name || '') : getMetricEmoji(data.metrics?.[1]?.name || '')}</span>
-							</div>
-						{/if}
-						
-						<!-- Clickable header to expand -->
-						<button 
-							class="w-full text-left font-semibold text-base sm:text-lg text-gray-800 mb-2 sm:mb-3 flex items-center gap-2"
-							onclick={() => togglePersonExpand(row.personId)}
-						>
-							<span class="text-xl sm:text-2xl">{row.personEmoji}</span>
-							<span class="flex-1 truncate">{row.personName}</span>
-							<span class="text-gray-400 text-xs sm:text-sm transition-transform flex-shrink-0 {isExpanded ? 'rotate-180' : ''}">▼</span>
-						</button>
-						
-						<div class="grid grid-cols-2 gap-2 sm:gap-3">
-							{#each metricNames as metric}
-								{@const metricId = row.metrics[metric]?.metricId}
-								{@const optimisticCount = getOptimisticCount(row.personId, metric, row.metrics[metric]?.count || 0)}
-								{@const hasOptimistic = optimisticUpdates.has(`${row.personId}-${metric}`)}
-								{@const sparklineValues = sparklineMap.get(`${row.personId}-${metricId}`) || []}
-								{@const weeklyDiff = metricId ? getWeeklyDiff(row.personId, metricId) : null}
-								{@const streak = metricId ? getStreak(row.personId, metricId) : null}
-								{@const goal = metricId ? getGoalProgress(row.personId, metricId) : null}
-								{@const isAnimating = animatingCounters.has(`${row.personId}-${metric}`)}
-								<button
-									onclick={() => showConfirmation(row.personId, row.personName, row.personEmoji, row.metrics[metric]?.metricId, metric)}
-									class="bg-gray-50 hover:bg-brand-50 rounded-lg p-2 sm:p-3 text-center transition-colors group relative active:scale-95"
-								>
-									<div class="text-xl sm:text-2xl font-bold text-brand-600 group-hover:scale-110 transition-transform {hasOptimistic ? 'animate-pulse' : ''} {isAnimating ? 'counter-animate' : ''}">
-										{optimisticCount}
-									</div>
-									<div class="text-xs sm:text-xs text-gray-500 mt-0.5 sm:mt-1 truncate">{getTranslatedMetricName(metric)}</div>
-
-									<!-- Streak badge -->
-									{#if streak}
-										<div class="mt-0.5 flex justify-center">
-											<StreakBadge current={streak.current} longest={streak.longest} />
-										</div>
-									{/if}
-
-									<!-- Goal progress bar -->
-									{#if goal}
-										<div class="mt-1.5 sm:mt-2">
-											<div class="h-1 sm:h-1.5 bg-gray-200 rounded-full overflow-hidden">
-												<div
-													class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-solid' : 'bg-solid'}"
-													style="width: {goal.percentage}%"
-												></div>
-											</div>
-											<div class="text-xs sm:text-xs text-gray-400 mt-0.5">{goal.current}/{goal.target}</div>
-										</div>
-									{/if}
-
-									<!-- Weekly comparison badge -->
-									{#if weeklyDiff}
-										<div class="mt-0.5 flex justify-center">
-											<WeeklyDiffBadge thisWeek={weeklyDiff.thisWeek} lastWeek={weeklyDiff.lastWeek} />
-										</div>
-									{/if}
-
-									<!-- Mini sparkline -->
-									<Sparkline values={sparklineValues} class="w-full h-4 mt-1" />
-								</button>
-							{/each}
-						</div>
-						
-						<!-- Expandable recent history -->
-						{#if isExpanded}
-							<div class="mt-4 pt-4 border-t ">
-								<h4 class="text-sm font-semibold text-gray-600 mb-2">📜 {t.dashboard.recentActivity ?? 'Recent Activity'}</h4>
-								{#if personHistory.get(row.personId)?.length}
-									<div class="space-y-2 max-h-40 overflow-y-auto">
-										{#each personHistory.get(row.personId) || [] as entry}
-											<div class="flex items-center gap-2 text-sm">
-												<span class="text-gray-400">{new Date(entry.entry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-												{#if entry.tags}
-													<span class="text-gray-600 ">{getSportLabel(entry.tags)}</span>
-												{:else}
-													<span>{getMetricEmoji(entry.metric_name)}</span>
-													<span class="text-gray-600 ">{entry.metric_name}</span>
+					{#if open}
+						{@const entries = personEntries[person.id]}
+						<div class="mt-4 pt-4 border-t border-gray-200 space-y-4">
+							{#if data.isCurrent && extras}
+								<dl class="grid gap-3 sm:grid-cols-2">
+									{#each metrics as metric}
+										{@const week = find(extras.weeklyComparison, person.id, metric.id)}
+										{@const streak = find(extras.streaks, person.id, metric.id)}
+										<div>
+											<dt class="font-semibold">{metricLabel(metric)}</dt>
+											<dd class="text-gray-600">
+												{L(`Deze week ${week?.this_week ?? 0}, vorige week ${week?.last_week ?? 0}.`, `${week?.this_week ?? 0} this week, ${week?.last_week ?? 0} last week.`)}
+												{#if streak?.current_streak}
+													{L(`Reeks van ${days(streak.current_streak)}, langste ${days(streak.longest_streak)}.`, `Streak of ${days(streak.current_streak)}, longest ${days(streak.longest_streak)}.`)}
 												{/if}
-												{#if entry.notes}
-													<span class="text-gold-500 text-xs">📝</span>
-												{/if}
-											</div>
-										{/each}
-									</div>
-								{:else}
-									<p class="text-sm text-gray-400">{t.dashboard.noRecentEntries ?? 'No recent entries'}</p>
-								{/if}
-							</div>
-						{/if}
-					</div>
-				{/each}
-			</div>
-
-			<!-- Desktop table with clickable cells -->
-			<div class="hidden md:block bg-surface rounded-xl overflow-hidden">
-				<table class="w-full">
-					<thead class="bg-gray-50 ">
-						<tr>
-							<th class="px-6 py-3 text-left text-sm font-semibold text-gray-700 ">{t.dashboard.person ?? 'Person'}</th>
-							{#each metricNames as metric}
-								<th class="px-6 py-3 text-center text-sm font-semibold text-gray-700 ">
-									<div>{getTranslatedMetricName(metric)}</div>
-									<div class="text-xs font-normal text-gray-400">7-day trend</div>
-								</th>
-							{/each}
-						</tr>
-					</thead>
-					<tbody class="divide-y divide-gray-100 ">
-						{#each statsGrid as row}
-							{@const isExpanded = expandedPersonId === row.personId}
-							<tr class="hover:bg-gray-50 ">
-								<td class="px-6 py-4 font-medium text-gray-800 ">
-									<button 
-										onclick={() => togglePersonExpand(row.personId)}
-										class="inline-flex items-center gap-2 hover:text-brand-600 transition-colors"
-									>
-										<span class="text-xl">{row.personEmoji}</span>
-										<span>{row.personName}</span>
-										<span class="text-gray-400 text-xs transition-transform {isExpanded ? 'rotate-180' : ''}">▼</span>
-									</button>
-								</td>
-								{#each metricNames as metric}
-									{@const metricId = row.metrics[metric]?.metricId}
-									{@const optimisticCount = getOptimisticCount(row.personId, metric, row.metrics[metric]?.count || 0)}
-									{@const hasOptimistic = optimisticUpdates.has(`${row.personId}-${metric}`)}
-									{@const sparklineValues = sparklineMap.get(`${row.personId}-${metricId}`) || []}
-									{@const weeklyDiff = metricId ? getWeeklyDiff(row.personId, metricId) : null}
-									{@const streak = metricId ? getStreak(row.personId, metricId) : null}
-									{@const goal = metricId ? getGoalProgress(row.personId, metricId) : null}
-									{@const isAnimating = animatingCounters.has(`${row.personId}-${metric}`)}
-									<td class="px-6 py-4 text-center">
-										<div class="flex flex-col items-center gap-1">
-											<button
-												onclick={() => showConfirmation(row.personId, row.personName, row.personEmoji, row.metrics[metric]?.metricId, metric)}
-												class="inline-flex items-center justify-center w-12 h-12 bg-brand-100 text-brand-700 font-bold rounded-full hover:bg-brand-200 transition-all group {hasOptimistic ? 'animate-pulse ring-2 ring-brand-400' : ''} {isAnimating ? 'counter-animate' : ''}"
-												title="Click to add +1"
-											>
-												{optimisticCount}
-											</button>
-
-											<!-- Streak badge -->
-											{#if streak}
-												<StreakBadge current={streak.current} longest={streak.longest} />
-											{/if}
-
-											<!-- Goal progress bar -->
-											{#if goal}
-												<div class="w-16">
-													<div class="h-1 bg-gray-200 rounded-full overflow-hidden">
-														<div
-															class="h-full rounded-full transition-all {goal.percentage >= 100 ? 'bg-solid' : 'bg-solid'}"
-															style="width: {goal.percentage}%"
-														></div>
-													</div>
-													<div class="text-xs text-gray-400 text-center">{goal.current}/{goal.target}</div>
-												</div>
-											{/if}
-
-											<!-- Weekly comparison badge -->
-											{#if weeklyDiff}
-												<WeeklyDiffBadge thisWeek={weeklyDiff.thisWeek} lastWeek={weeklyDiff.lastWeek} />
-											{/if}
-
-											<!-- Mini sparkline -->
-											<Sparkline values={sparklineValues} class="w-16 h-4" />
+											</dd>
 										</div>
-									</td>
-								{/each}
-							</tr>
-							<!-- Expandable row for history -->
-							{#if isExpanded}
-								<tr class="bg-gray-50 ">
-									<td colspan={metricNames.length + 1} class="px-6 py-4">
-										<div class="flex items-start gap-4">
-											<div class="flex-1">
-												<h4 class="text-sm font-semibold text-gray-600 mb-2">📜 Recent Activity for {row.personName}</h4>
-												{#if personHistory.get(row.personId)?.length}
-													<div class="flex flex-wrap gap-2">
-														{#each personHistory.get(row.personId) || [] as entry}
-															<div class="bg-surface rounded-lg px-3 py-2 text-sm flex items-center gap-2">
-																<span class="text-gray-400">{new Date(entry.entry_date).toLocaleDateString('en-GB', { day: 'numeric', month: 'short' })}</span>
-																{#if entry.tags}
-																	<span class="text-gray-600 ">{getSportLabel(entry.tags)}</span>
-																{:else}
-																	<span>{getMetricEmoji(entry.metric_name)}</span>
-																	<span class="text-gray-600 ">{entry.metric_name}</span>
-																{/if}
-																{#if entry.notes}
-																	<span class="text-gold-500" title={entry.notes}>📝</span>
-																{/if}
-															</div>
-														{/each}
-													</div>
-												{:else}
-													<p class="text-sm text-gray-400">Loading...</p>
-												{/if}
-											</div>
-										</div>
-									</td>
-								</tr>
+									{/each}
+								</dl>
 							{/if}
-						{/each}
-					</tbody>
-				</table>
-				<div class="bg-gray-50 px-6 py-2 text-xs text-gray-400 text-center">
-					💡 Click any number to quickly add +1 for today · Click a name to see recent history
-				</div>
-			</div>
-		{/if}
+							{#if entries === undefined}
+								<p class="text-gray-600" role="status">{L('Logs laden…', 'Loading entries…')}</p>
+							{:else if entries === 'failed'}
+								<p class="text-danger-700">{L('De logs konden niet laden. Klap de rij dicht en weer open.', 'The entries could not load. Close the row and open it again.')}</p>
+							{:else if entries.length > 0}
+								<div>
+									<h3 class="font-semibold">{L('Laatste logs', 'Latest entries')}</h3>
+									<ul class="mt-1">
+										{#each entries.slice(0, 5) as entry (entry.id)}
+											<li class="flex justify-between gap-3 py-1">
+												<span class="min-w-0 truncate">{entryLabel(entry)}</span>
+												<span class="shrink-0 text-gray-600">{formatDate(entry.entry_date)}</span>
+											</li>
+										{/each}
+									</ul>
+								</div>
+							{/if}
+							<a href="{base}/person/{person.id}" class="btn btn-quiet">{L(`Alles van ${person.name}`, `Everything about ${person.name}`)}</a>
+						</div>
+					{/if}
+				</li>
+			{/each}
+		</ul>
 
-		<!-- Recent Entries -->
-		{#if secondaryData.recentEntries.length > 0}
-			<div class="bg-surface rounded-xl overflow-hidden">
-				<div class="bg-gray-50 px-3 sm:px-4 py-2 sm:py-3 border-b ">
-					<h2 class="font-semibold text-sm sm:text-base text-gray-700 flex items-center gap-2">🕐 Recent Entries {#if secondaryLoading}<span class="text-xs text-gray-400">(updating...)</span>{/if}</h2>
-				</div>
-				<div class="divide-y ">
-					{#each secondaryData.recentEntries.slice(0, 8) as entry}
-						<div class="px-3 sm:px-4 py-2.5 sm:py-3 flex items-center gap-2 sm:gap-3 hover:bg-gray-50 transition-colors">
-							<span class="text-lg sm:text-xl flex-shrink-0">{entry.person_emoji || '👤'}</span>
-							<div class="flex-1 min-w-0">
-								<div class="font-medium text-sm sm:text-base text-gray-800 truncate flex items-center gap-1.5 sm:gap-2">
-									<span class="truncate">{entry.person_name}</span>
-									<span class="text-gray-400">·</span>
-									<span class="truncate">{entry.metric_name}</span>
-									{#if entry.notes}
-										<span class="text-gold-500 flex-shrink-0" title={entry.notes}>📝</span>
-									{/if}
-								</div>
-								<div class="text-xs sm:text-xs text-gray-500 ">
-									{new Date(entry.entry_date).toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' })}
-									{#if entry.notes}
-										<span class="hidden sm:inline italic text-gray-400 ml-1">"{entry.notes.substring(0, 40)}{entry.notes.length > 40 ? '...' : ''}"</span>
-									{/if}
-								</div>
+		{#if extras && extras.recentEntries.length > 0}
+			<section class="card p-4">
+				<h2 class="text-lg font-bold">{L('Laatst ingevoerd', 'Latest activity')}</h2>
+				<ul class="mt-2 divide-y divide-gray-200">
+					{#each extras.recentEntries.slice(0, 8) as entry (entry.id)}
+						<li class="py-2.5 flex items-baseline justify-between gap-3">
+							<div class="min-w-0">
+								<span class="font-semibold">{entry.person_name}</span>
+								<span class="text-gray-700">{entryLabel(entry)}</span>
+								{#if entry.notes}<p class="text-sm text-gray-600 truncate">{entry.notes}</p>{/if}
 							</div>
-							<span class="text-xs sm:text-xs text-gray-400 whitespace-nowrap flex-shrink-0">
-								{formatTimeAgo(entry.created_at)}
-							</span>
-						</div>
+							<span class="shrink-0 text-sm text-gray-600">{formatDate(entry.entry_date)}</span>
+						</li>
 					{/each}
-				</div>
-			</div>
+				</ul>
+			</section>
 		{/if}
 
-		<!-- Previous Seasons Mini Teaser -->
-		<a 
-			href="{base}/history"
-			class="block bg-gold-50 rounded-xl p-4 border border-gold-200 transition-all group"
-		>
-			<div class="flex items-center justify-between">
-				<div class="flex items-center gap-3">
-					<span class="text-2xl">📜</span>
-					<div>
-						<div class="font-semibold text-gray-800 text-sm">Previous Seasons</div>
-						<div class="text-xs text-gray-500 ">
-							{data.pastWinners.join(' · ')}
-						</div>
-					</div>
-				</div>
-				<span class="text-gray-400 group-hover:text-gold-500 group-hover:translate-x-1 transition-all">→</span>
-			</div>
-		</a>
+		<p class="hidden lg:block text-sm text-gray-600">
+			{L(
+				'Sneltoetsen: het nummer van een persoon en dan de S van sporting of de C van cakes om te loggen. L wisselt de volgorde, R ververst.',
+				'Shortcuts: a person’s number, then S for sporting or C for cakes to log. L changes the order, R refreshes.'
+			)}
+		</p>
+	</div>
+{/if}
+
+{#if logging}
+	<QuickLog
+		person={logging.person}
+		metric={logging.metric}
+		needsPhoto={!!data.season && photoRequired(data.season.year)}
+		recentSports={logging.recentSports}
+		onlogged={onLogged}
+		onclose={() => (logging = null)}
+	/>
+{/if}
+
+<div class="fixed inset-x-4 bottom-24 lg:bottom-6 z-40 flex justify-center pointer-events-none" role="status">
+	{#if toast}
+		<div class="pointer-events-auto max-w-md flex items-center gap-3 rounded-lg bg-gray-900 text-surface pl-4 pr-2 py-2 min-h-13 font-medium">
+			<span>{toast.text}</span>
+			{#if toast.undoId !== null}
+				<button type="button" onclick={undo} class="min-h-11 px-3 font-bold underline underline-offset-4">{L('Ongedaan maken', 'Undo')}</button>
+			{/if}
+		</div>
 	{/if}
 </div>

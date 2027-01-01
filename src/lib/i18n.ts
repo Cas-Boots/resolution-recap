@@ -81,8 +81,6 @@ export interface Translations {
 	// Metrics
 	log: {
 		season: string;
-		viewingPast: string;
-		backToActive: string;
 		noSeason: string;
 		goalTitle: string;
 		goalIntro: string;
@@ -103,12 +101,10 @@ export interface Translations {
 		savedOffline: string;
 		saveFailed: string;
 		waiting: string;
-		mine: string;
 		delete: string;
 		confirmDelete: string;
 		logout: string;
 		switchLanguage: string;
-		languageFlag: string;
 	};
 	metrics: {
 		sporting: string;
@@ -289,8 +285,6 @@ export const translations: Record<Locale, Translations> = {
 		
 		log: {
 			season: 'Season',
-			viewingPast: 'You are viewing season',
-			backToActive: 'Back to current season',
 			noSeason: 'There is no active season yet.',
 			goalTitle: 'Your sporting goal for',
 			goalIntro: 'How many times will you work out this year? Set your goal before logging.',
@@ -311,12 +305,10 @@ export const translations: Record<Locale, Translations> = {
 			savedOffline: 'Saved on this device. It will be sent once you are online.',
 			saveFailed: 'Saving failed. Please try again.',
 			waiting: 'waiting to be sent',
-			mine: 'Your entries',
 			delete: 'Delete',
 			confirmDelete: 'Delete this entry?',
 			logout: 'Log out',
 			switchLanguage: 'Nederlands',
-			languageFlag: '🇬🇧',
 		},
 
 		metrics: {
@@ -492,8 +484,6 @@ export const translations: Record<Locale, Translations> = {
 		
 		log: {
 			season: 'Seizoen',
-			viewingPast: 'Je bekijkt seizoen',
-			backToActive: 'Terug naar huidig seizoen',
 			noSeason: 'Er is nog geen actief seizoen.',
 			goalTitle: 'Jouw sportdoel voor',
 			goalIntro: 'Hoe vaak ga je dit jaar sporten? Stel eerst je doel in, daarna kun je loggen.',
@@ -514,12 +504,10 @@ export const translations: Record<Locale, Translations> = {
 			savedOffline: 'Bewaard op dit apparaat. Wordt verstuurd zodra je online bent.',
 			saveFailed: 'Opslaan is niet gelukt. Probeer het opnieuw.',
 			waiting: 'wacht op verzending',
-			mine: 'Jouw logs',
 			delete: 'Verwijderen',
 			confirmDelete: 'Deze log verwijderen?',
 			logout: 'Uitloggen',
 			switchLanguage: 'English',
-			languageFlag: '🇳🇱',
 		},
 
 		metrics: {

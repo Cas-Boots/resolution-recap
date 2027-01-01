@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { compressPhoto } from '$lib/photo';
-	import { getT } from '$lib/stores/locale.svelte';
+	import { getT, L } from '$lib/stores/locale.svelte';
+	import Camera from '@lucide/svelte/icons/camera';
 
 	interface Props {
 		/** Base64 JPEG, or null while nothing is chosen */
@@ -32,22 +33,29 @@
 </script>
 
 <div>
-	<p class="block text-sm font-medium text-gray-700 mb-2">{t.log.photo}</p>
+	<p class="font-semibold mb-2">{t.log.photo}</p>
 	<label
-		class="flex items-center gap-3 p-3 border-2 border-dashed rounded-xl cursor-pointer text-sm text-gray-700 focus-within:border-brand-500 {photo
-			? 'border-brand-400'
-			: 'border-gray-300 '}"
+		class="photo flex items-center gap-3 min-h-16 p-2 border-2 rounded-lg cursor-pointer font-medium {photo
+			? 'border-brand-400 bg-brand-50'
+			: 'border-dashed border-gray-300'}"
 	>
 		{#if photo}
-			<img src="data:image/jpeg;base64,{photo}" alt={t.log.photo} class="w-16 h-16 object-cover rounded-lg" />
-			<span>{t.log.changePhoto}</span>
+			<img src="data:image/jpeg;base64,{photo}" alt={L('Gekozen foto', 'Chosen photo')} class="w-20 h-20 object-cover rounded" />
+			<span class="underline underline-offset-4">{t.log.changePhoto}</span>
 		{:else}
-			<span class="text-2xl">📷</span>
-			<span>{busy ? '…' : t.log.addPhoto}</span>
+			<Camera size={26} aria-hidden="true" class="ml-2 shrink-0 text-brand-600" />
+			<span>{busy ? L('Foto verkleinen…', 'Shrinking photo…') : t.log.addPhoto}</span>
 		{/if}
 		<input type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 	{#if failed}
-		<p class="mt-1 text-sm text-danger-600 " role="alert">{t.log.photoFailed}</p>
+		<p class="mt-2 text-danger-700" role="alert">{t.log.photoFailed}</p>
 	{/if}
 </div>
+
+<style>
+	.photo:focus-within {
+		outline: 3px solid var(--color-gold);
+		outline-offset: 2px;
+	}
+</style>

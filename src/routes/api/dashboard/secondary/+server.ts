@@ -3,7 +3,6 @@ import type { RequestHandler } from './$types';
 import {
 	getViewedSeason,
 	getRecentEntries,
-	getDailyCountsForSparkline,
 	getTodayEntries,
 	getWeeklyComparison,
 	getStreaksSimple,
@@ -19,7 +18,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 	if (!season) {
 		return json({
 			recentEntries: [],
-			sparklineData: [],
 			todayEntries: [],
 			weeklyComparison: [],
 			streaks: [],
@@ -29,7 +27,6 @@ export const GET: RequestHandler = async ({ locals }) => {
 
 	return json({
 		recentEntries: getRecentEntries(season.id, 10),
-		sparklineData: getDailyCountsForSparkline(season.id, 7),
 		todayEntries: getTodayEntries(season.id),
 		weeklyComparison: getWeeklyComparison(season.id),
 		streaks: getStreaksSimple(season.id),
