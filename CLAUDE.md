@@ -116,6 +116,10 @@ Every total, streak or ranking must read from the view `counted_entries`, not fr
 
 `SPORTS` in `src/lib/sports.ts` is the fixed list. A sport somebody types in goes to `custom_sports` and works right away: its `value` is the entry's tag. The admin sorts it out on `/admin/sports`: approve it (then everybody can choose it) or merge it into another sport (its entries are changed). `findSport()` knows both kinds, `groupedSports()` only lists approved ones. Custom sports have no translation, so always write `t.sports[s.translationKey] ?? s.englishLabel`.
 
+### Sport Icons
+
+Show a sport or metric with `<ActivityIcon sport={tag} metric={metric} />`, never with its emoji: `src/lib/sportIcons.ts` has one filled pictogram per sport (a new one in `SPORTS` needs one too; a test checks it). It takes the colour of the text. The emoji are still there for plain text: notifications, shared messages and photo stickers. Lists in a `<select>` show only the name. For added sports and metrics the chosen emoji decides the pictogram, and an emoji without one is shown itself.
+
 ### Log Screen
 
 `/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Text on the photo that names one sport (`sportInText()`, a word list) chooses it, unless one was tapped. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
@@ -149,7 +153,7 @@ A new version never reloads the page by itself, because somebody may be taking a
 
 ### Sports & Metrics
 
-`src/lib/sports.ts` defines the canonical sport type list, emoji map, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.
+`src/lib/sports.ts` defines the canonical sport type list, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.
 
 ### i18n
 

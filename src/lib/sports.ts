@@ -2,6 +2,7 @@ import type { Translations } from './i18n';
 
 export interface SportEntry {
 	value: string;
+	/** Only for plain text, such as notifications; on the screen it is <ActivityIcon /> */
 	emoji: string;
 	group: string;
 	translationKey: keyof Translations['sports'];
@@ -74,9 +75,9 @@ export const SPORT_ALIASES: Record<string, string> = {
 };
 
 // Tags that appear in historical data but are not selectable in forms
-export const LEGACY_SPORT_DISPLAY: Record<string, { emoji: string; englishLabel: string }> = {
-	'walking': { emoji: '🚶', englishLabel: 'Walking' },
-	'fitness': { emoji: '💪', englishLabel: 'Fitness' },
+export const LEGACY_SPORT_DISPLAY: Record<string, { englishLabel: string }> = {
+	'walking': { englishLabel: 'Walking' },
+	'fitness': { englishLabel: 'Fitness' },
 };
 
 export function canonicalSportTag(raw: string): string {

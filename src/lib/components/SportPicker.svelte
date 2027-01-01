@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { getT, L } from '$lib/stores/locale.svelte';
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
 	import NewSport from './NewSport.svelte';
@@ -31,7 +32,7 @@
 	<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 		{#each shortcuts as s (s!.value)}
 			<button type="button" class="chip" aria-pressed={sport === s!.value} onclick={() => (sport = s!.value)}>
-				<span aria-hidden="true">{s!.emoji}</span>
+				<ActivityIcon sport={s!.value} size="1.5rem" />
 				<span class="truncate">{t.sports[s!.translationKey] ?? s!.englishLabel}</span>
 			</button>
 		{/each}
@@ -54,7 +55,7 @@
 		{#each groupedSports() as group}
 			<optgroup label={L(sportGroupNl(group.label), group.label)}>
 				{#each group.sports as s}
-					<option value={s.value}>{s.emoji} {t.sports[s.translationKey] ?? s.englishLabel}</option>
+					<option value={s.value}>{t.sports[s.translationKey] ?? s.englishLabel}</option>
 				{/each}
 			</optgroup>
 		{/each}

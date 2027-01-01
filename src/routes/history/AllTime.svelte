@@ -1,9 +1,9 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { AllTimeStats, LegacyBadge } from '$lib/server/db';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
 	import { getMedal } from '$lib/ranking';
 	import { num, unit } from '$lib/components/person/text';
 
@@ -40,7 +40,7 @@
 									<span aria-hidden="true">{getMedal(badge.rank)}</span>
 									<span class="sr-only">{place(badge.rank)}</span>
 									{badge.year}
-									<span aria-hidden="true">{metricEmoji(badge.metric, badge.metric_emoji)}</span>
+									<ActivityIcon metric={{ name: badge.metric, emoji: badge.metric_emoji }} />
 									<span class="sr-only">{translateMetric(badge.metric, getLocale())}</span>
 								</li>
 							{/each}

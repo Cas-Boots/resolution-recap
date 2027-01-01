@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { onMount, tick, untrack } from 'svelte';
 	import { invalidateAll, replaceState } from '$app/navigation';
 	import { page } from '$app/state';
@@ -39,7 +40,7 @@
 	const sports = $derived(data.sportTiles.flatMap((value) => findSport(value) ?? []));
 	const others = $derived(data.metrics.filter((m) => m.id !== data.sportingMetricId));
 	const otherSport = $derived(
-		choice?.sport && !data.sportTiles.includes(choice.sport) ? { emoji: findSport(choice.sport)?.emoji ?? '🏅' } : null
+		choice?.sport && !data.sportTiles.includes(choice.sport) ? choice.sport : null
 	);
 	const sportName = (s: SportEntry) => t.sports[s.translationKey] ?? s.englishLabel;
 	/** Without the part in brackets, which does not fit on a tile */
@@ -340,7 +341,7 @@
 		<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
 		{#each groupedSports() as group}
 			<optgroup label={L(sportGroupNl(group.label), group.label)}>
-				{#each group.sports as s}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
+				{#each group.sports as s}<option value={s.value}>{sportName(s)}</option>{/each}
 			</optgroup>
 		{/each}
 	</select>
@@ -353,14 +354,14 @@
 			{#if data.sportingMetricId !== null}
 				{#each sports as s (s.value)}
 					<button type="button" class="tile" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>
-						<span class="emoji" aria-hidden="true">{s.emoji}</span>
+						<ActivityIcon sport={s.value} size="2.25rem" />
 						<span class="name">{shortName(s)}</span>
 					</button>
 				{/each}
 				<!-- The phone's own list opens with one tap: the select lies invisibly on top of the tile -->
 				<div class="tile other" class:on={otherSport}>
 					{#if otherSport}
-						<span class="emoji" aria-hidden="true">{otherSport.emoji}</span>
+						<ActivityIcon sport={otherSport} size="2.25rem" />
 						<span class="name" aria-hidden="true">{choiceName}</span>
 					{:else}
 						<Plus size={28} aria-hidden="true" />
@@ -377,7 +378,7 @@
 					aria-pressed={choice?.metricId === metric.id}
 					onclick={() => choose(metric.id)}
 				>
-					<span class="emoji" aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
+					<ActivityIcon {metric} size="2.25rem" />
 					<span class="name">{translateMetric(metric.name, getLocale(), metric.name_nl)}</span>
 				</button>
 			{/each}
@@ -495,14 +496,15 @@
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
 				{#each sports as s (s.value)}
-					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}>{s.emoji} {shortName(s)}</button>
+					<button type="button" aria-pressed={choice?.sport === s.value} onclick={() => choose(data.sportingMetricId!, s.value)}><ActivityIcon sport={s.value} size="1.5rem" /> {shortName(s)}</button>
 				{/each}
 				{#each others as metric (metric.id)}
-					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}>{metricEmoji(metric.name, metric.emoji)} {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
+					<button type="button" aria-pressed={choice?.metricId === metric.id} onclick={() => choose(metric.id)}><ActivityIcon {metric} size="1.5rem" /> {isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl)}</button>
 				{/each}
 				{#if data.sportingMetricId !== null}
 					<div class="pick-other" class:on={otherSport}>
-						<span aria-hidden="true">{otherSport ? `${otherSport.emoji} ${choiceName}` : L('Andere sport', 'Other sport')}</span>
+						{#if otherSport}<ActivityIcon sport={otherSport} size="1.5rem" />{/if}
+						<span aria-hidden="true">{otherSport ? choiceName : L('Andere sport', 'Other sport')}</span>
 						{@render otherSelect()}
 					</div>
 				{/if}
@@ -555,9 +557,11 @@
 	.tile:active {
 		background: var(--color-gray-100);
 	}
-	.tile .emoji {
-		font-size: 1.85rem;
-		line-height: 1;
+	.tile:not([aria-pressed='true'], .on) > :global(svg) {
+		color: var(--color-brand-600);
+	}
+	.tile.cake:not([aria-pressed='true']) > :global(svg) {
+		color: var(--color-berry-600);
 	}
 	.tile .name {
 		max-width: 100%;
@@ -650,6 +654,7 @@
 		display: flex;
 		flex: none;
 		align-items: center;
+		gap: 0.4rem;
 		min-height: 2.75rem;
 		padding-inline: 0.85rem;
 		border: 2px solid rgb(255 255 255 / 0.4);

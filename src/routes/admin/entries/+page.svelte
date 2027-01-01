@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -6,7 +7,6 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tabs from '$lib/components/Tabs.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -61,12 +61,11 @@
 		return sport ? (t.sports[sport.translationKey] ?? sport.englishLabel) : (LEGACY_SPORT_DISPLAY[tag]?.englishLabel ?? tag);
 	}
 
-	/** "🎾 Padel" for sport, "🍰 Taart gegeten" for the rest */
+	const tagOf = (entry: Entry) => (isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null);
+	/** "Padel" for sport, "Taart gegeten" for the rest */
 	function activity(entry: Entry): string {
-		const tag = isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null;
-		if (tag) return `${findSport(tag)?.emoji ?? LEGACY_SPORT_DISPLAY[tag]?.emoji ?? '🏅'} ${sportLabel(tag)}`;
-		const metric = metricOf(entry.metric_id);
-		return `${metric ? metricEmoji(metric.name, metric.emoji) : ''} ${metricLabel(entry.metric_id)}`;
+		const tag = tagOf(entry);
+		return tag ? sportLabel(tag) : metricLabel(entry.metric_id);
 	}
 
 	const formatDate = (date: string) =>
@@ -277,7 +276,7 @@
 {#snippet summary(entry: Entry)}
 	<span class="flex-1 min-w-0 sm:grid sm:grid-cols-[1fr_1.4fr_1fr] sm:items-center sm:gap-4">
 		<span class="block truncate font-semibold">{entry.person_name}</span>
-		<span class="block truncate">{activity(entry)}</span>
+		<span class="block truncate"><ActivityIcon sport={tagOf(entry)} metric={metricOf(entry.metric_id)} /> {activity(entry)}</span>
 		<span class="block text-sm text-gray-600">
 			{formatDate(entry.entry_date)}
 			{#if entry.deleted_at}<span class="block">{L(`Verwijderd op ${formatMoment(entry.deleted_at)}`, `Deleted on ${formatMoment(entry.deleted_at)}`)}</span>{/if}

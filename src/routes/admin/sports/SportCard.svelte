@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
 	import { groupedSports, parseSportName, sportGroupNl } from '$lib/sports';
@@ -76,7 +77,7 @@
 			</div>
 			<div class="mt-2 grid grid-cols-8 gap-1" role="group" aria-label={L('Kies een emoji', 'Choose an emoji')}>
 				{#each EMOJI as e (e)}
-					<button type="button" aria-pressed={emoji === e} onclick={() => (emoji = e)} class="min-h-11 rounded-lg text-xl hover:bg-gray-100 aria-pressed:bg-brand-100">{e}</button>
+					<button type="button" aria-pressed={emoji === e} onclick={() => (emoji = e)} class="min-h-11 rounded-lg text-xl hover:bg-gray-100 aria-pressed:bg-brand-100"><ActivityIcon metric={{ name: '', emoji: e }} size="1.75rem" /></button>
 				{/each}
 			</div>
 			<button type="submit" disabled={busy || !emoji.trim() || !parseSportName(name)} class="btn btn-solid mt-3 w-full">{isNew ? L('In de lijst zetten', 'Add to the list') : L('Opslaan', 'Save')}</button>
@@ -90,7 +91,7 @@
 					<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
 					{#each options as group (group.label)}
 						<optgroup label={L(sportGroupNl(group.label), group.label)}>
-							{#each group.sports as s (s.value)}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
+							{#each group.sports as s (s.value)}<option value={s.value}>{sportName(s)}</option>{/each}
 						</optgroup>
 					{/each}
 				</select>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { onMount, untrack } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { postStories } from '$lib/posts';
@@ -72,7 +73,7 @@
 				{#each near as p, i (p.post.id)}
 					<figure class:on={i === 0 && current >= 0}>
 						<img src={p.story.small} alt="" />
-						<figcaption class="truncate">{p.story.person.name} · {p.story.what}</figcaption>
+						<figcaption class="truncate">{p.story.person.name} · {#if p.story.icon}<ActivityIcon {...p.story.icon} />{/if} {p.story.what}</figcaption>
 					</figure>
 				{/each}
 			</div>

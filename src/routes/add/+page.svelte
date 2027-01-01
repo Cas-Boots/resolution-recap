@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
@@ -8,7 +9,7 @@
 	import { createEntryWithOfflineFallback, initOfflineSupport } from '$lib/stores/offlineQueue.svelte';
 	import { pushAchievementCelebrations, type AchievementCelebration } from '$lib/stores/celebrations.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, sportFirst } from '$lib/metrics';
+	import { sportFirst } from '$lib/metrics';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -173,7 +174,7 @@
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 				{#each sportFirst(data.metrics ?? []) as m (m.id)}
 					<button type="button" class="chip" aria-pressed={metricId === m.id} onclick={() => (metricId = m.id)}>
-						<span aria-hidden="true">{metricEmoji(m.name, m.emoji)}</span>
+						<ActivityIcon metric={m} size="1.5rem" />
 						<span class="truncate">{metricLabel(m)}</span>
 					</button>
 				{/each}

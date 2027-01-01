@@ -1,16 +1,20 @@
 import { base } from '$app/paths';
 import type { Story } from '$lib/components/StoryViewer.svelte';
 import { translateMetric } from '$lib/i18n';
-import { metricEmoji } from '$lib/metrics';
 import type { Post } from '$lib/server/posts';
 import { canonicalSportTag, findSport } from '$lib/sports';
 import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 
-/** "🏋️ Sportschool" or "🍰 Taart gegeten" */
+/** What goes into <ActivityIcon /> */
+export function postIcon(post: Post) {
+	return { sport: post.sport && findSport(canonicalSportTag(post.sport)) ? post.sport : undefined, metric: post.metric };
+}
+
+/** "Sportschool" or "Taart gegeten" */
 export function postTitle(post: Post): string {
 	const sport = post.sport ? findSport(canonicalSportTag(post.sport)) : undefined;
-	if (sport) return `${sport.emoji} ${getT().sports[sport.translationKey] ?? sport.englishLabel}`;
-	return `${metricEmoji(post.metric.name, post.metric.emoji)} ${translateMetric(post.metric.name, getLocale(), post.metric.name_nl)}`;
+	if (sport) return getT().sports[sport.translationKey] ?? sport.englishLabel;
+	return translateMetric(post.metric.name, getLocale(), post.metric.name_nl);
 }
 
 /** One for every photo of the post */
@@ -24,6 +28,7 @@ export function postStories(post: Post, when: string): Story[] {
 			photo,
 			person: post.person,
 			what: title,
+			icon: postIcon(post),
 			when,
 			src,
 			small: `${src}&small`,

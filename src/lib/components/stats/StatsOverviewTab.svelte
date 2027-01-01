@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -166,8 +167,8 @@
 					<ul class="mt-3 space-y-3">
 						{#each sports as sport (sport.tag)}
 							<li>
-								<span class="flex items-baseline justify-between gap-3">
-									<span class="font-medium">{sport.emoji} {sportLabel(sport.tag)}</span>
+								<span class="flex items-center justify-between gap-3">
+									<span class="flex min-w-0 items-center gap-2 font-medium"><ActivityIcon sport={sport.value} size="1.5rem" /> {sportLabel(sport.tag)}</span>
 									<span class="text-sm text-gray-600"><b class="text-base text-gray-900">{sport.total}</b> ({sport.percentage}%)</span>
 								</span>
 								<span class="mt-1 block h-2 rounded-r bg-solid" style:width="{Math.max(1, (sport.total / sportMax) * 100)}%"></span>
