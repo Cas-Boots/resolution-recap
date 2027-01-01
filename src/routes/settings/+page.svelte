@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { PageData } from './$types';
+	import AddLogin from '$lib/components/AddLogin.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { L } from '$lib/stores/locale.svelte';
 	import CountriesCard from './CountriesCard.svelte';
@@ -19,6 +20,7 @@
 <div class="space-y-6">
 	<InviteCard {data} />
 	<PeopleCard {data} />
+	<AddLogin />
 	{#if data.season}<CountriesCard {data} />{/if}
 	<MetricsCard {data} />
 	<PhotoBackupCard status={data.photoBackup} />

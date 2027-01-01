@@ -157,6 +157,8 @@ export function indexGames(games: GameOption[]): GameIndex {
 }
 
 const MAX_WORDS = 7;
+/** Longer names are only recognised when spelled right */
+const MAX_TYPO_WORDS = 4;
 
 /** The games named in a text, longest names first so "7 Wonders Duel" is not also "7 Wonders". */
 export function findGames(text: string, index: GameIndex): { name: string; times: number }[] {
@@ -164,19 +166,26 @@ export function findGames(text: string, index: GameIndex): { name: string; times
 	const lower = words.map(plain);
 	const taken = new Array<boolean>(words.length).fill(false);
 	const hits: { at: number; name: string; times: number }[] = [];
+	// Making a key is the slow part of reading a whole chat, and both rounds need the same ones
+	const keys = new Map<string, string>();
+	const keyOf = (written: string) => {
+		let key = keys.get(written);
+		if (key === undefined) keys.set(written, (key = gameKey(written)));
+		return key;
+	};
 
 	for (const typos of [false, true]) {
-		for (let size = Math.min(MAX_WORDS, words.length); size > 0; size--) {
+		for (let size = Math.min(typos ? MAX_TYPO_WORDS : MAX_WORDS, words.length); size > 0; size--) {
 			for (let at = 0; at + size <= words.length; at++) {
 				if (taken.slice(at, at + size).some(Boolean)) continue;
 				const written = words.slice(at, at + size).join(' ');
-				const key = gameKey(written);
+				const key = keyOf(written);
 				let game: GameOption | undefined;
 				if (!typos) {
 					game = index.exact.get(key);
 					// "set" and "exit" are mostly just words, "Set" and "Exit" are games
 					if (game && AMBIGUOUS_GAMES.has(key) && ![game.name, ...game.names].includes(written)) game = undefined;
-				} else if (key.length >= 7 && size <= 4) {
+				} else if (key.length >= 7) {
 					game = index.byLetter.get(key[0])?.find(([k]) => Math.abs(k.length - key.length) <= 1 && distance(k, key) === 1)?.[1];
 				}
 				if (!game) continue;

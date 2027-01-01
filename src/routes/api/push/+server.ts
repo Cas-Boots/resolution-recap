@@ -19,7 +19,9 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	const parsed = v.safeParse(PushSubscriptionSchema, await request.json());
 	if (!parsed.success || !isPushEndpoint(parsed.output.endpoint)) return json({ error: 'Invalid subscription' }, { status: 400 });
 	const { endpoint, keys } = parsed.output;
-	savePushSubscription({ endpoint, ...keys, locale: locals.locale }, locals.personId);
+	// Still this person's phone while it is used for managing
+	const personId = locals.sessions.find((s) => s.role === 'participant')?.personId;
+	savePushSubscription({ endpoint, ...keys, locale: locals.locale }, personId);
 	return json(getPushChoices(endpoint), { status: 201 });
 };
 

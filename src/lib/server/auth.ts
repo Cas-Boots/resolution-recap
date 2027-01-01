@@ -1,6 +1,6 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { env } from '$env/dynamic/private';
-import { error } from '@sveltejs/kit';
+import { error, type Cookies } from '@sveltejs/kit';
 import type { Role } from '$lib/seasonRules';
 
 function getSecret(): string {
@@ -39,17 +39,32 @@ function sign(payload: string): string {
 	return `${payload}.${mac}`;
 }
 
-export function signRole(role: 'tracker' | 'admin', pinFingerprint: string): string {
-	return sign(`${role}:${pinFingerprint}`);
+// One device can be logged in with several PINs, at most one per role: as yourself and as tracker, for
+// example. The cookie holds them all and the first one is in use. Only that one gives any rights.
+const SEPARATOR = '|';
+
+export function signSessions(sessions: Session[]): string {
+	return sessions
+		.map((s) => sign(s.role === 'participant' ? `participant:${s.personId}:${s.pinFingerprint}` : `${s.role}:${s.pinFingerprint}`))
+		.join(SEPARATOR);
 }
 
-export function signParticipant(personId: number, pinFingerprint: string): string {
-	return sign(`participant:${personId}:${pinFingerprint}`);
+/** Checks the signatures only; the caller must still compare each pinFingerprint. */
+export function verifySessions(cookieValue: string | undefined): Session[] {
+	return (cookieValue ?? '').split(SEPARATOR).flatMap((value) => verifySession(value) ?? []);
 }
 
-/** Checks the signature only; the caller must still compare the pinFingerprint. */
-export function verifySession(cookieValue: string | undefined): Session | undefined {
-	if (!cookieValue) return undefined;
+/** Puts a session in use and keeps the ones with another role. */
+export function useSession(sessions: Session[], session: Session): Session[] {
+	return [session, ...sessions.filter((s) => s.role !== session.role)];
+}
+
+/** Logs this device in with a session, next to the logins it already has. */
+export function logIn(cookies: Cookies, sessions: Session[], session: Session): void {
+	cookies.set(AUTH_COOKIE, signSessions(useSession(sessions, session)), authCookieOptions());
+}
+
+function verifySession(cookieValue: string): Session | undefined {
 	const dotIdx = cookieValue.lastIndexOf('.');
 	if (dotIdx < 0) return undefined;
 	const payload = cookieValue.slice(0, dotIdx);

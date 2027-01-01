@@ -648,7 +648,7 @@ function assignBoardGameKeeper(database: DatabaseType) {
 	`).run(BOARD_GAME_KEEPER);
 }
 
-function getBoardGameKeeperId(): number | null {
+export function getBoardGameKeeperId(): number | null {
 	return Number(getSetting(BOARD_GAME_KEEPER)) || null;
 }
 

@@ -3,7 +3,7 @@ import os from 'os';
 import { base } from '$app/paths';
 import { building } from '$app/environment';
 import { isRedirect, redirect } from '@sveltejs/kit';
-import { verifySession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
+import { verifySessions, signSessions, useSession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
 import { getPersonPinFingerprint, getRolePinFingerprint, isBoardGameKeeper } from '$lib/server/db';
 import { startPhotoBackup } from '$lib/server/photoBackup';
 import { startReminders } from '$lib/server/reminders';
@@ -122,10 +122,13 @@ export const handle: Handle = async ({ event, resolve }) => {
 		}
 
 		const authCookie = event.cookies.get(AUTH_COOKIE);
-		let session = verifySession(authCookie);
-		if (session && session.pinFingerprint !== (session.role === 'participant' ? getPersonPinFingerprint(session.personId!) : getRolePinFingerprint(session.role))) {
-			session = undefined;
-		}
+		let sessions = verifySessions(authCookie).filter(
+			(s) => s.pinFingerprint === (s.role === 'participant' ? getPersonPinFingerprint(s.personId!) : getRolePinFingerprint(s.role))
+		);
+		// /log only exists for yourself: notifications and the "take a photo" shortcut must work while managing
+		const self = sessions.find((s) => s.role === 'participant');
+		if (self && event.request.method === 'GET' && event.url.pathname === `${base}/log`) sessions = useSession(sessions, self);
+		const session = sessions.at(0);
 		const role = session?.role;
 		if (authCookie && !role) {
 			// Only clear a cookie that is actually present and invalid. Clearing on a
@@ -134,10 +137,11 @@ export const handle: Handle = async ({ event, resolve }) => {
 			event.cookies.delete(AUTH_COOKIE, options);
 		} else if (role && event.request.method === 'GET' && !event.url.pathname.startsWith('/_app')) {
 			// Sliding session: push the expiry forward on each visit so active users never get logged out
-			event.cookies.set(AUTH_COOKIE, authCookie!, authCookieOptions());
+			event.cookies.set(AUTH_COOKIE, signSessions(sessions), authCookieOptions());
 		}
 		event.locals.role = role;
 		event.locals.personId = session?.personId;
+		event.locals.sessions = sessions;
 		const viewSeasonId = Number(event.cookies.get(VIEW_SEASON_COOKIE));
 		if ((role === 'tracker' || role === 'admin') && Number.isInteger(viewSeasonId) && viewSeasonId > 0) {
 			event.locals.viewSeasonId = viewSeasonId;
