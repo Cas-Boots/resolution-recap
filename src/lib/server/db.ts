@@ -187,6 +187,10 @@ function initializeSchema(database: DatabaseType) {
 		)
 	`);
 
+	if (!hasColumn(database, 'people', 'photo')) {
+		// File name of the profile photo, see photos.ts
+		database.exec(`ALTER TABLE people ADD COLUMN photo TEXT DEFAULT NULL`);
+	}
 	if (!hasColumn(database, 'people', 'emoji')) {
 		database.exec(`ALTER TABLE people ADD COLUMN emoji TEXT NOT NULL DEFAULT '👤'`);
 		const defaultEmojis: Record<string, string> = {
@@ -484,6 +488,7 @@ export interface Person {
 	id: number;
 	name: string;
 	emoji: string;
+	photo: string | null;
 	is_active: number;
 	created_at: string;
 }
@@ -640,6 +645,10 @@ export function updatePerson(id: number, name: string, isActive: boolean, emoji?
 	} else {
 		db.prepare('UPDATE people SET name = ?, is_active = ? WHERE id = ?').run(name, isActive ? 1 : 0, id);
 	}
+}
+
+export function setPersonPhoto(id: number, photo: string | null): void {
+	db.prepare('UPDATE people SET photo = ? WHERE id = ?').run(photo, id);
 }
 
 export function getActiveMetrics(): Metric[] {
@@ -1157,7 +1166,7 @@ export function exportAllData() {
 
 export interface ImportData {
 	seasons?: Array<{ id: number; year: number; name: string; is_active: number; created_at: string }>;
-	people?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
+	people?: Array<{ id: number; name: string; emoji: string; photo?: string | null; is_active: number; created_at: string }>;
 	metrics?: Array<{ id: number; name: string; emoji: string; is_active: number; created_at: string }>;
 	entries?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; entry_date: string; notes: string | null; deleted_at: string | null; tags: string | null; photo?: string | null; proof_status?: string | null; proof_note?: string | null; created_at: string }>;
 	entry_audit?: Array<{ id: number; entry_id: number; action: string; old_values: string | null; new_values: string | null; performed_at: string; performed_by: string; performed_by_person_id?: number | null }>;
@@ -1206,12 +1215,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// Import people
 		if (data.people && data.people.length > 0) {
 			const insertPerson = db.prepare(`
-				INSERT OR REPLACE INTO people (id, name, emoji, is_active, created_at)
-				VALUES (?, ?, ?, ?, ?)
+				INSERT OR REPLACE INTO people (id, name, emoji, photo, is_active, created_at)
+				VALUES (?, ?, ?, ?, ?, ?)
 			`);
 			for (const person of data.people) {
 				try {
-					insertPerson.run(person.id, person.name, person.emoji, person.is_active, person.created_at);
+					insertPerson.run(person.id, person.name, person.emoji, person.photo ?? null, person.is_active, person.created_at);
 					imported.people = (imported.people || 0) + 1;
 				} catch (e) {
 					errors.push(`Person ${person.name}: ${(e as Error).message}`);

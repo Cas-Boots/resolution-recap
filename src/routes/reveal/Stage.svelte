@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { onMount } from 'svelte';
 	import Tally from '$lib/components/Tally.svelte';
 	import { L } from '$lib/stores/locale.svelte';
@@ -171,7 +172,7 @@
 	<div class="names" style="--len: {longest(people)}; --people: {people.length}">
 		{#each people as person}
 			<div>
-				<p class="score name"><span class="face">{person.emoji}</span>{person.name}</p>
+				<p class="score name"><span class="face"><Avatar name={person.name} emoji={person.emoji} size="1.1em" /></span>{person.name}</p>
 				{#if count !== null && person.goal}
 					<p class="small mt-[1vh]">
 						{count >= person.goal
@@ -271,7 +272,7 @@
 							{#each board as person}
 								<li class:first={person.rank === 1}>
 									<span class="w-[1.6em] shrink-0 text-left score">{person.rank}</span>
-									<span class="flex-1 min-w-0 text-left truncate font-bold">{person.emoji} {person.name}</span>
+									<span class="flex-1 min-w-0 text-left truncate font-bold"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span>
 									{#if person.goal}
 										<span class="goal">
 											{person.count >= person.goal ? L('doel gehaald', 'goal reached') : L(`doel ${person.goal}`, `goal ${person.goal}`)}
@@ -292,7 +293,7 @@
 					<li class:filled={person.shown}>
 						{#if person.shown}
 							<span class="score">{person.rank}</span>
-							<span aria-hidden="true">{person.emoji}</span>
+							<Avatar name={person.name} emoji={person.emoji} />
 							<span class="max-sm:sr-only truncate">{person.name}</span>
 						{/if}
 					</li>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { isCake, metricEmoji } from '$lib/metrics';
 	import { L } from '$lib/stores/locale.svelte';
 	import MetricChips from './MetricChips.svelte';
@@ -94,9 +95,9 @@
 			<table class="mt-4 w-full table-fixed">
 				<thead>
 					<tr>
-						<th scope="col" class="pb-2 text-right">{duel[0].emoji} {duel[0].name}</th>
+						<th scope="col" class="pb-2 text-right"><Avatar name={duel[0].name} emoji={duel[0].emoji} /> {duel[0].name}</th>
 						<th class="w-12"><span class="sr-only">{L('Maand', 'Month')}</span></th>
-						<th scope="col" class="pb-2 text-left">{duel[1].emoji} {duel[1].name}</th>
+						<th scope="col" class="pb-2 text-left"><Avatar name={duel[1].name} emoji={duel[1].emoji} /> {duel[1].name}</th>
 					</tr>
 				</thead>
 				<tbody>

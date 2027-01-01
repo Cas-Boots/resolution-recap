@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
 	import { goto } from '$app/navigation';
@@ -107,7 +108,7 @@
 	<div class="print:hidden flex flex-wrap gap-2 mb-5" role="group" aria-label={L('Overzicht van', 'Overview of')}>
 		<button type="button" class="chip" aria-pressed={!person} onclick={() => select(null)}>{L('Iedereen', 'Everyone')}</button>
 		{#each data.people as p (p.id)}
-			<button type="button" class="chip" aria-pressed={person?.id === p.id} onclick={() => select(p.id)}>{p.emoji} {p.name}</button>
+			<button type="button" class="chip" aria-pressed={person?.id === p.id} onclick={() => select(p.id)}><Avatar name={p.name} emoji={p.emoji} /> {p.name}</button>
 		{/each}
 	</div>
 
@@ -124,7 +125,7 @@
 				<tbody class="divide-y">
 					{#each everyone as p (p.id)}
 						<tr>
-							<th scope="row" class="py-3 pr-3 text-left font-semibold">{p.emoji} {p.name}</th>
+							<th scope="row" class="py-3 pr-3 text-left font-semibold"><Avatar name={p.name} emoji={p.emoji} /> {p.name}</th>
 							{#each data.metrics as metric (metric.id)}
 								<td class="py-3 pl-3 text-right">{@render amount(countOf(p.id, metric.id), goalOf(p.id, metric.id))}</td>
 							{/each}

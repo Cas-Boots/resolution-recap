@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { base } from '$app/paths';
 	import { metricEmoji } from '$lib/metrics';
 	import { L } from '$lib/stores/locale.svelte';
@@ -57,7 +58,7 @@
 		<ul class="mt-2 divide-y">
 			{#each data.streakWarnings as warning}
 				<li class="flex justify-between gap-3 py-2">
-					<span class="font-semibold">{warning.person_emoji} {warning.person_name}</span>
+					<span class="font-semibold"><Avatar name={warning.person_name} emoji={warning.person_emoji} /> {warning.person_name}</span>
 					<span class="text-gray-600">{metricEmoji(warning.metric_name, warning.metric_emoji)} {days(warning.current_streak)}</span>
 				</li>
 			{/each}
@@ -79,7 +80,7 @@
 			<p class="mt-2 flex items-center gap-4">
 				<span class="score text-6xl">{longest}</span>
 				<span>
-					<span class="block text-xl font-bold">{joinNames(holders.map((h) => `${h.person_emoji} ${h.person_name}`))}</span>
+					<span class="block text-xl font-bold">{#each holders as h}<Avatar name={h.person_name} emoji={h.person_emoji} />{' '}{/each}{joinNames(holders.map((h) => h.person_name))}</span>
 					<span class="block">
 						{L('dagen achter elkaar', 'days in a row')}{#if holders.length === 1}, {dayMonth(holders[0].longest_daily_streak_start)}
 							{L('t/m', 'to')}
@@ -96,7 +97,7 @@
 			<ul class="mt-2 divide-y">
 				{#each running as s (s.person_id)}
 					<li class="flex justify-between gap-3 py-2.5">
-						<span class="font-semibold">{s.person_emoji} {s.person_name}</span>
+						<span class="font-semibold"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</span>
 						<span class="text-right">{s.parts.join(', ')}</span>
 					</li>
 				{/each}
@@ -120,7 +121,7 @@
 				{#each active as s (s.person_id)}
 					<tr class="border-t">
 						<th scope="row" class="py-1.5 text-left font-semibold">
-							<a href="{base}/person/{s.person_id}" class="flex min-h-9 items-center">{s.person_emoji} {s.person_name}</a>
+							<a href="{base}/person/{s.person_id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</a>
 						</th>
 						{#each kinds as kind}
 							{@const best = isRecord(s[kind.best], kind.best)}
@@ -141,7 +142,7 @@
 		<ul class="mt-2 divide-y">
 			{#each active as s (s.person_id)}
 				<li class="py-2.5">
-					<span class="font-semibold">{s.person_emoji} {s.person_name}</span>
+					<span class="font-semibold"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</span>
 					<span class="block text-gray-600">
 						{#if s.busiest_day && s.busiest_month && s.total_entries > 2}
 							{L('Vooral op', 'Mostly on')}

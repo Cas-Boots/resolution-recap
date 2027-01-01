@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { base } from '$app/paths';
 	import { L } from '$lib/stores/locale.svelte';
 	import { days, times, weekdayName, type StatsData } from './stats';
@@ -75,7 +76,7 @@
 				{#each bests as person (person.id)}
 					<tr class="border-t">
 						<th scope="row" class="py-1 text-left font-semibold">
-							<a href="{base}/person/{person.id}" class="flex min-h-9 items-center">{person.emoji} {person.name}</a>
+							<a href="{base}/person/{person.id}" class="flex min-h-9 items-center gap-1.5"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</a>
 						</th>
 						{#each person.values as value, i}
 							<td class="p-0.5 text-center">
@@ -97,7 +98,7 @@
 			{#each consistency as s (s.person_id)}
 				<li class="border-t py-3">
 					<span class="flex items-baseline justify-between gap-3">
-						<span class="font-semibold">{s.person_emoji} {s.person_name}</span>
+						<span class="font-semibold"><Avatar name={s.person_name} emoji={s.person_emoji} /> {s.person_name}</span>
 						<span class="text-gray-600">
 							<span class="score text-xl text-gray-900">{s.active}</span>
 							{L(`van ${s.total_weeks} ${s.total_weeks === 1 ? 'week' : 'weken'}`, `of ${s.total_weeks} ${s.total_weeks === 1 ? 'week' : 'weeks'}`)}

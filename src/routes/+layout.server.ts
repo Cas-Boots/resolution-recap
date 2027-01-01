@@ -1,5 +1,17 @@
 import type { LayoutServerLoad } from './$types';
-import { countProofToReview, getActiveSeason, getAllSeasons, getViewedSeason } from '$lib/server/db';
+import { countProofToReview, getActiveSeason, getAllPeople, getAllSeasons, getViewedSeason } from '$lib/server/db';
+
+/** Profile photos by name, as the last part of their URL. Participants only get their own. */
+function avatars(locals: App.Locals): Record<string, string> {
+	const result: Record<string, string> = {};
+	if (!locals.role) return result;
+	for (const p of getAllPeople()) {
+		if (!p.photo || (locals.role === 'participant' && p.id !== locals.personId)) continue;
+		result[p.name] = `${p.id}?v=${p.photo.slice(0, 8)}`;
+		if (p.name === 'Bastiaan') result['Bas'] = result[p.name]; // that is his name in the 2025 results
+	}
+	return result;
+}
 
 export const load: LayoutServerLoad = async ({ locals }) => {
 	const canSwitch = locals.role === 'tracker' || locals.role === 'admin';
@@ -7,6 +19,7 @@ export const load: LayoutServerLoad = async ({ locals }) => {
 	return {
 		proofToReview: locals.role === 'tracker' && viewed ? countProofToReview(viewed.id) : 0,
 		role: locals.role,
+		avatars: avatars(locals),
 		locale: locals.locale,
 		seasonSwitch: canSwitch
 			? {

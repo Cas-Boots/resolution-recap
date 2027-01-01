@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { tick } from 'svelte';
 	import { invalidateAll } from '$app/navigation';
@@ -152,7 +153,7 @@
 			<button type="button" class="chip" aria-pressed={personId === null} onclick={() => choose(null)}>{L('Iedereen', 'Everyone')} <strong>{total}</strong></button>
 			{#each data.people as p (p.id)}
 				<button type="button" class="chip" aria-pressed={personId === p.id} onclick={() => choose(p.id)}>
-					<span aria-hidden="true">{p.emoji}</span> {p.name} <strong>{countFor(p.id)}</strong>
+					<Avatar name={p.name} emoji={p.emoji} /> {p.name} <strong>{countFor(p.id)}</strong>
 				</button>
 			{/each}
 		</div>
@@ -196,7 +197,7 @@
 							<button type="button" onclick={() => show(photos, photos.indexOf(entry))} class="card w-full overflow-hidden text-left">
 								{@render picture(entry, 'block w-full aspect-square object-cover')}
 								<span class="block px-3 py-2">
-									<span class="block font-bold truncate">{person(entry.personId).emoji} {person(entry.personId).name}</span>
+									<span class="block font-bold truncate"><Avatar name={person(entry.personId).name} emoji={person(entry.personId).emoji} /> {person(entry.personId).name}</span>
 									<span class="block text-sm text-gray-600 truncate">{label(entry)}</span>
 									<span class="block text-sm font-semibold {entry.status === 'rejected' ? 'text-danger-700' : entry.status ? 'text-gray-600' : 'text-brand-700'}">
 										{#if entry.status === 'ok'}<Check size={15} class="inline -mt-0.5" aria-hidden="true" /> {L('Klopt', 'Approved')}{:else if entry.status}{L('Nieuwe gevraagd', 'New one asked')}{:else}{L('Nog te bekijken', 'To review')}{/if}
@@ -231,7 +232,7 @@
 		{@const entry = current}
 		<div class="flex items-center gap-2 pl-4 pr-2 py-2">
 			<div class="flex-1 min-w-0">
-				<p class="font-bold truncate"><a href="{base}/person/{entry.personId}" class="underline underline-offset-4">{person(entry.personId).emoji} {person(entry.personId).name}</a></p>
+				<p class="font-bold truncate"><a href="{base}/person/{entry.personId}" class="underline underline-offset-4"><Avatar name={person(entry.personId).name} emoji={person(entry.personId).emoji} /> {person(entry.personId).name}</a></p>
 				<p class="text-sm text-gray-600">{label(entry)}, {day(entry.date)}</p>
 			</div>
 			<button type="button" class="grid place-items-center w-11 h-11 rounded-lg hover:bg-gray-100" onclick={() => viewer?.close()} aria-label={L('Sluiten', 'Close')}><X size={22} aria-hidden="true" /></button>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import Plus from '@lucide/svelte/icons/plus';
 	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
@@ -101,7 +102,7 @@
 							<li class="p-4 sm:px-5 {rank === 1 ? 'bg-gold-50' : ''}">
 								<div class="flex items-center gap-3">
 									<span class="w-7 shrink-0 text-center text-lg text-gray-600">{getMedal(rank) || rank}</span>
-									<span class="min-w-0 flex-1 truncate text-lg font-bold text-gray-900">{person.emoji} {person.name}</span>
+									<span class="min-w-0 flex-1 truncate text-lg font-bold text-gray-900"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span>
 									<span class="text-right"><strong class="score text-2xl text-gray-900">{person.countries.length}</strong> <span class="text-sm text-gray-700">{countryWord(person.countries.length)}</span></span>
 								</div>
 								<ul class="mt-2 flex flex-wrap gap-x-4 gap-y-1 text-sm text-gray-800 sm:pl-10">

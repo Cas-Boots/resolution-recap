@@ -1,5 +1,5 @@
 import type { RequestHandler } from './$types';
-import { getEntriesForSeason } from '$lib/server/db';
+import { getActivePeople, getEntriesForSeason } from '$lib/server/db';
 import { checkAuth, getSeasonOrError } from '$lib/server/handlers';
 import { readPhoto } from '$lib/server/photos';
 import { zipStream } from '$lib/server/zip';
@@ -15,6 +15,9 @@ export const GET: RequestHandler = async ({ locals }) => {
 	const files = getEntriesForSeason(season.id).flatMap((e) =>
 		e.photo ? [{ name: `${safe(e.person_name)}/${e.entry_date} ${safe(e.tags || e.metric_name)} ${e.id}.jpg`, date: e.entry_date, read: () => readPhoto(e.photo!) }] : []
 	);
+	for (const p of getActivePeople()) {
+		if (p.photo) files.push({ name: `${safe(p.name)}/profielfoto.jpg`, date: `${season.year}-01-01`, read: () => readPhoto(p.photo!) });
+	}
 	return new Response(zipStream(files), {
 		headers: {
 			'Content-Type': 'application/zip',

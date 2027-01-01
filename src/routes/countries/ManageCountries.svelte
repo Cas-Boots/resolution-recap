@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { Person } from '$lib/server/db';
 	import { base } from '$app/paths';
 	import { invalidateAll } from '$app/navigation';
@@ -72,7 +73,7 @@
 					error = '';
 				}}
 			>
-				{p.emoji} {p.name} <strong>{countFor(p.id)}</strong>
+				<Avatar name={p.name} emoji={p.emoji} /> {p.name} <strong>{countFor(p.id)}</strong>
 			</button>
 		{/each}
 	</div>

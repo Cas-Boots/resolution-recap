@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { HistoricalSeason } from '$lib/server/db';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
@@ -72,7 +73,7 @@
 										class="relative z-10 flex h-12 w-full flex-col items-center justify-center rounded-lg px-1 leading-tight
 											{selected === result.person_name ? 'bg-solid text-white' : result.rank === 1 ? 'bg-gold-100 text-gray-900' : 'bg-gray-100 text-gray-900'}"
 									>
-										<span class="max-w-full truncate text-sm">{result.person_emoji} {result.person_name}</span>
+										<span class="max-w-full truncate text-sm"><Avatar name={result.person_name} emoji={result.person_emoji} /> {result.person_name}</span>
 										<span class="font-bold">
 											{getMedal(result.rank)}
 											{num(result.score!)}<span class="sr-only">, {L('plek', 'place')} {result.rank}{isCake(column.metric) ? `, ${L('taart', 'cake')}` : ''}</span>

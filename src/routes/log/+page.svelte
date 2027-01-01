@@ -20,6 +20,7 @@
 	import SportPicker from '$lib/components/SportPicker.svelte';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import PhotoRequest from './PhotoRequest.svelte';
+	import AvatarEditor from '$lib/components/AvatarEditor.svelte';
 	import ChangePin from './ChangePin.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -174,7 +175,7 @@
 	</form>
 {/snippet}
 
-<PageHeader title="{data.person.emoji ?? ''} {data.person.name}" subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
+<PageHeader title={data.person.name} person={data.person} subtitle={data.season ? `${t.log.season} ${data.season.year}` : undefined}>
 	{#if data.season && data.goal !== null}
 		<p class="mt-5 flex flex-wrap items-baseline gap-x-3">
 			<span class="score text-6xl">{data.sportingCount}</span>
@@ -287,5 +288,9 @@
 			{/if}
 		{/if}
 	{/if}
+	<section class="card p-4 sm:p-6">
+		<h2 class="text-lg font-bold mb-3">{L('Je profielfoto', 'Your profile photo')}</h2>
+		<AvatarEditor person={{ id: data.personId, ...data.person }} />
+	</section>
 	<ChangePin />
 </div>

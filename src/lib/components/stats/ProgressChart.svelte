@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
 	import { isCake } from '$lib/metrics';
 	import { L } from '$lib/stores/locale.svelte';
@@ -173,7 +174,7 @@
 	<ol class="mt-1 grid grid-cols-2 gap-x-6 sm:grid-cols-3">
 		{#each standing as person (person.id)}
 			<li class="flex justify-between gap-2 border-t py-1.5">
-				<span class="truncate">{person.emoji} {person.name}</span><b>{person.value}</b>
+				<span class="truncate"><Avatar name={person.name} emoji={person.emoji} /> {person.name}</span><b>{person.value}</b>
 			</li>
 		{/each}
 	</ol>

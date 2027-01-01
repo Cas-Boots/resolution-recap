@@ -83,6 +83,8 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 `src/lib/server/photos.ts` stores photo proof as files in `photos/` next to the database; `entries.photo` holds the file name. `entries.proof_status` is the tracker's verdict (NULL = not reviewed, `ok`, `rejected` with `proof_note`). A rejected or missing photo can be replaced through `POST /api/entries/<id>/photo`; the entry keeps counting. `/proof` shows all photos to the tracker only, because participants may not see each other's entries. The daily backup does **not** include these files; the tracker can download them as a zip on `/proof`. The browser compresses to below 300 KB because adapter-node rejects request bodies over 512 KB.
 
+Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
+
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry.

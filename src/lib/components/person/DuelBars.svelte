@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import { num } from './text';
 	import { L } from '$lib/stores/locale.svelte';
 
@@ -32,7 +33,7 @@
 	<div class="mt-2 space-y-2">
 		{#each sides as side}
 			<div class="grid grid-cols-[6.5rem_1fr_3.5rem] items-center gap-2">
-				<span class="truncate text-sm {side.wins ? 'font-bold text-gray-900' : 'text-gray-700'}">{side.emoji} {side.name}</span>
+				<span class="truncate text-sm {side.wins ? 'font-bold text-gray-900' : 'text-gray-700'}"><Avatar name={side.name} emoji={side.emoji} /> {side.name}</span>
 				<span class="block h-5 rounded-sm bg-gray-100">
 					<span class="block h-full rounded-sm {side.color}" style="width: {((side.score ?? 0) / max) * 100}%"></span>
 				</span>

@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { AllTimeStats, LegacyBadge } from '$lib/server/db';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
@@ -26,7 +27,7 @@
 			<li class="flex gap-3 p-4 sm:px-5 {first ? 'bg-gold-50' : ''}">
 				<span class="score w-6 shrink-0 pt-1.5 text-center text-lg text-gray-600">{i + 1}</span>
 				<div class="min-w-0 flex-1">
-					<p class="text-lg font-bold text-gray-900">{person.person_emoji} {person.person_name}</p>
+					<p class="text-lg font-bold text-gray-900"><Avatar name={person.person_name} emoji={person.person_emoji} /> {person.person_name}</p>
 					<p class="text-sm text-gray-700">
 						{Object.entries(person.by_metric)
 							.map(([metric, total]) => `${num(total)} ${unit(metric, total)}`)

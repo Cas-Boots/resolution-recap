@@ -1,4 +1,5 @@
 <script lang="ts">
+	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { goto, invalidate } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -388,7 +389,7 @@
 							aria-expanded={open}
 							class="flex-1 min-w-0 min-h-11 flex items-center gap-2 text-left rounded-lg"
 						>
-							<span class="text-2xl" aria-hidden="true">{person.emoji || '👤'}</span>
+							<span class="text-2xl"><Avatar name={person.name} emoji={person.emoji} /></span>
 							<span class="text-lg font-bold truncate">{person.name}</span>
 							{#if rank !== null}
 								<span class="rounded px-1.5 text-sm font-bold {rank === 1 ? 'bg-gold text-gold-ink' : 'bg-gray-100 text-gray-700'}">
