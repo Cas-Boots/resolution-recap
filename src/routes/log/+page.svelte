@@ -12,9 +12,7 @@
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
-	import { page } from '$app/state';
 	import AddLogin from '$lib/components/AddLogin.svelte';
-	import SwitchLogin from '$lib/components/SwitchLogin.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
 	import NotifyCard from '$lib/components/NotifyCard.svelte';
@@ -154,7 +152,6 @@
 {/snippet}
 
 <PageHeader title={data.person.name} person={data.person} subtitle={data.season && data.goal === null ? `${t.log.season} ${data.season.year}` : undefined}>
-	{#snippet actions()}<SwitchLogin logins={page.data.otherLogins} class="on-field" />{/snippet}
 	{#if data.season && data.goal !== null}
 		<p class="mt-3 flex items-center gap-x-3">
 			<span class="score text-5xl">{data.sportingCount}</span>

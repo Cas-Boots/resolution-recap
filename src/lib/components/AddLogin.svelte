@@ -35,8 +35,8 @@
 	<h2 class="text-lg font-bold">{self ? L('Beheer jij de groep?', 'Do you manage the group?') : L('Doe je zelf ook mee?', 'Do you take part too?')}</h2>
 	<p class="mt-1 text-gray-600">
 		{self
-			? L('Log er met je tracker- of beheer-PIN bij in. Daarna wissel je met één tik.', 'Log in with your tracker or admin PIN as well. After that you switch with one tap.')
-			: L('Log er met je eigen PIN bij in. Daarna wissel je met één tik. PIN onbekend? De tracker maakt bij Instellingen een nieuwe.', 'Log in with your own PIN as well. After that you switch with one tap. Don’t know it? The tracker makes a new one in Settings.')}
+			? L('Log er met je tracker- of beheer-PIN bij in. Daarna staat alles in één menu.', 'Log in with your tracker or admin PIN as well. After that everything is in one menu.')
+			: L('Log er met je eigen PIN bij in. Daarna staat alles in één menu. PIN onbekend? De tracker maakt bij Instellingen een nieuwe.', 'Log in with your own PIN as well. After that everything is in one menu. Don’t know it? The tracker makes a new one in Settings.')}
 	</p>
 	{#if open}
 		<form onsubmit={add} class="mt-4">

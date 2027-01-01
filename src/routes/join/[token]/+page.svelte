@@ -74,7 +74,7 @@
 				<p class="mt-3 rounded-lg bg-surface text-gray-900 px-3 py-2">
 					{data.role === 'participant'
 						? L('Op dit toestel is al iemand anders ingelogd. Die wordt hier uitgelogd.', 'Someone else is already logged in on this device. They will be logged out here.')
-						: L('Je blijft op dit toestel ook ingelogd om te beheren. Wisselen kan boven aan je eigen pagina.', 'You also stay logged in on this device to manage the group. Switch at the top of your own page.')}
+						: L('Je blijft op dit toestel ook ingelogd om te beheren. Die pagina’s staan in het menu.', 'You also stay logged in on this device to manage the group. Those pages are in the menu.')}
 				</p>
 			{/if}
 			<button type="button" disabled={busy} onclick={() => claim(person)} class="btn w-full h-14 mt-6 text-lg bg-gold text-gold-ink">

@@ -2,6 +2,9 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import UpdateBar from '$lib/components/UpdateBar.svelte';
+	import MainMenu from '$lib/components/MainMenu.svelte';
+	import { menuLinks } from '$lib/menuLinks';
+	import Menu from '@lucide/svelte/icons/menu';
 	import Navigation from '$lib/components/Navigation.svelte';
 	import { L, setServerLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
@@ -61,11 +64,9 @@
 			// Private mode: no dot then
 		}
 	});
+	let menu: MainMenu | undefined = $state();
 	const participantLinks = $derived([
-		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
-		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen },
-		{ href: `${base}/stand`, label: L('Stand', 'Standings'), dot: false },
-		{ href: `${base}/album`, label: 'Album', dot: false },
+		...menuLinks('participant').main.map(({ href, label }) => ({ href, label, dot: href === `${base}/feed` && data.latestFeedId > feedSeen })),
 		...(data.keepsBoardGames ? [{ href: `${base}/boardgames`, label: L('Spellen', 'Games'), dot: false }] : [])
 	]);
 
@@ -141,9 +142,15 @@
 							</a>
 						{/each}
 					</nav>
+					{#if data.otherLogins.length > 0}
+						<button type="button" onclick={() => menu?.open()} aria-haspopup="dialog" class="-mr-2 flex min-h-11 min-w-11 shrink-0 items-center justify-center gap-2 rounded-lg font-semibold hover:bg-white/15">
+							<Menu size={24} aria-hidden="true" /><span class="max-sm:sr-only">Menu</span>
+						</button>
+					{/if}
 				</div>
 				<UpdateBar />
 			</header>
+			{#if data.otherLogins.length > 0}<MainMenu bind:this={menu} {role} otherLogins={data.otherLogins} onLogout={handleLogout} />{/if}
 		{:else}
 			<Navigation {role} sportsToReview={data.sportsToReview} otherLogins={data.otherLogins} onLogout={handleLogout} />
 		{/if}
