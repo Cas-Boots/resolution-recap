@@ -5,13 +5,16 @@
 	import { translateMetric } from '$lib/i18n';
 	import { isCake, metricEmoji } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
-	import { canonicalSportTag, findSport, groupedSports, sportGroupNl, type SportEntry } from '$lib/sports';
+	import { canonicalSportTag, findSport, groupedSports, isListedSport, sportGroupNl, type SportEntry } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { createEntryWithOfflineFallback, getPendingEntriesCount, removeFromQueue } from '$lib/stores/offlineQueue.svelte';
+	import { photoIsDark } from '$lib/photo';
+	import NewSport from '$lib/components/NewSport.svelte';
 	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
 	import Plus from '@lucide/svelte/icons/plus';
+	import X from '@lucide/svelte/icons/x';
 	import type { PageData } from './$types';
 
 	let { data, year }: { data: PageData; year: number } = $props();
@@ -22,14 +25,15 @@
 	const pending = $derived(getPendingEntriesCount());
 
 	// --- What ---
-	/** A sport, or '' for a metric without sports such as cake */
+	/** `sport` is a known sport, the name of a new one, or '' for a metric without sports such as cake */
 	type Choice = { metricId: number; sport: string };
 	let choice = $state<Choice | null>(null);
+	let newSport: NewSport;
 
-	const sports = $derived(data.sportTiles.map((value) => findSport(value)!));
+	const sports = $derived(data.sportTiles.flatMap((value) => findSport(value) ?? []));
 	const others = $derived(data.metrics.filter((m) => m.id !== data.sportingMetricId));
 	const otherSport = $derived(
-		choice?.sport && !data.sportTiles.includes(choice.sport) ? findSport(choice.sport) : undefined
+		choice?.sport && !data.sportTiles.includes(choice.sport) ? { emoji: findSport(choice.sport)?.emoji ?? '🏅' } : null
 	);
 	const sportName = (s: SportEntry) => t.sports[s.translationKey] ?? s.englishLabel;
 	/** Without the part in brackets, which does not fit on a tile */
@@ -38,6 +42,7 @@
 		if (!choice) return '';
 		const sport = findSport(choice.sport);
 		if (sport) return shortName(sport);
+		if (choice.sport) return choice.sport;
 		const metric = data.metrics.find((m) => m.id === choice!.metricId);
 		if (!metric) return '';
 		return isCake(metric.name) ? L('Taart', 'Cake') : translateMetric(metric.name, getLocale(), metric.name_nl);
@@ -88,25 +93,38 @@
 	const already = $derived(
 		choice
 			? data.entries.filter(
-					(e) => e.entry_date === day && e.metric_id === choice!.metricId && (!choice!.sport || canonicalSportTag(e.tags ?? '') === choice!.sport)
+					(e) => e.entry_date === day && e.metric_id === choice!.metricId && (!choice!.sport || canonicalSportTag(e.tags ?? '') === canonicalSportTag(choice!.sport))
 				).length
 			: 0
 	);
 
+	const alreadyText = $derived(
+		L(`${choiceName} staat er op deze dag al ${already === 1 ? 'een keer' : `${already} keer`} in.`, `${choiceName} is already in ${already === 1 ? 'once' : `${already} times`} on this day.`)
+	);
+
 	// --- Photo ---
 	let photo = $state<string | null>(null);
+	let dark = $state(false);
 	let viewer: HTMLDialogElement | undefined = $state();
 
 	function onphoto(chosen: string, takenOn: string | null) {
 		photo = chosen;
 		error = '';
 		done = null;
-		viewer?.close();
+		dark = false;
+		void photoIsDark(chosen).then((isDark) => (dark = isDark));
+		// Show it large right away: this photo is the proof
+		if (!viewer?.open) viewer?.showModal();
 		if (takenOn && !dayChosen && takenOn !== day && inSeason(takenOn)) {
 			day = takenOn;
 			dayFromPhoto = true;
 		}
 	}
+	const proofTip = $derived.by(() => {
+		const metric = data.metrics.find((m) => m.id === choice?.metricId);
+		if (metric && isCake(metric.name)) return L('Zet je taart erop.', 'Get your cake in it.');
+		return L('Laat zien wat je doet of waar je bent.', 'Show what you do or where you are.');
+	});
 	const onfail = () => {
 		viewer?.close();
 		error = t.log.photoFailed;
@@ -141,6 +159,7 @@
 			error = t.log.saveFailed;
 		} finally {
 			busy = false;
+			viewer?.close();
 		}
 	}
 
@@ -225,17 +244,22 @@
 				<div class="tile other" class:on={otherSport}>
 					{#if otherSport}
 						<span class="emoji" aria-hidden="true">{otherSport.emoji}</span>
-						<span class="name" aria-hidden="true">{shortName(otherSport)}</span>
+						<span class="name" aria-hidden="true">{choiceName}</span>
 					{:else}
 						<Plus size={28} aria-hidden="true" />
 						<span class="name" aria-hidden="true">{L('Andere sport', 'Other sport')}</span>
 					{/if}
 					<select
 						aria-label={L('Andere sport', 'Other sport')}
-						value={otherSport?.value ?? ''}
-						onchange={(e) => e.currentTarget.value && choose(data.sportingMetricId!, e.currentTarget.value)}
+						value={otherSport && isListedSport(choice!.sport) ? choice!.sport : ''}
+						onchange={(e) => {
+							if (e.currentTarget.value !== '+new') return choose(data.sportingMetricId!, e.currentTarget.value);
+							e.currentTarget.value = '';
+							newSport.open();
+						}}
 					>
 						<option value="" disabled>{L('Kies een sport', 'Choose a sport')}</option>
+						<option value="+new">{L('+ Staat er niet bij', '+ Not in the list')}</option>
 						{#each groupedSports() as group}
 							<optgroup label={L(sportGroupNl(group.label), group.label)}>
 								{#each group.sports as s}<option value={s.value}>{s.emoji} {sportName(s)}</option>{/each}
@@ -305,7 +329,7 @@
 				</div>
 				{#if done.queueId}<p class="-mt-2 mb-2 text-gray-700">{L('Wordt verstuurd zodra je internet hebt.', 'Will be sent once you are online.')}</p>{/if}
 			{:else if already > 0}
-				<p class="mb-2 text-gray-700">{L(`${choiceName} staat er op deze dag al ${already === 1 ? 'een keer' : `${already} keer`} in.`, `${choiceName} is already in ${already === 1 ? 'once' : `${already} times`} on this day.`)}</p>
+				<p class="mb-2 text-gray-700">{alreadyText}</p>
 			{:else if pending > 0}
 				<p class="mb-2 text-gray-700">{pending} {t.log.waiting}</p>
 			{/if}
@@ -313,6 +337,12 @@
 		{#if error}<p role="alert" class="mb-2 font-medium text-danger-700">{error}</p>{/if}
 
 		{#if needsPhoto && !photo}
+			{#if !done}
+				<p class="tip mb-2">
+					<strong class="block">{L('Bewijsfoto', 'Photo proof')}</strong>
+					<span class="text-gray-700">{proofTip}</span>
+				</p>
+			{/if}
 			<PhotoButtons {onphoto} {onfail} primary />
 		{:else}
 			<div class="flex gap-3">
@@ -325,7 +355,7 @@
 					{#if busy}
 						{L('Opslaan…', 'Saving…')}
 					{:else if choice}
-						<span class="truncate">{choiceName} {L('loggen', 'log')}{day === today ? '' : `, ${dayName.toLowerCase()}`}</span>
+						<span class="truncate">{L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`)}{day === today ? '' : `, ${dayName.toLowerCase()}`}</span>
 					{:else}
 						{L('Tik aan wat je deed', 'Tap what you did')}
 					{/if}
@@ -335,12 +365,30 @@
 	</div>
 </section>
 
-<dialog bind:this={viewer} onclick={(e) => e.target === viewer && viewer.close()} aria-label={L('Je foto', 'Your photo')} class="m-auto w-[min(32rem,calc(100%-2rem))] rounded-xl bg-surface p-4 text-gray-800 backdrop:bg-black/70">
-	{#if photo}<img src="data:image/jpeg;base64,{photo}" alt={L('Gekozen foto', 'Chosen photo')} class="mb-3 max-h-[60dvh] w-full rounded-lg object-contain" />{/if}
-	<PhotoButtons {onphoto} {onfail} />
-	<!-- svelte-ignore a11y_autofocus -->
-	<button type="button" autofocus onclick={() => viewer?.close()} class="btn btn-solid mt-2 h-14 w-full">{L('Deze foto houden', 'Keep this photo')}</button>
+<dialog bind:this={viewer} aria-labelledby="proof-title" class="proof bg-surface text-gray-800">
+	<div class="flex items-center gap-2 py-2 pl-4 pr-2">
+		<h2 id="proof-title" class="min-w-0 flex-1 truncate text-lg font-extrabold">{choice ? `${choiceName}, ${dayName.toLowerCase()}` : L('Je bewijsfoto', 'Your photo proof')}</h2>
+		<button type="button" onclick={() => viewer?.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-gray-100"><X size={24} aria-hidden="true" /></button>
+	</div>
+	<div class="stage">
+		{#if photo}<img src="data:image/jpeg;base64,{photo}" alt={L('Je bewijsfoto', 'Your photo proof')} />{/if}
+	</div>
+	<div class="safe-area-bottom space-y-3 p-4">
+		{#if dark}
+			<p role="status" class="font-semibold text-danger-700">{L('De foto is erg donker. Maak liever een nieuwe.', 'This photo is very dark. Better take a new one.')}</p>
+		{:else}
+			{#if already > 0}<p class="font-semibold">{alreadyText}</p>{/if}
+			<p class="text-gray-700">{L('Is goed te zien wat je deed?', 'Can you see clearly what you did?')}{#if dayFromPhoto}{' '}{L('De dag komt uit de foto.', 'The day comes from the photo.')}{/if}</p>
+		{/if}
+		<!-- svelte-ignore a11y_autofocus -->
+		<button type="button" autofocus disabled={busy} onclick={() => (choice ? save() : viewer?.close())} class="btn btn-solid h-14 w-full text-lg">
+			<span class="truncate">{busy ? L('Opslaan…', 'Saving…') : choice ? L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`) : L('Gebruik deze foto', 'Use this photo')}</span>
+		</button>
+		<PhotoButtons {onphoto} {onfail} again />
+	</div>
 </dialog>
+
+<NewSport bind:this={newSport} onchoose={(sport) => choose(data.sportingMetricId!, sport)} />
 
 <style>
 	.tile {
@@ -426,6 +474,51 @@
 	.day:focus-within {
 		outline: 3px solid var(--color-gold);
 		outline-offset: 2px;
+	}
+	.proof {
+		width: min(34rem, 100%);
+		max-width: none;
+		max-height: 100dvh;
+		margin: auto;
+	}
+	.proof[open] {
+		display: flex;
+		flex-direction: column;
+	}
+	.proof::backdrop {
+		background: rgb(5 20 14 / 0.75);
+	}
+	/* The whole photo, as large as the screen allows */
+	.stage {
+		display: grid;
+		flex: 1;
+		min-height: 0;
+		background: #0c1712;
+	}
+	.stage img {
+		width: 100%;
+		height: 100%;
+		min-height: 0;
+		max-height: 70dvh;
+		object-fit: contain;
+	}
+	@media (max-width: 639px) {
+		.proof {
+			height: 100dvh;
+		}
+		.stage img {
+			max-height: none;
+		}
+	}
+	@media (min-width: 640px) {
+		.proof {
+			border-radius: 0.75rem;
+		}
+	}
+	@media (max-height: 619px) {
+		.tip {
+			display: none;
+		}
 	}
 	.bar {
 		position: sticky;

@@ -17,6 +17,7 @@
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import List from '@lucide/svelte/icons/list';
 	import Users from '@lucide/svelte/icons/users';
+	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import LogOut from '@lucide/svelte/icons/log-out';
 	import Sun from '@lucide/svelte/icons/sun';
 	import Moon from '@lucide/svelte/icons/moon';
@@ -27,9 +28,13 @@
 		onLogout: () => void;
 		/** Photos the tracker still has to look at */
 		proofToReview?: number;
+		/** New sports the admin still has to sort out */
+		sportsToReview?: number;
 	}
 
-	let { role, onLogout, proofToReview = 0 }: Props = $props();
+	type Link = { href: string; label: string; icon: typeof House; badge?: number };
+
+	let { role, onLogout, proofToReview = 0, sportsToReview = 0 }: Props = $props();
 
 	const t = $derived(getT());
 	let darkMode = $state(false);
@@ -50,14 +55,14 @@
 		}
 	}
 
-	const primaryLinks = $derived([
+	const primaryLinks = $derived<Link[]>([
 		{ href: `${base}/`, label: t.nav.home, icon: House },
 		{ href: `${base}/add`, label: t.nav.add, icon: Plus },
 		{ href: `${base}/stats`, label: L('Stand', 'Stats'), icon: Trophy },
 		{ href: `${base}/history`, label: L('Historie', 'History'), icon: History }
 	]);
 
-	const secondaryLinks = $derived<{ href: string; label: string; icon: typeof House; badge?: number }[]>([
+	const secondaryLinks = $derived<Link[]>([
 		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera, badge: proofToReview },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
@@ -66,10 +71,11 @@
 		{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }
 	]);
 
-	const adminLinks = $derived([
+	const adminLinks = $derived<Link[]>([
 		{ href: `${base}/admin`, label: L('Seizoenen', 'Seasons'), icon: CalendarDays },
 		{ href: `${base}/admin/entries`, label: L('Logs', 'Entries'), icon: List },
 		{ href: `${base}/admin/people`, label: L('Mensen', 'People'), icon: Users },
+		{ href: `${base}/admin/sports`, label: L('Sporten', 'Sports'), icon: Dumbbell, badge: sportsToReview },
 		{ href: `${base}/admin/export`, label: L('Back-up', 'Backup'), icon: FileDown }
 	]);
 
@@ -117,7 +123,7 @@
 <nav aria-label={L('Hoofdmenu', 'Main menu')} class="hidden lg:block sticky top-0 z-40 bg-field text-white border-b border-white/20 print:hidden">
 	<div class="max-w-6xl mx-auto px-6 flex items-center h-14 gap-1">
 		<a href={mainLinks[0].href} class="font-extrabold text-xl mr-4">Recap</a>
-		{#each [...mainLinks.map((l) => ({ ...l, badge: 0 })), ...moreLinks] as link}
+		{#each [...mainLinks, ...moreLinks] as link}
 			<a
 				href={link.href}
 				aria-current={isActive(link.href) ? 'page' : undefined}
@@ -147,7 +153,10 @@
 				aria-current={isActive(link.href) ? 'page' : undefined}
 				class="flex-1 min-w-0 flex flex-col items-center justify-center gap-1 {isActive(link.href) ? 'text-brand-600 font-bold' : 'text-gray-600 font-medium'}"
 			>
-				<Icon size={24} strokeWidth={isActive(link.href) ? 2.5 : 1.9} aria-hidden="true" />
+				<span class="relative">
+					<Icon size={24} strokeWidth={isActive(link.href) ? 2.5 : 1.9} aria-hidden="true" />
+					{@render count(link.badge, 'absolute -top-1.5 left-3.5')}
+				</span>
 				<span class="text-xs">{link.label}</span>
 			</a>
 		{/each}

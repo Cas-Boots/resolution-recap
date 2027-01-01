@@ -59,3 +59,18 @@ export async function photoDate(file: File): Promise<string | null> {
 	}
 	return null;
 }
+
+/** True when hardly anything can be seen on the photo (base64 JPEG). */
+export async function photoIsDark(photo: string): Promise<boolean> {
+	const image = new Image();
+	image.src = `data:image/jpeg;base64,${photo}`;
+	await image.decode();
+	const canvas = document.createElement('canvas');
+	canvas.width = canvas.height = 32;
+	const context = canvas.getContext('2d')!;
+	context.drawImage(image, 0, 0, 32, 32);
+	const { data } = context.getImageData(0, 0, 32, 32);
+	let light = 0;
+	for (let i = 0; i < data.length; i += 4) light += data[i] * 0.3 + data[i + 1] * 0.59 + data[i + 2] * 0.11;
+	return light / 1024 < 28;
+}

@@ -10,8 +10,10 @@
 		onfail: () => void;
 		/** Solid camera button: taking a photo is the next step */
 		primary?: boolean;
+		/** There is a photo already: offer another one */
+		again?: boolean;
 	}
-	let { onphoto, onfail, primary = false }: Props = $props();
+	let { onphoto, onfail, primary = false, again = false }: Props = $props();
 
 	let busy = $state(false);
 
@@ -36,12 +38,12 @@
 <div class="flex gap-2" aria-busy={busy}>
 	<label class="pick btn {primary ? 'btn-solid' : 'btn-quiet'} flex-[3]">
 		<Camera size={22} aria-hidden="true" class="shrink-0" />
-		{busy ? L('Even wachten…', 'One moment…') : L('Maak foto', 'Take photo')}
+		{busy ? L('Even wachten…', 'One moment…') : again ? L('Opnieuw', 'Retake') : L('Maak foto', 'Take photo')}
 		<input type="file" accept="image/*" capture="environment" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 	<label class="pick btn btn-quiet flex-[2]">
 		<Images size={22} aria-hidden="true" class="shrink-0" />
-		{L('Kies foto', 'Choose photo')}
+		{again ? L('Andere foto', 'Other photo') : L('Kies foto', 'Choose photo')}
 		<input type="file" accept="image/*" class="sr-only" onchange={pick} disabled={busy} />
 	</label>
 </div>

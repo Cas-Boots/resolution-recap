@@ -20,6 +20,7 @@
 		<img src="data:image/jpeg;base64,{photo}" alt={L('Gekozen foto', 'Chosen photo')} class="mb-2 w-full max-h-56 object-cover rounded-lg" />
 	{/if}
 	<PhotoButtons
+		again={!!photo}
 		onphoto={(chosen) => {
 			photo = chosen;
 			failed = false;

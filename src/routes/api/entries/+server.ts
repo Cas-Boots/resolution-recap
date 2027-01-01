@@ -17,7 +17,8 @@ import {
 	getGoal,
 	getAllMetrics,
 	checkAndUnlockAchievements,
-	ACHIEVEMENTS
+	ACHIEVEMENTS,
+	resolveSportTag
 } from '$lib/server/db';
 import { checkAuth } from '$lib/server/handlers';
 import { decodePhoto, removePhoto, savePhoto } from '$lib/server/photos';
@@ -53,12 +54,14 @@ function parseTagList(rawTags: unknown): string[] {
 		.filter(Boolean);
 }
 
+function isSporting(metricId: number): boolean {
+	return getAllMetrics().find((m) => m.id === metricId)?.name.toLowerCase() === 'sporting';
+}
+
 function normalizeSingleSportTag(metricId: number, rawTags: unknown): { ok: true; tags: string | null } | { ok: false; error: string } {
-	const metric = getAllMetrics().find((item) => item.id === metricId);
-	const isSporting = (metric?.name || '').toLowerCase() === 'sporting';
 	const parsedTags = parseTagList(rawTags);
 
-	if (!isSporting) {
+	if (!isSporting(metricId)) {
 		return { ok: true, tags: parsedTags.length > 0 ? parsedTags.join(',') : null };
 	}
 
@@ -156,10 +159,14 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 		return json({ error: 'A photo is required as proof' }, { status: 400 });
 	}
 
+	// Last check, because this may add a new sport
+	const sportTag = isSporting(metricId) && normalized.tags ? resolveSportTag(normalized.tags) : normalized.tags;
+	if (isSporting(metricId) && !sportTag) return json({ error: 'This cannot be the name of a sport' }, { status: 400 });
+
 	const photoName = photoBytes ? savePhoto(photoBytes) : undefined;
 	let entry;
 	try {
-		entry = createEntry(season.id, personId, metricId, entryDate, notes, normalized.tags || undefined, photoName, locals.personId);
+		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoName, locals.personId);
 	} catch (e) {
 		if (photoName) removePhoto(photoName);
 		throw e;
@@ -184,7 +191,10 @@ export const PUT: RequestHandler = async ({ request, locals }) => {
 		return json({ error: normalized.error }, { status: 400 });
 	}
 
-	updateEntry(id, personId, metricId, entryDate, locals.role === 'admin' ? 'admin' : 'tracker', normalized.tags);
+	const sportTag = isSporting(metricId) && normalized.tags ? resolveSportTag(normalized.tags) : normalized.tags;
+	if (isSporting(metricId) && !sportTag) return json({ error: 'This cannot be the name of a sport' }, { status: 400 });
+
+	updateEntry(id, personId, metricId, entryDate, locals.role === 'admin' ? 'admin' : 'tracker', sportTag);
 	return json({ success: true });
 };
 

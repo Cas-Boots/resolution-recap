@@ -1,4 +1,5 @@
-import { SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag } from '$lib/sports';
+import { translations } from '$lib/i18n';
+import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, findSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
 import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
 import path from 'path';
@@ -47,6 +48,7 @@ function getDb(): DatabaseType {
 		// Seed data if needed
 		seedDatabase(_db, dbPath);
 		startSeason2027(_db);
+		loadCustomSports(_db);
 		
 		console.log('✅ Database initialized successfully');
 
@@ -251,6 +253,19 @@ function initializeSchema(database: DatabaseType) {
 			UNIQUE(season_id, person_id, achievement_key)
 		);
 		CREATE INDEX IF NOT EXISTS idx_achievements_person ON achievements(person_id);
+	`);
+
+	// Sports people typed in themselves. `value` is the tag on the entries.
+	database.exec(`
+		CREATE TABLE IF NOT EXISTS custom_sports (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			value TEXT NOT NULL UNIQUE,
+			name TEXT NOT NULL,
+			emoji TEXT,
+			status TEXT NOT NULL DEFAULT 'new',
+			merged_into TEXT,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
 	`);
 
 	database.exec(`
@@ -1160,6 +1175,7 @@ export function exportAllData() {
 		goals: db.prepare('SELECT * FROM goals').all(),
 		achievements: db.prepare('SELECT * FROM achievements').all(),
 		countries_visited: db.prepare('SELECT * FROM countries_visited').all(),
+		custom_sports: db.prepare('SELECT * FROM custom_sports').all(),
 		exportedAt: new Date().toISOString()
 	};
 }
@@ -1173,6 +1189,7 @@ export interface ImportData {
 	goals?: Array<{ id: number; season_id: number; person_id: number; metric_id: number; target: number; created_at: string; updated_at: string }>;
 	achievements?: Array<{ id: number; season_id: number; person_id: number; achievement_key: string; unlocked_at: string }>;
 	countries_visited?: Array<{ id: number; season_id: number; person_id: number; country_code: string; country_name: string; visited_at: string }>;
+	custom_sports?: Array<{ id: number; value: string; name: string; emoji: string | null; status: string; merged_into: string | null; created_at: string }>;
 	exportSchemaVersion?: number;
 	exportedAt?: string;
 }
@@ -1191,6 +1208,7 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			db.exec('DELETE FROM goals');
 			db.exec('DELETE FROM achievements');
 			db.exec('DELETE FROM countries_visited');
+			db.exec('DELETE FROM custom_sports');
 			db.exec('DELETE FROM metrics');
 			db.exec('DELETE FROM people');
 			db.exec('DELETE FROM seasons');
@@ -1325,6 +1343,16 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			}
 		}
 
+		for (const sport of data.custom_sports ?? []) {
+			try {
+				db.prepare('INSERT OR REPLACE INTO custom_sports (id, value, name, emoji, status, merged_into, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+					.run(sport.id, sport.value, sport.name, sport.emoji, sport.status, sport.merged_into, sport.created_at);
+				imported.custom_sports = (imported.custom_sports || 0) + 1;
+			} catch (e) {
+				errors.push(`Sport ${sport.name}: ${(e as Error).message}`);
+			}
+		}
+
 		// A PIN belongs to a person id; drop it if that id now is somebody else
 		const namesAfter = new Map(getAllPeople().map((p) => [p.id, p.name]));
 		for (const person of peopleBefore) {
@@ -1332,10 +1360,92 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		}
 
 		})();
+		loadCustomSports();
 		return { success: true, imported, errors };
 	} catch (e) {
 		return { success: false, imported, errors: [...errors, (e as Error).message] };
 	}
+}
+
+// Sports people add themselves: they can log with a new sport right away, the admin sorts it out later
+function loadCustomSports(database: DatabaseType = db): void {
+	setCustomSports(database.prepare(`SELECT value, name, emoji, status FROM custom_sports WHERE status != 'merged' ORDER BY name`).all() as CustomSport[]);
+}
+
+/** Custom sports for the browser. A participant gets the approved ones and their own, as new ones tell what others did. */
+export function getCustomSports(personId?: number): CustomSport[] {
+	return db.prepare(`
+		SELECT value, name, emoji, status FROM custom_sports c
+		WHERE status = 'approved' OR (status = 'new' AND (@person IS NULL OR EXISTS (
+			SELECT 1 FROM entries e WHERE e.person_id = @person AND lower(e.tags) = c.value
+		)))
+		ORDER BY name
+	`).all({ person: personId ?? null }) as CustomSport[];
+}
+
+/** The tag to store for a sport as it was chosen or typed; adds it when it is new. Null when it cannot be a sport. */
+export function resolveSportTag(raw: string): string | null {
+	const tag = canonicalSportTag(raw);
+	if (findSport(tag) || LEGACY_SPORT_DISPLAY[tag]) return tag;
+
+	// "Hardlopen" is not new, it is the Dutch name of a sport we already have
+	const known = SPORTS.find((s) => [translations.nl, translations.en].some((t) => t.sports[s.translationKey].toLowerCase() === tag));
+	if (known) return known.value;
+	const renamed = allSports().find((s) => s.englishLabel.toLowerCase() === tag);
+	if (renamed) return renamed.value;
+
+	const name = parseSportName(raw);
+	if (!name) return null;
+	const value = name.toLowerCase();
+	const merged = db.prepare(`SELECT merged_into FROM custom_sports WHERE value = ? AND status = 'merged'`).get(value) as { merged_into: string } | undefined;
+	if (merged) return merged.merged_into;
+	db.prepare('INSERT OR IGNORE INTO custom_sports (value, name) VALUES (?, ?)').run(value, name);
+	loadCustomSports();
+	return value;
+}
+
+export interface CustomSportUse extends CustomSport {
+	id: number;
+	count: number;
+	people: string | null;
+	last_date: string | null;
+}
+
+/** All custom sports with who used them, new ones first. New ones without entries (undone) are left out. */
+export function getCustomSportsWithUse(): CustomSportUse[] {
+	return db.prepare(`
+		SELECT c.id, c.value, c.name, c.emoji, c.status, COUNT(e.id) AS count, group_concat(DISTINCT p.name) AS people, MAX(e.entry_date) AS last_date
+		FROM custom_sports c
+		LEFT JOIN entries e ON lower(e.tags) = c.value AND e.deleted_at IS NULL
+		LEFT JOIN people p ON p.id = e.person_id
+		WHERE c.status != 'merged'
+		GROUP BY c.id
+		HAVING c.status = 'approved' OR count > 0
+		ORDER BY c.status = 'approved', c.name
+	`).all() as CustomSportUse[];
+}
+
+export function approveCustomSport(id: number, name: string, emoji: string): boolean {
+	const changed = db.prepare(`UPDATE custom_sports SET name = ?, emoji = ?, status = 'approved' WHERE id = ? AND status != 'merged'`).run(name, emoji, id).changes;
+	loadCustomSports();
+	return changed > 0;
+}
+
+/** Moves all entries of a custom sport to another sport. Typing the old name again leads there as well. */
+export function mergeCustomSport(id: number, into: string): boolean {
+	const sport = db.prepare(`SELECT value FROM custom_sports WHERE id = ? AND status != 'merged'`).get(id) as { value: string } | undefined;
+	if (!sport || sport.value === into) return false;
+	db.transaction(() => {
+		const entries = db.prepare('SELECT id, tags FROM entries WHERE lower(tags) = ?').all(sport.value) as { id: number; tags: string }[];
+		for (const entry of entries) {
+			db.prepare('UPDATE entries SET tags = ? WHERE id = ?').run(into, entry.id);
+			logAudit(entry.id, 'update', 'admin', { tags: entry.tags }, { tags: into });
+		}
+		db.prepare(`UPDATE custom_sports SET merged_into = ? WHERE merged_into = ?`).run(into, sport.value);
+		db.prepare(`UPDATE custom_sports SET status = 'merged', merged_into = ? WHERE id = ?`).run(into, id);
+	})();
+	loadCustomSports();
+	return true;
 }
 
 // PIN hashing helpers (scrypt — zero extra dependencies)
@@ -2478,7 +2588,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 	
 	// Build sport emoji/display-name maps from the shared source of truth
 	const sportEmojis: Record<string, string> = {
-		...Object.fromEntries(SPORTS.map(s => [s.value, s.emoji])),
+		...Object.fromEntries(allSports().map(s => [s.value, s.emoji])),
 		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
 			const sport = SPORTS.find(s => s.value === canonical);
 			return [alias, sport?.emoji ?? '🏃'];
@@ -2487,7 +2597,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 	};
 
 	const sportDisplayNames: Record<string, string> = {
-		...Object.fromEntries(SPORTS.map(s => [s.value, s.englishLabel])),
+		...Object.fromEntries(allSports().map(s => [s.value, s.englishLabel])),
 		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
 			const sport = SPORTS.find(s => s.value === canonical);
 			return [alias, sport?.englishLabel ?? alias];

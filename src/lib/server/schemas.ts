@@ -68,6 +68,16 @@ export const ProofReviewSchema = v.object({
 	note: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(200)))
 });
 
+export const SportReviewSchema = v.variant('action', [
+	v.object({
+		action: v.literal('approve'),
+		id: v.pipe(v.number(), v.integer()),
+		name: v.string(),
+		emoji: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(12))
+	}),
+	v.object({ action: v.literal('merge'), id: v.pipe(v.number(), v.integer()), into: v.string() })
+]);
+
 export const CountryCreateSchema = v.object({
 	personId: v.pipe(v.number(), v.integer()),
 	countryCode: v.pipe(v.string(), v.length(2)),
