@@ -10,7 +10,8 @@
 	} from '$lib/stores/offlineQueue.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { canonicalSportTag, findSport } from '$lib/sports';
-	import { MAX_GOAL, parseGoal } from '$lib/seasonRules';
+	import { goalChance } from '$lib/forecast';
+	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '$lib/seasonRules';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tally from '$lib/components/Tally.svelte';
@@ -31,6 +32,15 @@
 
 	let goalInput = $state('');
 	const newGoal = $derived(parseGoal(goalInput));
+	/** What last year says about the goal that is typed in. Without an own last year there is nothing to say. */
+	const goalAdvice = $derived.by(() => {
+		if (!newGoal || !data.previous || !data.season) return '';
+		const { year } = data.previous;
+		const chance = Math.round(goalChance({ count: data.sportingCount, dayOfYear: seasonDayOfYear(data.season.year), year: data.season.year, usual: data.usual }, newGoal) * 100);
+		if (chance > 90) return L(`Sport je zoals in ${year}, dan haal je dit bijna zeker. Durf je hoger?`, `If you go on like in ${year}, you will almost certainly make this. Dare to aim higher?`);
+		if (chance < 20) return L(`Dat is een flinke stap vanaf ${year}. Het kan, als je vaker gaat dan toen.`, `That is a big step up from ${year}. You can do it if you go more often than you did then.`);
+		return L(`Sport je zoals in ${year}, dan is de kans ${chance}% dat je dit haalt.`, `If you go on like in ${year}, your chance to make this is ${chance}%.`);
+	});
 	let editingGoal = $state(false);
 	let showAll = $state(false);
 	let busy = $state(false);
@@ -144,6 +154,7 @@
 				{L('Dat is gemiddeld', 'That is about')}
 				{(newGoal / 52).toLocaleString(getDateLocale(), { maximumFractionDigits: 1 })}
 				{L('keer per week.', 'times a week.')}
+				{goalAdvice}
 			</p>
 		{/if}
 		</div>

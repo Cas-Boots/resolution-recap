@@ -67,32 +67,39 @@
 
 	const types = $derived(profiles(film.logs, film.people.length, film.year, film.days));
 	const alike = $derived(mostAlike(film.logs, film.people.length, film.year, film.days));
-	/** A title and what it is based on */
-	function typeOf(p: Profile): [string, string] {
-		const part = `${Math.round(p.value * 100)}%`;
+	/** In another order than the portraits, so the order does not give it away */
+	const riddles = $derived([...types].sort((a, b) => a.trait.localeCompare(b.trait)));
+	/** A title, what it is based on and how the others compare */
+	function typeOf(p: Profile): [string, string, string] {
+		const percent = (n: number) => `${Math.round(n * 100)}%`;
+		const part = percent(p.value);
+		const rest = L(`de rest ${percent(p.others)}`, `the others ${percent(p.others)}`);
+		const average = p.others.toLocaleString(getDateLocale(), { maximumFractionDigits: p.others < 10 ? 1 : 0 });
+		const restCount = L(`de rest gemiddeld ${average}`, `the others ${average} on average`);
 		const day = new Intl.DateTimeFormat(getDateLocale(), { weekday: 'long' }).format(new Date(2023, 0, 1 + p.weekday)); // 1 January 2023 was a Sunday
 		switch (p.trait) {
-			case 'weekend': return [L('De weekendstrijder', 'The weekend warrior'), L(`${part} in het weekend`, `${part} at the weekend`)];
-			case 'weekday': return [L(`De ${day}sporter`, `The ${day} regular`), L(`${part} op ${day}`, `${part} on ${day}`)];
-			case 'january': return [L('De goede voornemens', 'The New Year’s resolution'), L(`${part} in januari`, `${part} in January`)];
-			case 'summer': return [L('De zomersporter', 'The summer athlete'), L(`${part} in juni, juli en augustus`, `${part} in June, July and August`)];
-			case 'finish': return [L('De eindsprinter', 'The strong finisher'), L(`${part} in de laatste twee maanden`, `${part} in the last two months`)];
-			case 'steady': return [L('De metronoom', 'The metronome'), L(`Sportte in ${part} van de weken`, `Worked out in ${part} of the weeks`)];
-			case 'variety': return [L('De duizendpoot', 'The all-rounder'), L(`${p.value} verschillende sporten`, `${p.value} different ${p.value === 1 ? 'sport' : 'sports'}`)];
-			case 'specialist': return [L('De specialist', 'The specialist'), `${part} ${sportName(p.sport)}`];
-			case 'cake': return [L('De taartliefhebber', 'The cake lover'), L(`${part} van alles was taart`, `${part} of everything was cake`)];
-			case 'double': return [L('De dubbelganger', 'The double shifter'), L(`${p.value} ${p.value === 1 ? 'dag' : 'dagen'} met meer dan één keer sport`, `More than one workout on ${p.value} ${p.value === 1 ? 'day' : 'days'}`)];
+			case 'weekend': return [L('De weekendstrijder', 'The weekend warrior'), L(`${part} in het weekend`, `${part} at the weekend`), rest];
+			case 'weekday': return [L(`De ${day}sporter`, `The ${day} regular`), L(`${part} op ${day}`, `${part} on ${day}`), rest];
+			case 'january': return [L('De goede voornemens', 'The New Year’s resolution'), L(`${part} in januari`, `${part} in January`), rest];
+			case 'summer': return [L('De zomersporter', 'The summer athlete'), L(`${part} in de zomer`, `${part} in summer`), rest];
+			case 'finish': return [L('De eindsprinter', 'The strong finisher'), L(`${part} in november en december`, `${part} in November and December`), rest];
+			case 'steady': return [L('De metronoom', 'The metronome'), L(`Sportte in ${part} van de weken`, `Worked out in ${part} of the weeks`), rest];
+			case 'variety': return [L('De duizendpoot', 'The all-rounder'), L(`${p.value} verschillende sporten`, `${p.value} different ${p.value === 1 ? 'sport' : 'sports'}`), restCount];
+			case 'specialist': return [L('De specialist', 'The specialist'), `${part} ${sportName(p.sport)}`, rest];
+			case 'cake': return [L('De taartliefhebber', 'The cake lover'), L(`${part} van alles was taart`, `${part} of everything was cake`), rest];
+			case 'double': return [L('De dubbelganger', 'The double shifter'), L(`${p.value} ${p.value === 1 ? 'dag' : 'dagen'} met meer dan één keer sport`, `More than one workout on ${p.value} ${p.value === 1 ? 'day' : 'days'}`), restCount];
+			case 'allround': return [L('De stille kracht', 'The quiet force'), L(`${p.value} keer gesport`, `${p.value} workouts`), restCount];
 		}
 	}
 
-	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'types' | 'end' } | { kind: 'portrait' | 'moment'; number: number };
+	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'guess' | 'types' | 'end' } | { kind: 'portrait' | 'moment'; number: number };
 	const scenes = $derived<Scene[]>([
 		{ kind: 'start' },
 		{ kind: 'race' },
 		{ kind: 'grid' },
 		{ kind: 'sports' },
 		...(goals.length > 0 ? [{ kind: 'goals' as const }] : []),
-		...(types.length > 0 ? [{ kind: 'types' as const }] : []),
+		...(types.length > 0 ? [{ kind: 'guess' as const }, { kind: 'types' as const }] : []),
 		...moments.map((_, number) => ({ kind: 'moment' as const, number })),
 		...portraits.map((_, number) => ({ kind: 'portrait' as const, number })),
 		{ kind: 'end' }
@@ -198,19 +205,23 @@
 						</ol>
 						{#if goals.some((g) => g.part > 1)}<p class="note">{L('Het streepje in een gouden balk is het doel.', 'The notch in a golden bar is the goal.')}</p>{/if}
 					</div>
-				{:else if scene.kind === 'types'}
+				{:else if scene.kind === 'guess' || scene.kind === 'types'}
+					{@const open = scene.kind === 'types'}
 					<div class="chart">
-						<h2 class="score title">{L('Wat voor sporter ben jij?', 'What kind of athlete are you?')}</h2>
-						<ul class="types" style="--n: {types.length}">
-							{#each types as p, i}
-								{@const [title, why] = typeOf(p)}
-								<li style="--i: {i}">
-									<Avatar name={film.people[p.person].name} emoji={film.people[p.person].emoji} size="2.4em" />
-									<span><small>{film.people[p.person].name}</small><strong>{title}</strong><small>{why}</small></span>
+						<h2 class="score title">{open ? L('Dit zijn we!', 'This is us!') : L('Wie is wie?', 'Who is who?')}</h2>
+						<ul class="types">
+							{#each riddles as p, i (p.person)}
+								{@const [title, why, rest] = typeOf(p)}
+								{@const person = film.people[p.person]}
+								<li style="--i: {i}" class:open>
+									<span class="face">{#if open}<Avatar name={person.name} emoji={person.emoji} size="2.2em" />{:else}<span class="score" aria-hidden="true">?</span>{/if}</span>
+									<span><strong>{title}{#if open}: {person.name}{/if}</strong><small>{why}, {rest}</small></span>
 								</li>
 							{/each}
 						</ul>
-						{#if alike}
+						{#if !open}
+							<p class="lead alike">{L('Raad eerst, dan pas verder.', 'Guess first, then continue.')}</p>
+						{:else if alike}
 							{@const [a, b] = alike.pair.map((i) => film.people[i].name)}
 							<p class="lead alike">{L(`${a} en ${b} lijken het meest op elkaar`, `${a} and ${b} are most alike`)}{#if alike.sport}: {L('allebei vaak', 'both often')} {sportName(alike.sport)}{/if}.</p>
 						{/if}
@@ -445,13 +456,29 @@
 		gap: 0.7em;
 		animation: appear 0.5s calc(var(--i) * 0.35s) backwards;
 	}
+	/* The titles were already there; only the faces are new, one after the other */
+	.types .open {
+		animation: none;
+	}
+	.open .face {
+		animation: appear 0.4s calc(var(--i) * 0.15s) backwards;
+	}
+	.face {
+		display: grid;
+		flex: none;
+		place-items: center;
+		width: 2.2em;
+		height: 2.2em;
+		border-radius: 50%;
+		background: rgb(255 255 255 / 0.14);
+	}
 	.types strong,
 	.types small {
 		display: block;
 		line-height: 1.25;
 	}
 	.types strong {
-		font-size: 1.3em;
+		font-size: 1.2em;
 	}
 	.types small {
 		font-size: 0.85em;
@@ -694,6 +721,7 @@
 		.lane i,
 		.months i,
 		.types li,
+		.open .face,
 		.wall img {
 			animation: none;
 		}

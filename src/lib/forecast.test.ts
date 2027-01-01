@@ -18,6 +18,13 @@ describe('forecast', () => {
 		};
 		expect(width(300)).toBeLessThan(width(60) / 2);
 	});
+	it('starts at last year and widens towards December', () => {
+		expect(forecastTotal(at(0, 1)).expected).toBe(98);
+		const soon = forecastTotal(at(50, 182), 200);
+		const later = forecastTotal(at(50, 182));
+		expect(soon.high - soon.low).toBeLessThan(later.high - later.low);
+		expect(soon.expected).toBeLessThan(later.expected);
+	});
 	it('gives an even chance at the expected total, and a sure one once reached', () => {
 		expect(goalChance(at(50, 182), forecastTotal(at(50, 182)).expected)).toBeCloseTo(0.5, 1);
 		expect(goalChance(at(50, 182), 50)).toBe(1);

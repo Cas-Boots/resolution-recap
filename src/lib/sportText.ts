@@ -7,12 +7,12 @@ const WORDS: Record<string, string> = {
 	cycling: 'gefietst|fiets|fietstocht|wielrennen|racefiets|spinning|bike ride|cycled',
 	'mountain-biking': 'mtb|mountainbike|gemountainbiket',
 	hiking: 'gewandeld|wandeling|wandeltocht|hike|hiked',
-	'kick-scooter': 'step|gestept',
+	'kick-scooter': 'gestept|steptocht',
 	swimming: 'gezwommen|zwembad|baantjes|swim|swam',
 	rowing: 'geroeid|roeimachine',
-	paddleboarding: 'sup|gesupt',
+	paddleboarding: 'gesupt',
 	kayaking: 'kajak|gekajakt|kano|kanoën',
-	gym: 'sportschool|krachttraining|gewichten|legday|leg day|bench|benchpress|squats|deadlift|deadlifts|workout|gegymd',
+	gym: 'sportschool|krachttraining|gewichten|legday|leg day|bench|benchpress|squats|deadlift|deadlifts|gegymd',
 	physio: 'fysiotherapie|fysiotherapeut',
 	tennis: 'getennist',
 	padel: 'gepadeld|padellen',
@@ -38,8 +38,8 @@ const WORDS: Record<string, string> = {
 	dance: 'gedanst|dansles|dancing|danced'
 };
 
-/** Only small letters and digits, one space between words and around it */
-const plain = (text: string) => ` ${text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').trim()} `;
+/** Only small letters and digits, one space between words and around it. "Gepadelt" is the same as "gepadeld". */
+const plain = (text: string) => ` ${text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/[^\p{L}\p{N}]+/gu, ' ').replace(/\b(ge[a-z]{2,}?)(?:dt|d|t)\b/g, '$1d').trim()} `;
 
 /** The sport somebody wrote on a photo, or null when it says none or more than one. */
 export function sportInText(text: string): string | null {

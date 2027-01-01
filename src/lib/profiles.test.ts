@@ -13,6 +13,17 @@ describe('profiles', () => {
 		expect(new Set(found.map((p) => p.trait)).size).toBe(found.length);
 		expect(found.find((p) => p.trait === 'variety')?.person ?? 2).toBe(2);
 	});
+	it('leaves nobody out, also when there are more people than titles', () => {
+		const many = Array.from({ length: 14 }, (_, i) => weekly(i, i % 7)).flat();
+		const found = profiles(many, 14, 2027, 365);
+		expect(found.map((p) => p.person)).toEqual(Array.from({ length: 14 }, (_, i) => i));
+		const titles = found.map((p) => p.trait).filter((t) => t !== 'allround');
+		expect(new Set(titles).size).toBe(titles.length);
+	});
+	it('never claims more than the others when that is not so', () => {
+		const found = profiles([...weekly(0, 1), ...weekly(1, 3), ...weekly(2, 3, 'padel')], 3, 2027, 365);
+		for (const p of found) if (p.trait !== 'allround') expect(p.value).toBeGreaterThan(p.others);
+	});
 	it('leaves out who hardly did anything, and says nothing about one person', () => {
 		expect(profiles([...weekly(0, 1), log(1, 3)], 2, 2027, 365)).toEqual([]);
 	});

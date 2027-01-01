@@ -1,7 +1,7 @@
 import { daysInYear } from '$lib/seasonRules';
 
-/** Before this day of the year there is too little to go on */
-export const FORECAST_FROM = 14;
+/** Before this day of the year, comparing the pace with last year says nothing. The forecast does work: it starts from last year. */
+export const PACE_FROM = 14;
 
 /**
  * How many days of this year the pace of last year is worth. Chosen on the season of 2026, starting
@@ -19,15 +19,14 @@ export interface Progress {
 }
 
 /** The pace is a gamma distribution: last year's, updated with every day of this year */
-function learn({ count, dayOfYear, year, usual }: Progress) {
-	const days = daysInYear(year);
+function learn({ count, dayOfYear, year, usual }: Progress, until = daysInYear(year)) {
 	// Today is half over
-	return { shape: usual * PRIOR_DAYS + count, rate: PRIOR_DAYS + dayOfYear - 0.5, left: days - dayOfYear + 0.5 };
+	return { shape: usual * PRIOR_DAYS + count, rate: PRIOR_DAYS + dayOfYear - 0.5, left: until - dayOfYear + 0.5 };
 }
 
-/** Chance of 0, 1, 2, … more workouts this year: a negative binomial distribution */
-function* chances(progress: Progress): Generator<number> {
-	const { shape, rate, left } = learn(progress);
+/** Chance of 0, 1, 2, … more workouts up to and including day `until`: a negative binomial distribution */
+function* chances(progress: Progress, until?: number): Generator<number> {
+	const { shape, rate, left } = learn(progress, until);
 	const again = left / (rate + left);
 	// As a logarithm, because the first ones can be too small for a number
 	let log = shape * Math.log(1 - again);
@@ -37,13 +36,13 @@ function* chances(progress: Progress): Generator<number> {
 	}
 }
 
-/** Total on 31 December, with the range it ends up in four times out of five */
-export function forecastTotal(progress: Progress): { expected: number; low: number; high: number } {
-	const { shape, rate, left } = learn(progress);
+/** Total on day `until`, normally 31 December, with the range it ends up in four times out of five */
+export function forecastTotal(progress: Progress, until?: number): { expected: number; low: number; high: number } {
+	const { shape, rate, left } = learn(progress, until);
 	const range = { expected: Math.round(progress.count + (shape / rate) * left), low: -1, high: -1 };
 	let sum = 0;
 	let total = progress.count;
-	for (const chance of chances(progress)) {
+	for (const chance of chances(progress, until)) {
 		sum += chance;
 		if (range.low < 0 && sum >= 0.1) range.low = total;
 		if (sum >= 0.9) break;
