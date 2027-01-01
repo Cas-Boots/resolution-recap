@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { onMount } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { gameKey, MAX_TIMES, withCatalogue, type GameOption } from '$lib/boardGames';
 	import { localDateString } from '$lib/seasonRules';
 	import { L } from '$lib/stores/locale.svelte';
+	import type { ChatMessage, Proposal } from '$lib/whatsapp';
 	import type { PageData } from './$types';
 	import GamePicker from './GamePicker.svelte';
 	import { send } from './send';
@@ -12,27 +14,74 @@
 		games: (GameOption & { id: number })[];
 		/** The play to change; without it the form adds new ones */
 		editing?: PageData['plays'][number];
+		/** A WhatsApp message with what it seems to say, to check and save */
+		message?: { message: ChatMessage; proposal: Proposal; position: string };
 		formatDate: (date: string) => string;
-		ondone: (message: string) => void;
+		/** `undo` is missing when there is nothing to bring back */
+		ondone: (text: string, undo?: () => Promise<boolean>, message?: ChatMessage) => void;
+		onskip?: () => void;
 		oncancel?: () => void;
 	}
-	let { data, games, editing, formatDate, ondone, oncancel }: Props = $props();
+	let { data, games, editing, message, formatDate, ondone, onskip, oncancel }: Props = $props();
 
+	const newToken = () => crypto.getRandomValues(new Uint32Array(2)).reduce((text, n) => text + n.toString(36).slice(0, 6), '');
 	const gameName = (id: number) => games.find((g) => g.id === id)?.name ?? '?';
 
 	// The parent makes a new form for another play
 	// svelte-ignore state_referenced_locally
-	let date = $state(editing?.date ?? data.today);
+	let date = $state(editing?.date ?? message?.proposal.date ?? data.today);
 	// svelte-ignore state_referenced_locally
-	let people = $state<number[]>(editing ? [...editing.people] : []);
+	let people = $state<number[]>([...(editing?.people ?? message?.proposal.people ?? [])]);
 	// svelte-ignore state_referenced_locally
-	let chosen = $state<{ name: string; times: number }[]>(editing ? [{ name: gameName(editing.gameId), times: editing.times }] : []);
+	let chosen = $state<{ name: string; times: number }[]>(editing ? [{ name: gameName(editing.gameId), times: editing.times }] : (message?.proposal.games.map((g) => ({ ...g })) ?? []));
+	// Sent along when adding, so trying again after a lost answer does not save it twice
+	let token = newToken();
 	let busy = $state(false);
 	let error = $state('');
 
+	// Looking something up in WhatsApp must not cost what was filled in already
+	const DRAFT = 'boardgames-draft';
+	let restored = $state(false);
+	onMount(() => {
+		if (editing || message) return;
+		try {
+			const draft = JSON.parse(sessionStorage.getItem(DRAFT) ?? 'null');
+			if (draft && Date.now() - draft.at < 12 * 3_600_000) {
+				({ date, chosen } = draft);
+				people = draft.people.filter((id: number) => data.people.some((p) => p.id === id));
+			}
+		} catch {
+			// No draft then
+		}
+		restored = true;
+	});
+	$effect(() => {
+		const draft = JSON.stringify({ date, people, chosen, at: Date.now() });
+		if (!restored) return;
+		try {
+			if (people.length > 0 || chosen.length > 0) sessionStorage.setItem(DRAFT, draft);
+			else sessionStorage.removeItem(DRAFT);
+		} catch {
+			// Private mode: no draft then
+		}
+	});
+
+	const selectable = $derived(data.people.filter((p) => p.active || editing?.people.includes(p.id)));
+
+	// Mostly the same few people play together
+	const groups = $derived.by(() => {
+		const counts = new Map<string, number>();
+		for (const p of data.plays.slice(0, 30)) {
+			if (p.people.length < 2 || p.people.length === selectable.length || !p.people.every((id) => selectable.some((s) => s.id === id))) continue;
+			const key = p.people.toSorted((a, b) => a - b).join();
+			counts.set(key, (counts.get(key) ?? 0) + 1);
+		}
+		return [...counts].sort((a, b) => b[1] - a[1]).slice(0, 3).map(([key]) => key.split(',').map(Number));
+	});
+	const sameGroup = (ids: number[]) => ids.length === people.length && ids.every((id) => people.includes(id));
+
 	const options = $derived(withCatalogue(games));
 	const shortcuts = $derived(games.toSorted((a, b) => b.count - a.count).slice(0, 6));
-	const selectable = $derived(data.people.filter((p) => p.active || editing?.people.includes(p.id)));
 	const yesterday = $derived.by(() => {
 		const [y, m, d] = data.today.split('-').map(Number);
 		return localDateString(new Date(y, m - 1, d - 1));
@@ -63,17 +112,27 @@
 		if (busy || !ready) return;
 		busy = true;
 		error = '';
-		const status = await send(editing ? { action: 'update', id: editing.id, date, people, game: chosen[0] } : { action: 'add', date, people, games: chosen });
+		// Saving refreshes the page, and then the props are about the next message
+		const saved = message?.message;
+		const key = saved?.key ?? token;
+		const finish = ondone;
+		const wasEditing = !!editing;
+		const { status, ids } = await send(editing ? { action: 'update', id: editing.id, date, people, game: chosen[0] } : { action: 'add', date, people, games: chosen, message: key });
 		busy = false;
 		if (status !== 200) {
-			error = status === 0 ? L('Geen verbinding. Probeer het zo nog eens.', 'No connection. Try again in a moment.') : L('Opslaan is niet gelukt. Controleer de datum en probeer het opnieuw.', 'Saving didn’t work. Check the date and try again.');
+			error = status === 0 ? L('Geen verbinding. Wat je invulde blijft staan.', 'No connection. What you filled in stays here.') : L('Opslaan is niet gelukt. Controleer de datum en probeer het opnieuw.', 'Saving didn’t work. Check the date and try again.');
 			return;
 		}
 		const what = chosen.map((c) => c.name).join(', ');
 		// The date stays: messages are usually worked through day by day
 		chosen = [];
 		people = [];
-		ondone(editing ? L('Gewijzigd.', 'Changed.') : L(`Toegevoegd: ${what}.`, `Added: ${what}.`));
+		token = newToken();
+		if (wasEditing) finish(L('Gewijzigd.', 'Changed.'));
+		else finish(L(`Toegevoegd: ${what}.`, `Added: ${what}.`), ids.length === 0 ? undefined : async () => {
+			if (saved?.key) await send({ action: 'message', key, done: false });
+			return (await send({ action: 'delete', ids })).status === 200;
+		}, saved);
 	}
 
 	const ready = $derived(!!date && date <= data.today && people.length > 0 && chosen.length > 0);
@@ -83,11 +142,17 @@
 </script>
 
 <form onsubmit={save} class="card space-y-5 p-4 sm:p-5">
-	<h2 class="text-xl font-extrabold">{editing ? L('Potje wijzigen', 'Change play') : L('Potjes toevoegen', 'Add plays')}</h2>
+	<h2 class="text-xl font-extrabold">{editing ? L('Potje wijzigen', 'Change play') : (message?.position ?? L('Potjes toevoegen', 'Add plays'))}</h2>
+	{#if message}
+		<blockquote class="rounded-lg bg-gray-50 px-3 py-2.5">
+			{#if message.message.sender}<p class="text-sm font-semibold text-gray-600">{message.message.sender}{#if message.message.date}, {formatDate(message.message.date)}{/if}</p>{/if}
+			<p class="max-h-40 overflow-y-auto whitespace-pre-line break-words">{message.message.text}</p>
+		</blockquote>
+	{/if}
 
 	<div>
 		<GamePicker games={options} label={editing ? L('Ander spel', 'Another game') : L('Welke spellen?', 'Which games?')} allowNew onpick={pick} />
-		{#if !editing && shortcuts.length > 0}
+		{#if !editing && !message && shortcuts.length > 0}
 			<div class="mt-2 flex flex-wrap gap-2" role="group" aria-label={L('Vaak gespeeld', 'Played often')}>
 				{#each shortcuts.filter((g) => !chosen.some((c) => c.name === g.name)) as game (game.id)}
 					<button type="button" class="chip max-w-full" onclick={() => pick(game.name)}><span class="truncate">{game.name}</span></button>
@@ -113,6 +178,13 @@
 
 	<fieldset>
 		<legend class="mb-2 font-semibold">{L('Wie speelden er?', 'Who played?')}</legend>
+		{#if groups.length > 0}
+			<div class="mb-3 flex flex-wrap gap-2" role="group" aria-label={L('Spelen vaak samen', 'Often play together')}>
+				{#each groups as group (group.join())}
+					<button type="button" class="chip" aria-pressed={sameGroup(group)} onclick={() => (people = sameGroup(group) ? [] : [...group])}>{names(group)}</button>
+				{/each}
+			</div>
+		{/if}
 		<div class="flex flex-wrap gap-2">
 			{#each selectable as person (person.id)}
 				<button type="button" class="chip" aria-pressed={people.includes(person.id)} onclick={() => togglePerson(person.id)}><Avatar name={person.name} emoji={person.emoji} /> {person.name}</button>
@@ -141,9 +213,10 @@
 	{#if error}<p role="alert" class="font-medium text-danger-700">{error}</p>{/if}
 
 	<div class="flex gap-2">
-		<button type="submit" disabled={busy || !ready} class="btn btn-solid h-14 flex-1 text-lg">
+		<button type="submit" disabled={busy || !ready} class="btn h-14 flex-1 {onskip && doubles.length > 0 ? 'btn-quiet' : 'btn-solid'} {onskip ? '' : 'text-lg'}">
 			{missing || (doubles.length > 0 ? L('Toch opslaan', 'Save anyway') : editing ? L('Opslaan', 'Save') : L('Toevoegen', 'Add'))}
 		</button>
+		{#if onskip}<button type="button" class="btn h-14 {doubles.length > 0 ? 'btn-solid flex-1' : 'btn-quiet'}" disabled={busy} onclick={onskip}>{L('Overslaan', 'Skip')}</button>{/if}
 		{#if oncancel}<button type="button" class="btn btn-quiet h-14" onclick={oncancel}>{L('Annuleren', 'Cancel')}</button>{/if}
 	</div>
 </form>

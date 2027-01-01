@@ -197,7 +197,7 @@ export function withCatalogue(games: GameOption[]): GameOption[] {
 }
 
 /** Number of typing mistakes between two words (Levenshtein). */
-function distance(a: string, b: string): number {
+export function distance(a: string, b: string): number {
 	let row = Array.from({ length: b.length + 1 }, (_, i) => i);
 	for (let i = 1; i <= a.length; i++) {
 		const next = [i];
@@ -208,6 +208,11 @@ function distance(a: string, b: string): number {
 	}
 	return row[b.length];
 }
+
+/** Names that are ordinary words as well: in a text they only count when written like the game. */
+export const AMBIGUOUS_GAMES = new Set(
+	['Set', 'Exit', 'Memory', 'Root', 'Risk', 'Coup', 'Hive', 'Poker', 'Sequence', 'Domino', 'Wizard', 'Unlock!', 'Newton', 'The Game', 'The Mind', 'The Crew', 'Welcome To', 'Just One', 'Clue', 'Chess', 'Checkers', 'Skull', 'Nemesis', 'Imhotep', 'Cranium', 'Citadels', 'Las Vegas'].map(gameKey)
+);
 
 /** How well a typed key fits a game's key: 0 is the same, higher is worse, null is no match. */
 function rank(typed: string, key: string): number | null {
@@ -249,4 +254,23 @@ export function searchGames(text: string, games: GameOption[], limit = 6): GameM
 		.sort((a, b) => a.score - b.score || b.game.count - a.game.count || a.game.name.localeCompare(b.game.name))
 		.slice(0, limit)
 		.map(({ game, via, score }) => ({ game, via, exact: score === 0 }));
+}
+
+const digits = (key: string) => key.replace(/\D/g, '');
+
+/** Games in the list that may be the same one under two names. Whether they are is for a person to decide. */
+export function similarGames<T extends GameOption>(games: T[]): [T, T][] {
+	const keyed = games.map((game) => ({ game, key: gameKey(game.name) }));
+	const pairs: [T, T][] = [];
+	for (const [i, a] of keyed.entries()) {
+		for (const b of keyed.slice(i + 1)) {
+			// The catalogue knows that Ticket to Ride and its Europe version are two games
+			if (catalogueByKey.has(a.key) && catalogueByKey.has(b.key)) continue;
+			const [short, long] = a.key.length <= b.key.length ? [a.key, b.key] : [b.key, a.key];
+			if (short.length < 4) continue;
+			const typo = long.length - short.length <= 2 && digits(a.key) === digits(b.key) && distance(short, long) <= (short.length < 8 ? 1 : 2);
+			if (typo || long.includes(short)) pairs.push(a.game.count >= b.game.count ? [a.game, b.game] : [b.game, a.game]);
+		}
+	}
+	return pairs;
 }

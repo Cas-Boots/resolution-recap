@@ -1,7 +1,7 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageServerLoad } from './$types';
-import { getAllPeople, getBoardGamePlays, getBoardGames, isBoardGameKeeper } from '$lib/server/db';
+import { getActiveSeason, getAllPeople, getBoardGameMessages, getBoardGamePlays, getBoardGames, getDistinctBoardGames, isBoardGameKeeper } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
 import { localDateString } from '$lib/seasonRules';
 
@@ -15,6 +15,9 @@ export const load: PageServerLoad = async ({ locals }) => {
 		today: localDateString(),
 		people: getAllPeople().map((p) => ({ id: p.id, name: p.name, emoji: p.emoji, active: !!p.is_active })),
 		games: getBoardGames(),
-		plays: getBoardGamePlays()
+		plays: getBoardGamePlays(),
+		distinct: getDistinctBoardGames(),
+		messagesDone: getBoardGameMessages(),
+		seasonYear: getActiveSeason()?.year ?? Number(localDateString().slice(0, 4))
 	};
 };

@@ -25,7 +25,7 @@ npm run db:local:reset       # Delete local SQLite files (data/local-test.db*)
 npm run seed:local           # Seed test data directly (needs DB_PATH set)
 ```
 
-There is no test framework and no linter configured.
+`npm test` runs the tests in `tests/` with Node's own test runner (Node 22.18+). They cover `boardGames.ts` and `whatsapp.ts`, which therefore import with a `.ts` extension and not through `$lib`. There is no linter.
 
 ## Environment Variables
 
@@ -97,7 +97,9 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 
 `/boardgames` is for the person who makes the next quiz (Rik): a participant whose id is in the setting `board_game_keeper`, set once at startup. `isBoardGameKeeper(locals)` guards the page and `/api/boardgames`; nobody else may see it, the tracker and admin included, because it is a surprise. It is separate from metrics and entries.
 
-A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts` makes one key for all spellings of a name, `board_game_names` holds every name of a game by that key (also names of merged games), and the catalogue there knows common games with their Dutch and English names. Always look a game up with `resolveBoardGame()`. Changing `gameKey()` means recalculating the stored keys.
+A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts` makes one key for all spellings of a name, `board_game_names` holds every name of a game by that key (also names of merged games), and the catalogue there knows common games with their Dutch and English names. Always look a game up with `resolveBoardGame()`. Changing `gameKey()` means recalculating the stored keys. Lookalikes are shown for judgement (`similarGames()`, answers in `board_game_distinct`), never merged automatically.
+
+`src/lib/whatsapp.ts` reads pasted messages or an exported chat in the browser and fills in the form, message by message; nothing is saved without a check. Only a hash of a message goes to the server (`board_game_messages`), so the same chat can be read again later; the same table makes adding safe to retry. Deleting is soft (`deleted_at`) because it can be undone.
 
 ### Feed and Notifications
 

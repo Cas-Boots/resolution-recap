@@ -104,10 +104,14 @@ const PlayFields = {
 };
 const PlayedGame = v.object({ name: GameName, times: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_TIMES)) });
 
+const MessageKey = v.pipe(v.string(), v.regex(/^[0-9a-z]{1,12}$/));
+
 export const BoardGameSchema = v.variant('action', [
-	v.object({ action: v.literal('add'), ...PlayFields, games: v.pipe(v.array(PlayedGame), v.minLength(1), v.maxLength(50)) }),
+	v.object({ action: v.literal('add'), ...PlayFields, games: v.pipe(v.array(PlayedGame), v.minLength(1), v.maxLength(50)), message: MessageKey }),
 	v.object({ action: v.literal('update'), id: Id, ...PlayFields, game: PlayedGame }),
-	v.object({ action: v.literal('delete'), id: Id }),
+	v.object({ action: v.picklist(['delete', 'restore']), ids: v.pipe(v.array(Id), v.minLength(1), v.maxLength(50)) }),
+	v.object({ action: v.literal('message'), key: MessageKey, done: v.boolean() }),
+	v.object({ action: v.literal('distinct'), a: Id, b: Id }),
 	v.object({ action: v.literal('rename'), id: Id, name: GameName }),
 	v.object({ action: v.literal('merge'), id: Id, into: Id })
 ]);

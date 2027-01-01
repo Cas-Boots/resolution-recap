@@ -1,7 +1,7 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
 import * as v from 'valibot';
-import { addBoardGamePlays, deleteBoardGamePlay, getAllPeople, isBoardGameKeeper, mergeBoardGame, renameBoardGame, updateBoardGamePlay } from '$lib/server/db';
+import { addBoardGamePlays, getAllPeople, isBoardGameKeeper, mergeBoardGame, renameBoardGame, setBoardGameMessage, setBoardGamePlaysDeleted, setBoardGamesDistinct, updateBoardGamePlay } from '$lib/server/db';
 import { BoardGameSchema } from '$lib/server/schemas';
 import { localDateString } from '$lib/seasonRules';
 
@@ -21,13 +21,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	let found = true;
 	switch (input.action) {
 		case 'add':
-			addBoardGamePlays(input.date, input.people, input.games);
-			break;
+			return json({ success: true, ids: addBoardGamePlays(input.date, input.people, input.games, input.message) });
 		case 'update':
 			found = updateBoardGamePlay(input.id, input.date, input.people, input.game);
 			break;
 		case 'delete':
-			found = deleteBoardGamePlay(input.id);
+		case 'restore':
+			found = setBoardGamePlaysDeleted(input.ids, input.action === 'delete');
+			break;
+		case 'message':
+			setBoardGameMessage(input.key, input.done);
+			break;
+		case 'distinct':
+			setBoardGamesDistinct(input.a, input.b);
 			break;
 		case 'merge':
 			found = mergeBoardGame(input.id, input.into);

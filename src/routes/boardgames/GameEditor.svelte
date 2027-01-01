@@ -8,9 +8,11 @@
 	interface Props {
 		game: Game;
 		games: Game[];
+		/** Who played it how often, and when */
+		facts: string[];
 		ondone: (message: string) => void;
 	}
-	let { game, games, ondone }: Props = $props();
+	let { game, games, facts, ondone }: Props = $props();
 
 	// svelte-ignore state_referenced_locally
 	let name = $state(game.name);
@@ -20,7 +22,7 @@
 	async function submit(body: object, message: string) {
 		busy = true;
 		error = '';
-		const status = await send({ id: game.id, ...body });
+		const { status } = await send({ id: game.id, ...body });
 		busy = false;
 		if (status === 200) ondone(message);
 		else if (status === 409) error = L('Die naam hoort al bij een ander spel. Voeg ze hieronder samen.', 'That name belongs to another game. Merge them below.');
@@ -42,6 +44,7 @@
 </script>
 
 <div class="space-y-5 border-t bg-gray-50 p-4">
+	<div>{#each facts as fact}<p>{fact}</p>{/each}</div>
 	<form onsubmit={rename}>
 		<label class="block font-semibold">
 			{L('Naam', 'Name')}
