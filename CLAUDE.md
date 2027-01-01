@@ -85,6 +85,10 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
+### Log Screen
+
+`/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Use `PhotoButtons` for picking proof photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
+
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry.

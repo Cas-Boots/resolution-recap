@@ -29,3 +29,33 @@ export async function compressPhoto(file: File): Promise<string> {
 		URL.revokeObjectURL(url);
 	}
 }
+
+/** The day a photo was taken (YYYY-MM-DD) according to its EXIF data, or null when it does not say. */
+export async function photoDate(file: File): Promise<string | null> {
+	try {
+		const view = new DataView(await file.slice(0, 256 * 1024).arrayBuffer());
+		if (view.getUint16(0) !== 0xffd8) return null;
+		for (let at = 2; view.getUint8(at) === 0xff; at += 2 + view.getUint16(at + 2)) {
+			// APP1 that starts with "Exif"
+			if (view.getUint8(at + 1) !== 0xe1 || view.getUint32(at + 4) !== 0x45786966) continue;
+			const tiff = at + 10;
+			const little = view.getUint16(tiff) === 0x4949;
+			const find = (directory: number, tag: number): number | null => {
+				const count = view.getUint16(tiff + directory, little);
+				for (let i = 0; i < count; i++) {
+					const field = tiff + directory + 2 + i * 12;
+					if (view.getUint16(field, little) === tag) return view.getUint32(field + 8, little);
+				}
+				return null;
+			};
+			const exif = find(view.getUint32(tiff + 4, little), 0x8769);
+			const taken = exif === null ? null : find(exif, 0x9003); // DateTimeOriginal, "2027:01:03 18:20:11"
+			if (taken === null) return null;
+			const text = Array.from({ length: 10 }, (_, i) => String.fromCharCode(view.getUint8(tiff + taken + i))).join('');
+			return /^\d{4}:\d\d:\d\d$/.test(text) ? text.replaceAll(':', '-') : null;
+		}
+	} catch {
+		// Damaged or cut off: then the photo simply has no date
+	}
+	return null;
+}

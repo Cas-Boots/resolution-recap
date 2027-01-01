@@ -85,6 +85,18 @@ export function findSport(value: string): SportEntry | undefined {
 	return SPORTS.find(s => s.value === value);
 }
 
+const COMMON = ['gym', 'running', 'cycling', 'swimming', 'tennis'];
+
+/** The sports somebody does most, filled up with common ones: 5, or 8 for who does more than five regularly. */
+export function favouriteSports(tags: string[]): string[] {
+	const counts = new Map<string, number>();
+	for (const tag of tags.map(canonicalSportTag)) {
+		if (tag !== 'other' && findSport(tag)) counts.set(tag, (counts.get(tag) ?? 0) + 1);
+	}
+	const own = [...counts].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0])).map(([tag]) => tag);
+	return [...new Set([...own, ...COMMON])].slice(0, own.filter((tag) => counts.get(tag)! >= 3).length > 5 ? 8 : 5);
+}
+
 const GROUP_NL: Record<string, string> = {
 	Cardio: 'Cardio',
 	Water: 'Water',
