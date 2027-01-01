@@ -1,6 +1,7 @@
 import { translations } from '$lib/i18n';
 import { groupBy } from '$lib/groupBy';
 import { FEED_DAYS, VOTES_NEEDED } from '$lib/feed';
+import { findCatalogueGame, gameKey } from '$lib/boardGames';
 import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, findSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
 import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
@@ -50,6 +51,7 @@ function getDb(): DatabaseType {
 		// Seed data if needed
 		seedDatabase(_db, dbPath);
 		startSeason2027(_db);
+		assignBoardGameKeeper(_db);
 		// Somebody may have typed a sport that is on the fixed list by now; its entries already have the right tag
 		const forget = _db.prepare('DELETE FROM custom_sports WHERE value = ?');
 		for (const sport of SPORTS) forget.run(sport.value);
@@ -363,6 +365,44 @@ function initializeSchema(database: DatabaseType) {
 		CREATE INDEX IF NOT EXISTS idx_countries_visited_season ON countries_visited(season_id);
 	`);
 
+	// Board games, see the section below. No foreign keys to people, for the same reason as the feed tables.
+	database.exec(`
+		CREATE TABLE IF NOT EXISTS board_games (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			name TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		-- Every name a game is known by. The key (see gameKey) makes sure a name belongs to one game only.
+		CREATE TABLE IF NOT EXISTS board_game_names (
+			key TEXT PRIMARY KEY,
+			game_id INTEGER NOT NULL,
+			name TEXT NOT NULL
+		);
+		CREATE TABLE IF NOT EXISTS board_game_plays (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			game_id INTEGER NOT NULL,
+			played_on TEXT NOT NULL,
+			times INTEGER NOT NULL DEFAULT 1,
+			created_at TEXT NOT NULL DEFAULT (datetime('now')),
+			deleted_at TEXT DEFAULT NULL
+		);
+		CREATE TABLE IF NOT EXISTS board_game_players (
+			play_id INTEGER NOT NULL,
+			person_id INTEGER NOT NULL,
+			PRIMARY KEY (play_id, person_id)
+		);
+		-- WhatsApp messages that were dealt with, as a hash: the text itself is not kept
+		CREATE TABLE IF NOT EXISTS board_game_messages (
+			key TEXT PRIMARY KEY
+		);
+		-- Games that look alike but are not the same, a < b
+		CREATE TABLE IF NOT EXISTS board_game_distinct (
+			a INTEGER NOT NULL,
+			b INTEGER NOT NULL,
+			PRIMARY KEY (a, b)
+		);
+	`);
+
 	// Migration: split legacy sporting entries with multiple activity tags into separate entries
 	normalizeLegacySportEntries(database);
 }
@@ -566,6 +606,169 @@ function startSeason2027(database: DatabaseType) {
 			console.log('🎉 Season 2027 is now active');
 		}
 		database.prepare(`INSERT INTO settings (key, value) VALUES (?, '1')`).run(flag);
+	})();
+}
+
+// Board games: kept by one person, for the quiz. Nobody else gets to see them.
+
+const BOARD_GAME_KEEPER = 'board_game_keeper';
+const BOARD_GAME_TABLES = [
+	['board_games', ['id', 'name', 'created_at']],
+	['board_game_names', ['key', 'game_id', 'name']],
+	['board_game_plays', ['id', 'game_id', 'played_on', 'times', 'created_at', 'deleted_at']],
+	['board_game_players', ['play_id', 'person_id']],
+	['board_game_messages', ['key']],
+	['board_game_distinct', ['a', 'b']]
+] as const;
+
+// Rik makes the next quiz. Stored by id, so it stays his when somebody is renamed.
+function assignBoardGameKeeper(database: DatabaseType) {
+	database.prepare(`
+		INSERT OR IGNORE INTO settings (key, value)
+		SELECT ?, CAST(id AS TEXT) FROM people WHERE lower(name) = 'rik' AND is_active = 1 ORDER BY id LIMIT 1
+	`).run(BOARD_GAME_KEEPER);
+}
+
+function getBoardGameKeeperId(): number | null {
+	return Number(getSetting(BOARD_GAME_KEEPER)) || null;
+}
+
+export function isBoardGameKeeper(locals: { role?: string; personId?: number }): boolean {
+	return locals.role === 'participant' && locals.personId !== undefined && locals.personId === getBoardGameKeeperId();
+}
+
+export interface BoardGame {
+	id: number;
+	name: string;
+	/** Every name that leads to this game */
+	names: string[];
+}
+
+export interface BoardGamePlay {
+	id: number;
+	gameId: number;
+	date: string;
+	times: number;
+	people: number[];
+}
+
+export function getBoardGames(): BoardGame[] {
+	const names = db.prepare('SELECT game_id, name FROM board_game_names').all() as { game_id: number; name: string }[];
+	const byGame = Map.groupBy(names, (n) => n.game_id);
+	return (db.prepare('SELECT id, name FROM board_games').all() as { id: number; name: string }[])
+		.map((g) => ({ ...g, names: (byGame.get(g.id) ?? []).map((n) => n.name) }));
+}
+
+/** All plays, newest first. */
+export function getBoardGamePlays(): BoardGamePlay[] {
+	const players = db.prepare('SELECT play_id, person_id FROM board_game_players').all() as { play_id: number; person_id: number }[];
+	const byPlay = Map.groupBy(players, (p) => p.play_id);
+	return (db.prepare('SELECT id, game_id AS gameId, played_on AS date, times FROM board_game_plays WHERE deleted_at IS NULL ORDER BY played_on DESC, id DESC').all() as Omit<BoardGamePlay, 'people'>[])
+		.map((p) => ({ ...p, people: (byPlay.get(p.id) ?? []).map((row) => row.person_id) }));
+}
+
+function findBoardGameId(key: string): number | undefined {
+	return (db.prepare('SELECT game_id FROM board_game_names WHERE key = ?').get(key) as { game_id: number } | undefined)?.game_id;
+}
+
+/** The game with this name, under whatever name it is known; adds it when it is new. */
+function resolveBoardGame(name: string): number {
+	const key = gameKey(name);
+	const known = findCatalogueGame(key);
+	const names = known ? known.names : [name];
+	for (const k of [key, ...names.map(gameKey)]) {
+		const id = findBoardGameId(k);
+		if (id) return id;
+	}
+	const id = Number(db.prepare('INSERT INTO board_games (name) VALUES (?)').run(names[0]).lastInsertRowid);
+	for (const n of names) db.prepare('INSERT OR IGNORE INTO board_game_names (key, game_id, name) VALUES (?, ?, ?)').run(gameKey(n), id, n);
+	return id;
+}
+
+// A game no play was ever saved under (after a correction) was a mistake. Deleted plays keep theirs, for undo.
+function removeUnplayedBoardGames(): void {
+	db.exec(`
+		DELETE FROM board_games WHERE id NOT IN (SELECT game_id FROM board_game_plays);
+		DELETE FROM board_game_names WHERE game_id NOT IN (SELECT id FROM board_games);
+	`);
+}
+
+function setBoardGamePlayers(playId: number, people: number[]): void {
+	db.prepare('DELETE FROM board_game_players WHERE play_id = ?').run(playId);
+	const insert = db.prepare('INSERT OR IGNORE INTO board_game_players (play_id, person_id) VALUES (?, ?)');
+	for (const person of people) insert.run(playId, person);
+}
+
+/** Gives the ids of the new plays. `message` is the WhatsApp message they came from, or a random key; nothing is added for one that was done before. */
+export function addBoardGamePlays(date: string, people: number[], games: { name: string; times: number }[], message: string): number[] {
+	return db.transaction(() => {
+		if (!setBoardGameMessage(message, true)) return [];
+		return games.map((game) => {
+			const play = db.prepare('INSERT INTO board_game_plays (game_id, played_on, times) VALUES (?, ?, ?)').run(resolveBoardGame(game.name), date, game.times);
+			const id = Number(play.lastInsertRowid);
+			setBoardGamePlayers(id, people);
+			return id;
+		});
+	})();
+}
+
+export function updateBoardGamePlay(id: number, date: string, people: number[], game: { name: string; times: number }): boolean {
+	return db.transaction(() => {
+		if (!db.prepare('SELECT 1 FROM board_game_plays WHERE id = ? AND deleted_at IS NULL').get(id)) return false;
+		db.prepare('UPDATE board_game_plays SET game_id = ?, played_on = ?, times = ? WHERE id = ?').run(resolveBoardGame(game.name), date, game.times, id);
+		setBoardGamePlayers(id, people);
+		removeUnplayedBoardGames();
+		return true;
+	})();
+}
+
+/** Deletes plays, or brings them back. */
+export function setBoardGamePlaysDeleted(ids: number[], deleted: boolean): boolean {
+	const update = db.prepare(`UPDATE board_game_plays SET deleted_at = ${deleted ? "datetime('now')" : 'NULL'} WHERE id = ?`);
+	return db.transaction(() => ids.map((id) => update.run(id).changes).every((changes) => changes > 0))();
+}
+
+export function getBoardGameMessages(): string[] {
+	return db.prepare('SELECT key FROM board_game_messages').pluck().all() as string[];
+}
+
+export function setBoardGameMessage(key: string, done: boolean): boolean {
+	return db.prepare(done ? 'INSERT OR IGNORE INTO board_game_messages (key) VALUES (?)' : 'DELETE FROM board_game_messages WHERE key = ?').run(key).changes > 0;
+}
+
+/** Pairs of games that look alike but are different, lowest id first. */
+export function getDistinctBoardGames(): { a: number; b: number }[] {
+	return db.prepare('SELECT a, b FROM board_game_distinct').all() as { a: number; b: number }[];
+}
+
+export function setBoardGamesDistinct(a: number, b: number): void {
+	db.prepare('INSERT OR IGNORE INTO board_game_distinct (a, b) VALUES (?, ?)').run(Math.min(a, b), Math.max(a, b));
+}
+
+/** The old name keeps leading to the game. 'taken' when another game has this name: those should be merged. */
+export function renameBoardGame(id: number, name: string): 'ok' | 'taken' | 'unknown' {
+	return db.transaction(() => {
+		if (!db.prepare('SELECT 1 FROM board_games WHERE id = ?').get(id)) return 'unknown';
+		const owner = findBoardGameId(gameKey(name));
+		if (owner && owner !== id) {
+			if (db.prepare('SELECT 1 FROM board_game_plays WHERE game_id = ? AND deleted_at IS NULL').get(owner)) return 'taken';
+			mergeBoardGame(owner, id); // only deleted plays left: nobody sees that game any more
+		}
+		db.prepare('UPDATE board_games SET name = ? WHERE id = ?').run(name, id);
+		db.prepare('INSERT OR REPLACE INTO board_game_names (key, game_id, name) VALUES (?, ?, ?)').run(gameKey(name), id, name);
+		return 'ok';
+	})();
+}
+
+/** Moves all plays and names of a game to another one. */
+export function mergeBoardGame(id: number, into: number): boolean {
+	return db.transaction(() => {
+		const exists = db.prepare('SELECT 1 FROM board_games WHERE id = ?');
+		if (id === into || !exists.get(id) || !exists.get(into)) return false;
+		db.prepare('UPDATE board_game_plays SET game_id = ? WHERE game_id = ?').run(into, id);
+		db.prepare('UPDATE board_game_names SET game_id = ? WHERE game_id = ?').run(into, id);
+		db.prepare('DELETE FROM board_games WHERE id = ?').run(id);
+		return true;
 	})();
 }
 
@@ -1520,6 +1723,7 @@ export function exportAllData() {
 		achievements: db.prepare('SELECT * FROM achievements').all(),
 		countries_visited: db.prepare('SELECT * FROM countries_visited').all(),
 		custom_sports: db.prepare('SELECT * FROM custom_sports').all(),
+		...Object.fromEntries(BOARD_GAME_TABLES.map(([table]) => [table, db.prepare(`SELECT * FROM ${table}`).all()])),
 		entry_photos: db.prepare('SELECT * FROM entry_photos').all(),
 		entry_votes: db.prepare('SELECT * FROM entry_votes').all(),
 		exportedAt: new Date().toISOString()
@@ -1536,6 +1740,12 @@ export interface ImportData {
 	achievements?: Array<{ id: number; season_id: number; person_id: number; achievement_key: string; unlocked_at: string }>;
 	countries_visited?: Array<{ id: number; season_id: number; person_id: number; country_code: string; country_name: string; visited_at: string }>;
 	custom_sports?: Array<{ id: number; value: string; name: string; emoji: string | null; status: string; merged_into: string | null; created_at: string }>;
+	board_games?: Record<string, string | number>[];
+	board_game_names?: Record<string, string | number>[];
+	board_game_plays?: Record<string, string | number>[];
+	board_game_players?: Record<string, string | number>[];
+	board_game_messages?: Record<string, string | number>[];
+	board_game_distinct?: Record<string, string | number>[];
 	entry_photos?: Array<{ id: number; entry_id: number; photo: string }>;
 	entry_votes?: Array<{ entry_id: number; person_id: number }>;
 	exportSchemaVersion?: number;
@@ -1558,6 +1768,8 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			db.exec('DELETE FROM achievements');
 			db.exec('DELETE FROM countries_visited');
 			db.exec('DELETE FROM custom_sports');
+			// A backup from before the board games must not wipe them
+			if (data.board_games) for (const [table] of BOARD_GAME_TABLES) db.exec(`DELETE FROM ${table}`);
 			db.exec('DELETE FROM metrics');
 			db.exec('DELETE FROM people');
 			db.exec('DELETE FROM seasons');
@@ -1702,6 +1914,17 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			}
 		}
 
+		for (const [table, columns] of BOARD_GAME_TABLES) {
+			const insert = db.prepare(`INSERT OR REPLACE INTO ${table} (${columns.join(', ')}) VALUES (${columns.map(() => '?').join(', ')})`);
+			for (const row of data[table] ?? []) {
+				try {
+					insert.run(...columns.map((column) => row[column] ?? null));
+					imported[table] = (imported[table] || 0) + 1;
+				} catch (e) {
+					errors.push(`${table}: ${(e as Error).message}`);
+				}
+			}
+		}
 		for (const row of data.entry_photos ?? []) {
 			try {
 				db.prepare('INSERT OR REPLACE INTO entry_photos (id, entry_id, photo) VALUES (?, ?, ?)').run(row.id, row.entry_id, row.photo);
@@ -1722,8 +1945,12 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 		// A PIN belongs to a person id; drop it if that id now is somebody else
 		const namesAfter = new Map(getAllPeople().map((p) => [p.id, p.name]));
 		for (const person of peopleBefore) {
-			if (namesAfter.get(person.id) !== person.name) removePersonPin(person.id);
+			if (namesAfter.get(person.id) !== person.name) {
+				removePersonPin(person.id);
+				if (person.id === getBoardGameKeeperId()) db.prepare('DELETE FROM settings WHERE key = ?').run(BOARD_GAME_KEEPER);
+			}
 		}
+		assignBoardGameKeeper(db);
 
 		})();
 		loadCustomSports();

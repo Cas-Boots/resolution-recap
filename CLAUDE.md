@@ -26,7 +26,7 @@ npm run db:local:reset       # Delete local SQLite files (data/local-test.db*)
 npm run seed:local           # Seed test data directly (needs DB_PATH set)
 ```
 
-`npm test` runs the Vitest tests (`src/**/*.test.ts`), also in CI. They cover the rules that go wrong unnoticed: what counts, the standings and when reminders are sent. There is no linter.
+`npm test` runs the Vitest tests (`src/**/*.test.ts`), also in CI. They cover the rules that go wrong unnoticed: what counts, the standings and when reminders are sent, and recognising board games. There is no linter.
 
 ## Environment Variables
 
@@ -112,6 +112,16 @@ Every total, streak or ranking must read from the view `counted_entries`, not fr
 ### Log Screen
 
 `/log` (`LogForm.svelte`) is what participants use most, on a phone: one tap on a sport tile, a photo, and "log". The bar at the bottom always holds the next step and stays in view. After picking a photo it is shown large; the entry can be logged from there, and more photos can be added. Keep it that short. Tiles come from `favouriteSports()` (this and last season), the day follows the photo's EXIF date unless it was chosen by hand, and a draft survives the phone closing the page while the camera is open. Use `PhotoButtons` for picking photos: it has separate camera and gallery buttons, because newer Android versions may offer no camera for `accept="image/*"`.
+
+### Board Games
+
+`/boardgames` is for the person who makes the next quiz (Rik): a participant whose id is in the setting `board_game_keeper`, set once at startup. `isBoardGameKeeper(locals)` guards the page and `/api/boardgames`; nobody else may see it, the tracker and admin included, because it is a surprise. It is separate from metrics and entries.
+
+A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts` makes one key for all spellings of a name, `board_game_names` holds every name of a game by that key (also names of merged games), and the catalogue there knows common games with their Dutch and English names. Always look a game up with `resolveBoardGame()`. Changing `gameKey()` means recalculating the stored keys. Lookalikes are shown for judgement (`similarGames()`, answers in `board_game_distinct`), never merged automatically.
+
+`PlayForm.svelte` has two screens, like `/log`: which game (tiles from `favouriteGames()`, or type), then who and when. Nothing else is in view then (`filling`), and the bar at the bottom holds the next step. A usual round takes one tap for the game, one per person and one to save; keep it that short. Say "ronde", not "potje". The phone's back button goes back one screen (`boardGameStep` in `page.state`). Rounds saved offline wait in `waiting.svelte.ts`.
+
+`src/lib/whatsapp.ts` reads pasted messages or an exported chat in the browser and fills in the form, message by message; nothing is saved without a check. Only a hash of a message goes to the server (`board_game_messages`), so the same chat can be read again later; the same table makes adding safe to retry. Deleting is soft (`deleted_at`) because it can be undone.
 
 ### Feed and Notifications
 
