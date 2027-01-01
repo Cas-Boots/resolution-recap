@@ -4,10 +4,11 @@
 	import { callApi } from '#lib/api.ts';
 	import { refreshAll } from '$app/navigation';
 	import { page } from '$app/state';
-	import { MAX_REPLY, REACTIONS } from '#lib/feed.ts';
+	import { MAX_REPLY, MORE_REACTIONS, QUICK_REACTIONS } from '#lib/feed.ts';
 	import type { FeedReply } from '#lib/server/db/index.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import SendHorizontal from '@lucide/svelte/icons/send-horizontal';
+	import SmilePlus from '@lucide/svelte/icons/smile-plus';
 	import X from '@lucide/svelte/icons/x';
 
 	type Call = (path: string, method: 'POST' | 'DELETE', body: unknown) => Promise<boolean>;
@@ -36,6 +37,16 @@
 	let busy = $state(false);
 	let error = $state('');
 	const mine = $derived(reactions.find((r) => r.person_id === personId)?.emoji);
+	/** All emoji are in view */
+	let choosing = $state(false);
+	const id = $props.id();
+	/** Chosen from the longer list: shown on the button that opens it */
+	const other = $derived(MORE_REACTIONS.find((emoji) => emoji === mine));
+
+	function react(emoji: string) {
+		choosing = false;
+		void call('reaction', 'POST', { emoji: mine === emoji ? null : emoji });
+	}
 
 	const call: Call = async (action, method, body) => {
 		error = '';
@@ -78,10 +89,20 @@
 	{#if personId !== null}
 		{#if !own}
 			<div class="flex gap-2" role="group" aria-label={name ? L(`Reageer op ${name}`, `React to ${name}`) : L('Reageer op deze foto', 'React to this photo')}>
-				{#each REACTIONS as emoji}
-					<button type="button" aria-pressed={mine === emoji} onclick={() => call('reaction', 'POST', { emoji: mine === emoji ? null : emoji })} class="reaction">{emoji}</button>
+				{#each QUICK_REACTIONS as emoji}
+					<button type="button" aria-pressed={mine === emoji} onclick={() => react(emoji)} class="reaction">{emoji}</button>
 				{/each}
+				<button type="button" aria-expanded={choosing} aria-controls={id} aria-label={other ? L(`Meer emoji’s, nu ${other}`, `More emoji, now ${other}`) : L('Meer emoji’s', 'More emoji')} onclick={() => (choosing = !choosing)} class={['reaction grid place-items-center', { chosen: other }]}>
+					{#if other}{other}{:else}<SmilePlus size={22} aria-hidden="true" />{/if}
+				</button>
 			</div>
+			{#if choosing}
+				<div {id} class="more-emoji" role="group" aria-label={L('Meer emoji’s', 'More emoji')}>
+					{#each MORE_REACTIONS as emoji}
+						<button type="button" aria-pressed={mine === emoji} onclick={() => react(emoji)} class="reaction">{emoji}</button>
+					{/each}
+				</div>
+			{/if}
 			{@render actions?.(call)}
 		{/if}
 		<form onsubmit={reply} class="flex gap-2">
@@ -111,10 +132,19 @@
 		font-size: 1.375rem;
 		line-height: 1;
 	}
+	.more-emoji {
+		display: grid;
+		grid-template-columns: repeat(6, 1fr);
+		gap: 0.5rem;
+	}
+	.more-emoji .reaction {
+		border-color: transparent;
+	}
 	.reaction:active {
 		transform: scale(0.94);
 	}
-	.reaction[aria-pressed='true'] {
+	.reaction[aria-pressed='true'],
+	.chosen {
 		border-color: var(--color-solid);
 		background: var(--color-brand-100);
 	}
@@ -122,7 +152,11 @@
 	.dark-talk .field {
 		border-color: rgb(255 255 255 / 0.35);
 	}
-	.dark-talk .reaction[aria-pressed='true'] {
+	.dark-talk .more-emoji .reaction:not([aria-pressed='true']) {
+		border-color: transparent;
+	}
+	.dark-talk .reaction[aria-pressed='true'],
+	.dark-talk .chosen {
 		border-color: var(--color-gold);
 		background: rgb(255 255 255 / 0.2);
 	}
@@ -134,6 +168,10 @@
 		color: rgb(255 255 255 / 0.75);
 	}
 	/* The photo stays the main thing */
+	.dark-talk .more-emoji {
+		max-height: 11.5rem;
+		overflow-y: auto;
+	}
 	.dark-talk .replies {
 		max-height: 7.5rem;
 		overflow-y: auto;

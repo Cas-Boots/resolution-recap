@@ -173,6 +173,10 @@
 	.bars .now {
 		animation: fill linear forwards;
 	}
+	/* Nothing moves on while somebody is choosing an emoji */
+	.story:has(:global(.more-emoji)) .now {
+		animation-play-state: paused !important;
+	}
 	@keyframes fill {
 		to {
 			width: 100%;
