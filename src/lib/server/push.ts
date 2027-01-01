@@ -4,10 +4,11 @@ import { localDateString } from '$lib/seasonRules';
 import { canonicalSportTag, findSport } from '$lib/sports';
 import { translations } from '$lib/i18n';
 import { isCake } from '$lib/metrics';
-import { getFeedEntry, getPushSubscriptions, getSetting, removePushSubscription, setSetting } from './db';
+import { getFeedEntry, getFeedReactions, getPushSubscriptions, getPushSubscriptionsOf, getSetting, removePushSubscription, setSetting, type PushSubscriptionRow } from './db';
 
 // Long enough to undo an entry before everybody hears about it
 const DELAY_MS = 30_000;
+const REACTION_DELAY_MS = 8_000;
 
 // The only places browsers hand out push addresses for. Without this list a participant
 // could make the server send requests to any address.
@@ -48,27 +49,51 @@ async function send(id: number): Promise<void> {
 	yesterday.setDate(yesterday.getDate() - 1);
 	if (entry.entry_date < localDateString(yesterday)) return;
 
+	const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
+	await deliver(getPushSubscriptions(entry.person_id), `entry-${id}`, (nl) => {
+		const what = sport
+			? `${sport.emoji} ${translations[nl ? 'nl' : 'en'].sports[sport.translationKey] ?? sport.englishLabel}`
+			: translateMetric(entry.metric_name, nl ? 'nl' : 'en', entry.metric_name_nl);
+		const title = sport
+			? nl ? `${entry.person_name} heeft gesport!` : `${entry.person_name} worked out!`
+			: isCake(entry.metric_name)
+				? nl ? `${entry.person_name} heeft taart gegeten!` : `${entry.person_name} had cake!`
+				: entry.person_name;
+		const body = entry.caption ? `${sport ? `${what}: ` : ''}${entry.caption}` : sport ? what : nl ? 'Bekijk de foto.' : 'See the photo.';
+		return { title, body };
+	});
+}
+
+const waiting = new Set<string>();
+
+/** Tells somebody that their photo got a reaction. Waits a moment, so changing your mind gives one notification. */
+export function announceReaction(entryId: number, personId: number): void {
+	const key = `${entryId}-${personId}`;
+	if (waiting.has(key)) return;
+	waiting.add(key);
+	setTimeout(() => {
+		waiting.delete(key);
+		const entry = getFeedEntry(entryId);
+		const reaction = getFeedReactions(entryId).find((r) => r.person_id === personId);
+		if (!entry || !reaction) return;
+		const subscriptions = getPushSubscriptionsOf(entry.person_id);
+		void deliver(subscriptions, `reaction-${key}`, (nl) => ({
+			title: nl ? `${reaction.name} reageert met ${reaction.emoji}` : `${reaction.name} reacted with ${reaction.emoji}`,
+			body: nl ? 'Op jouw foto in de feed.' : 'To your photo in the feed.'
+		})).catch((e) => console.error('Push failed:', (e as Error).message));
+	}, REACTION_DELAY_MS).unref();
+}
+
+async function deliver(subscriptions: PushSubscriptionRow[], tag: string, text: (nl: boolean) => { title: string; body: string }): Promise<void> {
 	const origin = process.env.ORIGIN ?? '';
 	const { publicKey, privateKey } = vapidKeys();
 	const vapidDetails = { subject: origin.startsWith('https://') ? origin : 'mailto:noreply@example.com', publicKey, privateKey };
-
-	const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
 	await Promise.all(
-		getPushSubscriptions(entry.person_id).map(async (sub) => {
-			const nl = sub.locale !== 'en';
-			const what = sport
-				? `${sport.emoji} ${translations[nl ? 'nl' : 'en'].sports[sport.translationKey] ?? sport.englishLabel}`
-				: translateMetric(entry.metric_name, nl ? 'nl' : 'en', entry.metric_name_nl);
-			const title = sport
-				? nl ? `${entry.person_name} heeft gesport!` : `${entry.person_name} worked out!`
-				: isCake(entry.metric_name)
-					? nl ? `${entry.person_name} heeft taart gegeten!` : `${entry.person_name} had cake!`
-					: entry.person_name;
-			const body = entry.caption ? `${sport ? `${what}: ` : ''}${entry.caption}` : sport ? what : nl ? 'Bekijk de foto.' : 'See the photo.';
+		subscriptions.map(async (sub) => {
 			try {
 				await sendNotification(
 					{ endpoint: sub.endpoint, keys: { p256dh: sub.p256dh, auth: sub.auth } },
-					JSON.stringify({ title, body, tag: `entry-${id}` }),
+					JSON.stringify({ ...text(sub.locale !== 'en'), tag }),
 					{ vapidDetails, TTL: 12 * 3600, timeout: 10_000 }
 				);
 			} catch (e) {

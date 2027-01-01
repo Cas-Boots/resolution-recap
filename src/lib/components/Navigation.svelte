@@ -17,6 +17,7 @@
 	import Settings from '@lucide/svelte/icons/settings';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import List from '@lucide/svelte/icons/list';
+	import Images from '@lucide/svelte/icons/images';
 	import Users from '@lucide/svelte/icons/users';
 	import Dumbbell from '@lucide/svelte/icons/dumbbell';
 	import LogOut from '@lucide/svelte/icons/log-out';
@@ -64,6 +65,7 @@
 	]);
 
 	const secondaryLinks = $derived<Link[]>([
+		{ href: `${base}/feed`, label: 'Feed', icon: Images },
 		{ href: `${base}/proof`, label: L('Bewijs', 'Proof'), icon: Camera, badge: proofToReview },
 		{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 		{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
@@ -125,11 +127,12 @@
 <nav aria-label={L('Hoofdmenu', 'Main menu')} class="hidden lg:block sticky top-0 z-40 bg-field text-white border-b border-white/20 print:hidden">
 	<div class="max-w-6xl mx-auto px-6 flex items-center h-14 gap-1">
 		<a href={mainLinks[0].href} class="font-extrabold text-xl mr-4">Recap</a>
-		{#each [...mainLinks, ...moreLinks] as link}
+		{#each [...mainLinks, ...moreLinks] as link, i}
+			<!-- The tracker has many links: on a narrow screen "Recap" is the way home -->
 			<a
 				href={link.href}
 				aria-current={isActive(link.href) ? 'page' : undefined}
-				class="px-1.5 xl:px-2.5 h-full flex items-center text-[0.9375rem] border-b-4 {isActive(link.href)
+				class="px-1.5 xl:px-2.5 h-full {i === 0 && moreLinks.length > 0 ? 'hidden xl:flex' : 'flex'} items-center text-[0.9375rem] border-b-4 {isActive(link.href)
 					? 'border-gold font-bold'
 					: 'border-transparent font-medium text-white/85 hover:text-white'}"
 			>

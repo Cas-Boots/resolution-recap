@@ -4,6 +4,7 @@
 	import { base } from '$app/paths';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import NotifyCard from '$lib/components/NotifyCard.svelte';
+	import StoryViewer from '$lib/components/StoryViewer.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { FEED_DAYS, REACTIONS } from '$lib/feed';
 	import { translateMetric } from '$lib/i18n';
@@ -31,8 +32,50 @@
 		return `${metricEmoji(post.metric.name, post.metric.emoji)} ${translateMetric(post.metric.name, getLocale(), post.metric.name_nl)}`;
 	}
 
+	// --- Stories: per person, oldest first, like they happened ---
+	const SEEN = 'stories-seen';
+	let viewer: StoryViewer;
+	let seen = $state<number[]>([]);
+	onMount(() => {
+		try {
+			seen = JSON.parse(localStorage.getItem(SEEN) ?? '[]');
+		} catch {
+			// Everything counts as new then
+		}
+	});
+	function markSeen(id: number) {
+		if (seen.includes(id)) return;
+		seen = [...seen, id].filter((i) => data.posts.some((p) => p.id === i)); // forget what left the feed
+		try {
+			localStorage.setItem(SEEN, JSON.stringify(seen));
+		} catch {
+			// Private mode
+		}
+	}
+	const src = (post: Post) => `${base}/api/entries/${post.id}/photo?v=${post.photo}`;
+	const alt = (post: Post) => L(`Foto van ${post.person.name}: ${what(post)}`, `Photo by ${post.person.name}: ${what(post)}`) + (post.caption ? `. ${post.caption}` : '');
+	const stories = $derived(data.posts.map((p) => ({ id: p.id, person: p.person, what: what(p), when: ago(p), src: src(p), alt: alt(p) })));
+	const people = $derived.by(() => {
+		const names = [...new Set(data.posts.map((p) => p.person.name))];
+		const list = names.map((name) => {
+			const posts = data.posts.filter((p) => p.person.name === name).reverse();
+			return { ...posts[0].person, ids: posts.map((p) => p.id), fresh: posts.some((p) => !p.own && !seen.includes(p.id)) };
+		});
+		return [...list.filter((p) => p.fresh), ...list.filter((p) => !p.fresh)];
+	});
+	/** This person from their first new photo, and then on to the next people with something new */
+	function playFrom(name: string) {
+		const fresh = (ids: number[]) => ids.filter((id) => !seen.includes(id));
+		const start = people.findIndex((p) => p.name === name);
+		const own = fresh(people[start].ids);
+		const next = people[start].fresh ? people.slice(start + 1).filter((p) => p.fresh).flatMap((p) => fresh(p.ids)) : [];
+		viewer.play([...(people[start].fresh && own.length ? own : people[start].ids), ...next]);
+	}
+
 	// SQLite keeps UTC
-	const posted = (post: Post) => new Date(`${post.postedAt.replace(' ', 'T')}Z`);
+	function posted(post: Post): Date {
+		return new Date(`${post.postedAt.replace(' ', 'T')}Z`);
+	}
 
 	function ago(post: Post): string {
 		const minutes = Math.max(0, Math.round((Date.now() - posted(post).getTime()) / 60_000));
@@ -63,9 +106,34 @@
 	}
 </script>
 
+{#snippet reactionsOf(post: Post)}
+	{#if data.personId && !post.own}
+		<div class="flex gap-2" role="group" aria-label={L(`Reageer op ${post.person.name}`, `React to ${post.person.name}`)}>
+			{#each REACTIONS as emoji}
+				<button type="button" aria-pressed={mine(post) === emoji} onclick={() => react(post, emoji)} class="reaction">{emoji}</button>
+			{/each}
+		</div>
+	{/if}
+	{#if post.reactions.length > 0}
+		<p class="flex flex-wrap gap-x-3 {data.personId && !post.own ? 'mt-2' : ''}">
+			{#each post.reactions as r (r.person_id)}<span>{r.emoji} {r.name}</span>{/each}
+		</p>
+	{/if}
+{/snippet}
+
 <PageHeader title="Feed" subtitle={L(`De foto’s van iedereen, van de laatste ${FEED_DAYS} dagen.`, `Everybody’s photos from the last ${FEED_DAYS} days.`)} seasonMenu={false} />
 
 <div class="mx-auto max-w-lg space-y-5">
+	{#if people.length > 0}
+		<section aria-label={L('Verhalen', 'Stories')} class="stories scrollbar-hide">
+			{#each people as p (p.name)}
+				<button type="button" onclick={() => playFrom(p.name)} aria-label={p.fresh ? L(`Nieuwe foto’s van ${p.name} bekijken`, `View new photos by ${p.name}`) : L(`Foto’s van ${p.name} bekijken`, `View photos by ${p.name}`)}>
+					<span class="circle" class:fresh={p.fresh}><Avatar name={p.name} emoji={p.emoji} size="3.5rem" /></span>
+					<span class="max-w-full truncate" class:font-bold={p.fresh}>{p.name}</span>
+				</button>
+			{/each}
+		</section>
+	{/if}
 	<NotifyCard />
 	{#if error}<p role="alert" class="rounded-lg bg-danger-50 p-3 text-danger-700">{error}</p>{/if}
 
@@ -79,25 +147,10 @@
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
-			<div class="bg-[#0c1712]">
-				<img src="{base}/api/entries/{post.id}/photo?v={post.photo}" alt={L(`Foto van ${post.person.name}: ${what(post)}`, `Photo by ${post.person.name}: ${what(post)}`) + (post.caption ? `. ${post.caption}` : '')} loading="lazy" class="photo" />
-			</div>
-			{#if (data.personId && !post.own) || post.reactions.length > 0}
-				<footer class="p-3">
-					{#if data.personId && !post.own}
-						<div class="flex gap-2" role="group" aria-label={L(`Reageer op ${post.person.name}`, `React to ${post.person.name}`)}>
-							{#each REACTIONS as emoji}
-								<button type="button" aria-pressed={mine(post) === emoji} onclick={() => react(post, emoji)} class="reaction">{emoji}</button>
-							{/each}
-						</div>
-					{/if}
-					{#if post.reactions.length > 0}
-						<p class="flex flex-wrap gap-x-3 text-gray-700 {data.personId && !post.own ? 'mt-2' : ''}">
-							{#each post.reactions as r (r.person_id)}<span>{r.emoji} {r.name}</span>{/each}
-						</p>
-					{/if}
-				</footer>
-			{/if}
+			<button type="button" onclick={() => viewer.play([post.id])} class="block w-full bg-[#0c1712]">
+				<img src={src(post)} alt={alt(post)} loading="lazy" class="photo" />
+			</button>
+			{#if (data.personId && !post.own) || post.reactions.length > 0}<footer class="p-3">{@render reactionsOf(post)}</footer>{/if}
 		</article>
 	{:else}
 		<div class="card p-6 text-center">
@@ -109,6 +162,13 @@
 	{/each}
 </div>
 
+<StoryViewer bind:this={viewer} {stories} onseen={markSeen}>
+	{#snippet reactions(story)}
+		{@const post = data.posts.find((p) => p.id === story.id)}
+		{#if post}{@render reactionsOf(post)}{/if}
+	{/snippet}
+</StoryViewer>
+
 <style>
 	.photo {
 		display: block;
@@ -116,6 +176,33 @@
 		min-height: 12rem;
 		max-height: 85vh;
 		object-fit: contain; /* nothing that was put on the photo may fall off */
+	}
+	.stories {
+		display: flex;
+		gap: 0.75rem;
+		overflow-x: auto;
+		padding: 0.25rem;
+	}
+	.stories button {
+		display: grid;
+		flex: none;
+		justify-items: center;
+		gap: 0.25rem;
+		width: 4.75rem;
+	}
+	.circle {
+		display: grid;
+		place-items: center;
+		width: 4.5rem;
+		height: 4.5rem;
+		border: 4px solid var(--color-gray-300);
+		border-radius: 50%;
+		background: var(--color-surface);
+		font-size: 2.25rem;
+		line-height: 1;
+	}
+	.circle.fresh {
+		border-color: var(--color-solid);
 	}
 	.reaction {
 		flex: 1;

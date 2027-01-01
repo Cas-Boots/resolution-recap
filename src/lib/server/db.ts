@@ -1059,6 +1059,11 @@ export function getLatestFeedId(personId?: number): number {
 	return (db.prepare(`SELECT MAX(id) AS id FROM (${FEED_QUERY} AND e.person_id IS NOT ?)`).get(personId ?? null) as { id: number | null }).id ?? 0;
 }
 
+export function getFeedReactions(entryId: number): { person_id: number; name: string; emoji: string }[] {
+	return db.prepare('SELECT r.person_id, p.name, r.emoji FROM feed_reactions r JOIN people p ON p.id = r.person_id WHERE r.entry_id = ?')
+		.all(entryId) as { person_id: number; name: string; emoji: string }[];
+}
+
 export function setReaction(entryId: number, personId: number, emoji: string | null): void {
 	if (emoji) db.prepare('INSERT OR REPLACE INTO feed_reactions (entry_id, person_id, emoji) VALUES (?, ?, ?)').run(entryId, personId, emoji);
 	else db.prepare('DELETE FROM feed_reactions WHERE entry_id = ? AND person_id = ?').run(entryId, personId);
@@ -1079,6 +1084,10 @@ export function savePushSubscription(sub: PushSubscriptionRow, personId?: number
 
 export function removePushSubscription(endpoint: string): void {
 	db.prepare('DELETE FROM push_subscriptions WHERE endpoint = ?').run(endpoint);
+}
+
+export function getPushSubscriptionsOf(personId: number): PushSubscriptionRow[] {
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id = ?').all(personId) as PushSubscriptionRow[];
 }
 
 /** Everybody's subscriptions except those of the person it is about */
