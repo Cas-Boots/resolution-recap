@@ -180,10 +180,13 @@
 		shots[at] = makeShot(photo, live);
 		shown(takenOn);
 	}
-	function removeShot() {
-		shots.splice(at, 1);
-		at = Math.max(0, at - 1);
-		if (shots.length === 0) viewer?.close();
+	function removeShot(index: number) {
+		shots.splice(index, 1);
+		if (index <= at) at = Math.max(0, at - 1);
+		if (shots.length > 0) return;
+		viewer?.close();
+		if (dayFromPhoto) day = maxDay;
+		dayFromPhoto = false;
 	}
 	function showShot(index: number) {
 		leaveShot();
@@ -375,9 +378,12 @@
 			<h2 id="photo" class="text-xl font-extrabold">{shots.length > 1 ? L('Je foto’s', 'Your photos') : shot ? L('Je foto', 'Your photo') : L('Begin met een foto', 'Start with a photo')}</h2>
 			<div role="group" aria-labelledby="photo" class="photos mb-6 mt-3">
 				{#each shots as s, i (s.id)}
-					<button type="button" class="taken" onclick={() => openShot(i)} aria-label={shots.length > 1 ? L(`Foto ${i + 1} van ${shots.length} bekijken`, `View photo ${i + 1} of ${shots.length}`) : L('Foto bekijken of toevoegen', 'View or add photos')}>
-						<img src="data:image/jpeg;base64,{s.thumbnail}" alt="" />
-					</button>
+					<div class="taken">
+						<button type="button" onclick={() => openShot(i)} aria-label={shots.length > 1 ? L(`Foto ${i + 1} van ${shots.length} bekijken`, `View photo ${i + 1} of ${shots.length}`) : L('Foto bekijken of toevoegen', 'View or add photos')}>
+							<img src="data:image/jpeg;base64,{s.thumbnail}" alt="" />
+						</button>
+						<button type="button" class="off" disabled={busy} onclick={() => removeShot(i)} aria-label={L(`Foto ${i + 1} weghalen`, `Remove photo ${i + 1}`)}><span><X size={18} aria-hidden="true" /></span></button>
+					</div>
 				{:else}
 					<button type="button" class="frame" onclick={() => buttons?.openCamera()}>
 						<Camera size={40} aria-hidden="true" class="shrink-0 text-brand-600" />
@@ -512,9 +518,7 @@
 			{#if shots.length < MAX_PHOTOS}
 				<button type="button" class="more" aria-label={L('Nog een foto', 'Another photo')} onclick={() => adder?.openCamera()}><Plus size={22} aria-hidden="true" />{#if shots.length < 2}{L('Nog een foto', 'Another photo')}{/if}</button>
 			{/if}
-			{#if shots.length > 1}
-				<button type="button" class="more ml-auto" aria-label={L('Deze foto weghalen', 'Remove this photo')} onclick={removeShot}><Trash2 size={20} aria-hidden="true" /></button>
-			{/if}
+			<button type="button" class="more ml-auto" disabled={busy} aria-label={L('Deze foto weghalen', 'Remove this photo')} onclick={() => removeShot(at)}><Trash2 size={20} aria-hidden="true" /></button>
 		</div>
 		{#if chooseHere}
 			<div class="picks scrollbar-hide" role="group" aria-label={L('Wat heb je gedaan?', 'What did you do?')}>
@@ -559,12 +563,34 @@
 		gap: 0.4rem;
 		height: 9rem;
 	}
-	.photos button {
+	.photos > * {
 		flex: 1;
 		min-width: 0;
 		overflow: hidden;
 		border-radius: 0.75rem;
 		touch-action: manipulation;
+	}
+	.taken {
+		position: relative;
+	}
+	.taken button:first-child {
+		width: 100%;
+		height: 100%;
+	}
+	.off {
+		position: absolute;
+		top: 0;
+		right: 0;
+		display: grid;
+		place-items: center;
+		width: 2.75rem;
+		height: 2.75rem;
+	}
+	.off span {
+		padding: 0.3rem;
+		border-radius: 50%;
+		background: rgb(5 20 14 / 0.75);
+		color: #fff;
 	}
 	.taken img {
 		width: 100%;

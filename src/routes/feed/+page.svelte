@@ -14,6 +14,7 @@
 	import { localDateString } from '#lib/seasonRules.ts';
 	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
 	import Camera from '@lucide/svelte/icons/camera';
+	import EntrySheet from '#lib/components/EntrySheet.svelte';
 	import PostTalk from '#lib/components/PostTalk.svelte';
 	import type { PageData } from './$types';
 
@@ -29,6 +30,7 @@
 	// --- Stories: per person, oldest first, like they happened ---
 	const SEEN = 'stories-seen';
 	let viewer: StoryViewer;
+	let sheet: EntrySheet;
 	let seen = $state<number[]>([]);
 	onMount(() => {
 		try {
@@ -82,8 +84,9 @@
 	/** Only when it was logged for another day than it was posted */
 	function otherDay(post: Post): string {
 		if (post.entryDate === localDateString(posted(post))) return '';
-		return L('van ', 'from ') + formatDay(new Date(`${post.entryDate}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
+		return L('van ', 'from ') + entryDay(post);
 	}
+	const entryDay = (post: Post) => formatDay(new Date(`${post.entryDate}T12:00:00`), getDateLocale(), { weekday: 'short', day: 'numeric', month: 'short' });
 
 	// --- "Seen by" for who posted it ---
 	/** Writing a reply: the camera button would be in the way */
@@ -162,7 +165,12 @@
 				{/each}
 			</div>
 			{#if post.photos.length > 1}<p class="px-3 pt-2 text-sm text-gray-600">{L(`${post.photos.length} foto’s, veeg om ze te zien`, `${post.photos.length} photos, swipe to see them`)}</p>{/if}
-			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3"><PostTalk {post} personId={data.personId} /></footer>{/if}
+			{#if data.personId || post.reactions.length > 0 || post.replies.length > 0}<footer class="p-3">
+				{#if post.own && post.votable}
+					<button type="button" onclick={() => sheet.open({ id: post.id, photos: post.photos, title: postTitle(post), day: entryDay(post) })} class="mb-1 min-h-11 font-semibold underline underline-offset-4">{L('Foto’s toevoegen of verwijderen', 'Add or delete photos')}</button>
+				{/if}
+				<PostTalk {post} personId={data.personId} />
+			</footer>{/if}
 		</article>
 		<!-- It shows up a moment later: above the first photo it would push that down -->
 		{#if n === 0}<NotifyCard />{/if}
@@ -180,6 +188,8 @@
 {#if data.personId && !writing}
 	<a href={resolve('log?camera')} aria-label={L('Foto maken', 'Take photo')} class="shoot"><Camera size={30} aria-hidden="true" /></a>
 {/if}
+
+<EntrySheet bind:this={sheet} />
 
 <StoryViewer bind:this={viewer} {stories} onseen={markSeen}>
 	{#snippet reactions(story)}

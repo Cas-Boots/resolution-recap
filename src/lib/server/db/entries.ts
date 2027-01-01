@@ -241,6 +241,12 @@ export function softDeleteEntries(ids: number[], byPersonId?: number): void {
 	})();
 }
 
+/** Somebody may bring back what they deleted, not what a manager took away. */
+export function deletedByPerson(entryId: number, personId: number): boolean {
+	const by = db.prepare(`SELECT performed_by_person_id FROM entry_audit WHERE entry_id = ? AND action = 'delete' ORDER BY id DESC LIMIT 1`).pluck().get(entryId);
+	return by === personId;
+}
+
 export function undeleteEntries(ids: number[], byPersonId?: number): void {
 	db.transaction(() => {
 		for (const entry of ids.map(getEntry)) {

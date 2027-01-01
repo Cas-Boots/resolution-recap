@@ -7,6 +7,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
+	import EntrySheet from '#lib/components/EntrySheet.svelte';
 	import PostTalk from '#lib/components/PostTalk.svelte';
 	import StoryViewer from '#lib/components/StoryViewer.svelte';
 	import { groupBy } from '#lib/groupBy.ts';
@@ -29,6 +30,7 @@
 	let loved = $state(false);
 	let limit = $state(PAGE);
 	let viewer: StoryViewer;
+	let sheet: EntrySheet;
 	let error = $state('');
 
 	/** Photos of a moment; this many show before you open it */
@@ -145,7 +147,7 @@
 						{/each}
 					</ul>
 				{/if}
-				<button type="button" onclick={() => setForm.open(set)} class="mt-2 min-h-11 font-semibold underline underline-offset-4">{set.editable ? L('Foto’s toevoegen of wijzigen', 'Add photos or edit') : L('Jouw foto’s toevoegen', 'Add your photos')}</button>
+				<button type="button" onclick={() => setForm.open(set)} class="mt-2 min-h-11 font-semibold underline underline-offset-4">{set.editable ? L('Foto’s toevoegen, verwijderen of wijzigen', 'Add, delete or edit photos') : set.photos.some((p) => p.removable) ? L('Jouw foto’s toevoegen of verwijderen', 'Add or delete your photos') : L('Jouw foto’s toevoegen', 'Add your photos')}</button>
 			</section>
 		{/each}
 
@@ -174,6 +176,7 @@
 {/if}
 
 <SetForm bind:this={setForm} />
+<EntrySheet bind:this={sheet} />
 
 <StoryViewer bind:this={setViewer} stories={allSetStories} onseen={() => {}} album>
 	{#snippet reactions(story)}
@@ -190,8 +193,11 @@
 	{#snippet reactions(story)}
 		{const post = $derived(posts.get(story.id))}
 		{#if post}
-			{#if post.own && post.votable && post.photos.length > 1}
-				<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removePhoto(post.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>
+			{#if post.own && post.votable}
+				<div class="flex flex-wrap gap-x-5">
+					{#if post.photos.length > 1}<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => removePhoto(post.id, story.photo)}>{L('Deze foto verwijderen', 'Delete this photo')}</button>{/if}
+					<button type="button" class="min-h-11 underline underline-offset-4" onclick={() => sheet.open({ id: post.id, photos: post.photos, title: postTitle(post), day: day(post.entryDate) })}>{post.photos.length > 1 ? L('Meer wijzigen', 'Change more') : L('Foto’s toevoegen of verwijderen', 'Add or delete photos')}</button>
+				</div>
 				{#if error}<p role="alert" class="font-semibold text-gold">{error}</p>{/if}
 			{/if}
 			<PostTalk {post} personId={data.personId} dark />

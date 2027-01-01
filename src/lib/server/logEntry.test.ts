@@ -50,3 +50,20 @@ it('checks what is sent before the handler gets it', async () => {
 	expect((await call('{"n":"2"}')).status).toBe(400);
 	expect((await call('not json')).status).toBe(400);
 });
+
+it('lets you bring back what you deleted, but not what a manager took away', async () => {
+	const { DELETE } = await import('../../routes/api/entries/+server');
+	const result = logEntry(workout, me);
+	const id = 'entry' in result ? result.entry.id : 0;
+	const call = async (locals: object, action?: 'undelete') => {
+		const request = new Request('http://x/', { method: 'DELETE', body: JSON.stringify({ id, action }) });
+		return (await DELETE({ locals, url: new URL('http://x/'), request, params: {} } as unknown as Parameters<typeof DELETE>[0])).status;
+	};
+	expect(await call(me, 'undelete')).toBe(403); // nothing to bring back
+	expect(await call(me)).toBe(200);
+	expect(await call({ personId: 3, isManager: false }, 'undelete')).toBe(403);
+	expect(await call(me, 'undelete')).toBe(200);
+	expect(db.getEntry(id)?.deleted_at).toBeNull();
+	expect(await call(manager)).toBe(200);
+	expect(await call(me, 'undelete')).toBe(403);
+});

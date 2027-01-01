@@ -1,4 +1,5 @@
 import {
+	deletedByPerson,
 	getActiveSeason,
 	getEntriesForPerson,
 	getEntriesForSeason,
@@ -36,10 +37,12 @@ export const PUT = endpoint({ allow: ['manager'], body: EntryUpdateSchema }, ({ 
 export const DELETE = endpoint({ allow: ['person', 'manager'], body: EntryDeleteSchema }, ({ locals, body }) => {
 	const { ids, action } = body;
 	if (!locals.isManager) {
-		const entry = ids.length === 1 && !action ? getEntry(ids[0]) : undefined;
-		if (!entry || entry.deleted_at || entry.person_id !== locals.personId || entry.season_id !== getActiveSeason()?.id) {
+		const entry = ids.length === 1 ? getEntry(ids[0]) : undefined;
+		if (!entry || entry.person_id !== locals.personId || entry.season_id !== getActiveSeason()?.id) {
 			return problem(403, 'You can only delete your own entries');
 		}
+		const allowed = action === 'undelete' ? entry.deleted_at && deletedByPerson(entry.id, entry.person_id) : !entry.deleted_at;
+		if (!allowed) return problem(403, 'You can only bring back what you deleted yourself');
 	}
 	if (action === 'undelete') undeleteEntries(ids, locals.personId);
 	else softDeleteEntries(ids, locals.personId);

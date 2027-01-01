@@ -2,12 +2,15 @@
 	import { callApi } from '#lib/api.ts';
 	import { tick } from 'svelte';
 	import { refreshAll } from '$app/navigation';
+	import { resolve } from '$app/paths';
 	import { MAX_SET_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '#lib/feed.ts';
 	import { compressPhoto, photoDate } from '#lib/photo.ts';
 	import { localDateString } from '#lib/seasonRules.ts';
 	import type { PhotoSet } from '#lib/server/photoSets.ts';
 	import { L } from '#lib/stores/locale.svelte.ts';
 	import Images from '@lucide/svelte/icons/images';
+	import Check from '@lucide/svelte/icons/check';
+	import Trash2 from '@lucide/svelte/icons/trash-2';
 	import X from '@lucide/svelte/icons/x';
 
 	type Item = { file: File; clientId: string };
@@ -24,6 +27,10 @@
 	let takenOn = $state('');
 	let dateChosen = false;
 	let saved = '';
+
+	/** What is already in the album and may be deleted by this person, and which of those are ticked */
+	let removable = $state.raw<string[]>([]);
+	let ticked = $state.raw<string[]>([]);
 
 	let items = $state.raw<Item[]>([]);
 	let busy = $state(false);
@@ -45,6 +52,8 @@
 		takenOn = set?.takenOn ?? localDateString();
 		dateChosen = !!set;
 		saved = set ? fields() : '';
+		removable = set?.photos.filter((p) => p.removable).map((p) => p.v) ?? [];
+		ticked = [];
 		items = [];
 		done = total = unreadable = 0;
 		error = '';
@@ -113,6 +122,25 @@
 		}
 	}
 
+	async function removeTicked() {
+		if (!confirm(L(`${photos(ticked.length)} verwijderen? Dit kun je niet terugdraaien.`, `Delete ${photos(ticked.length)}? You cannot undo this.`))) return;
+		busy = true;
+		error = '';
+		total = 0;
+		for (const v of ticked) {
+			const res = await callApi(`album/sets/${setId}/photo?v=${v}`, 'DELETE');
+			if (!res.ok && res.status !== 404) {
+				error = L('Niet alles is verwijderd. Controleer je internet en probeer het opnieuw.', 'Not everything was deleted. Check your internet and try again.');
+				break;
+			}
+			removable = removable.filter((p) => p !== v);
+			ticked = ticked.filter((p) => p !== v);
+			room++;
+		}
+		if (navigator.onLine) await refreshAll();
+		busy = false;
+	}
+
 	async function remove() {
 		if (!confirm(L('Alle foto’s van dit moment verwijderen, ook die van anderen? Dit kun je niet terugdraaien.', 'Delete all photos of this moment, also those from others? You cannot undo this.'))) return;
 		busy = true;
@@ -139,6 +167,24 @@
 				{items.length > 0 ? L(`${photos(items.length)} gekozen. Meer kiezen`, `${photos(items.length)} picked. Pick more`) : L('Kies foto’s', 'Pick photos')}
 				<input type="file" accept="image/*" multiple class="sr-only" onchange={pick} />
 			</label>
+			{#if items.length > 0}<button type="button" onclick={() => ((items = []), (error = ''))} class="!mt-1 min-h-11 font-semibold underline underline-offset-4">{L('Keuze wissen', 'Clear selection')}</button>{/if}
+			{#if removable.length > 0}
+				<div role="group" aria-labelledby="set-remove">
+					<p id="set-remove" class="font-semibold">{L('Verwijderen? Tik de foto’s aan', 'Delete? Tap the photos')}</p>
+					<ul class="mt-1 grid max-h-60 grid-cols-4 gap-1 overflow-y-auto">
+						{#each removable as v, i (v)}
+							{const on = $derived(ticked.includes(v))}
+							<li>
+								<button type="button" class="old" aria-pressed={on} aria-label={L(`Foto ${i + 1}`, `Photo ${i + 1}`)} onclick={() => (ticked = on ? ticked.filter((p) => p !== v) : [...ticked, v])}>
+									<img src={resolve(`api/album/sets/${setId}/photo?v=${v}&small`)} alt="" loading="lazy" decoding="async" width="360" height="360" />
+									{#if on}<b><Check size={26} aria-hidden="true" /></b>{/if}
+								</button>
+							</li>
+						{/each}
+					</ul>
+					{#if ticked.length > 0}<button type="button" onclick={removeTicked} class="btn btn-danger mt-2 w-full"><Trash2 size={20} aria-hidden="true" /> {L(`${photos(ticked.length)} verwijderen`, `Delete ${photos(ticked.length)}`)}</button>{/if}
+				</div>
+			{/if}
 			{#if editable}
 				<label class="block font-semibold">{L('Titel', 'Title')}
 					<input bind:value={title} required maxlength={MAX_SET_TITLE} placeholder={L('Oud en nieuw', 'New Year’s Eve')} class="field mt-1 font-normal" />
@@ -190,6 +236,28 @@
 	.pick:focus-within {
 		outline: 3px solid var(--color-gold);
 		outline-offset: 2px;
+	}
+	.old {
+		position: relative;
+		display: block;
+		width: 100%;
+		aspect-ratio: 1;
+		overflow: hidden;
+		border-radius: 0.375rem;
+		background: var(--color-gray-200);
+	}
+	.old img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.old b {
+		position: absolute;
+		inset: 0;
+		display: grid;
+		place-items: center;
+		background: rgb(5 20 14 / 0.6);
+		color: #fff;
 	}
 	progress {
 		height: 0.6rem;

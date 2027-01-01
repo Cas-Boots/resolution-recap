@@ -56,7 +56,6 @@ export interface Translations {
 		savedOffline: string;
 		saveFailed: string;
 		waiting: string;
-		confirmDelete: string;
 		logout: string;
 		switchLanguage: string;
 	};
@@ -175,7 +174,6 @@ export const translations: Record<Locale, Translations> = {
 			savedOffline: 'Saved on this device. It will be sent once you are online.',
 			saveFailed: 'Saving failed. Please try again.',
 			waiting: 'waiting to be sent',
-			confirmDelete: 'Delete this entry?',
 			logout: 'Log out',
 			switchLanguage: 'Nederlands',
 		},
@@ -292,7 +290,6 @@ export const translations: Record<Locale, Translations> = {
 			savedOffline: 'Bewaard op dit apparaat. Wordt verstuurd zodra je online bent.',
 			saveFailed: 'Opslaan is niet gelukt. Probeer het opnieuw.',
 			waiting: 'wacht op verzending',
-			confirmDelete: 'Deze log verwijderen?',
 			logout: 'Uitloggen',
 			switchLanguage: 'English',
 		},
