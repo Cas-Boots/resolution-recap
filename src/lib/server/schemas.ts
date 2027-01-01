@@ -1,6 +1,6 @@
 import * as v from 'valibot';
 import { MAX_GOAL } from '$lib/seasonRules';
-import { MAX_CAPTION, MAX_PHOTOS } from '$lib/feed';
+import { MAX_CAPTION, MAX_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '$lib/feed';
 import { MAX_TIMES, parseGameName } from '$lib/boardGames';
 
 export const EntryCreateSchema = v.object({
@@ -76,6 +76,14 @@ export const PushSubscriptionSchema = v.object({
 		auth: v.pipe(v.string(), v.regex(/^[\w-]{20,30}=*$/))
 	})
 });
+
+export const PhotoSetSchema = v.object({
+	title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(MAX_SET_TITLE)),
+	text: v.pipe(v.string(), v.trim(), v.maxLength(MAX_SET_TEXT)),
+	takenOn: v.pipe(v.string(), v.isoDate())
+});
+
+export const SetPhotoSchema = v.object({ photo: v.string(), clientId: v.pipe(v.string(), v.uuid()) });
 
 export const PushChoicesSchema = v.object({ endpoint: v.string(), photos: v.boolean(), reminders: v.boolean() });
 

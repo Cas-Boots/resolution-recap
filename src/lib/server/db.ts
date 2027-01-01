@@ -217,6 +217,25 @@ function initializeSchema(database: DatabaseType) {
 			photo TEXT NOT NULL
 		);
 		CREATE INDEX IF NOT EXISTS idx_entry_photos_entry ON entry_photos(entry_id);
+		-- Photos of a moment such as New Year's Eve, apart from any entry. Without a person the tracker made it.
+		CREATE TABLE IF NOT EXISTS photo_sets (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			season_id INTEGER NOT NULL,
+			person_id INTEGER,
+			title TEXT NOT NULL,
+			text TEXT,
+			taken_on TEXT NOT NULL,
+			created_at TEXT NOT NULL DEFAULT (datetime('now'))
+		);
+		-- client_id is made by the phone, so a photo that is sent twice is stored once
+		CREATE TABLE IF NOT EXISTS set_photos (
+			id INTEGER PRIMARY KEY AUTOINCREMENT,
+			set_id INTEGER NOT NULL,
+			person_id INTEGER,
+			photo TEXT NOT NULL,
+			client_id TEXT UNIQUE
+		);
+		CREATE INDEX IF NOT EXISTS idx_set_photos_set ON set_photos(set_id);
 		-- Every total, streak and ranking reads from this
 		CREATE VIEW IF NOT EXISTS counted_entries AS
 			SELECT * FROM entries WHERE deleted_at IS NULL AND proof_status IS NOT 'rejected';
@@ -1453,7 +1472,7 @@ export function getPushSubscriptionsOf(personId: number): PushSubscriptionRow[] 
 }
 
 /** Who wants to hear about new photos, except the person it is about */
-export function getPushSubscriptions(exceptPersonId: number): PushSubscriptionRow[] {
+export function getPushSubscriptions(exceptPersonId: number | null): PushSubscriptionRow[] {
 	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE photos = 1 AND person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
 }
 
@@ -1494,6 +1513,7 @@ export function getPhotosInUse(): string[] {
 	return db.prepare(`
 		SELECT photo FROM entries WHERE photo IS NOT NULL
 		UNION SELECT photo FROM entry_photos
+		UNION SELECT photo FROM set_photos
 		UNION SELECT photo FROM people WHERE photo IS NOT NULL
 	`).pluck().all() as string[];
 }
@@ -1726,6 +1746,8 @@ export function exportAllData() {
 		...Object.fromEntries(BOARD_GAME_TABLES.map(([table]) => [table, db.prepare(`SELECT * FROM ${table}`).all()])),
 		entry_photos: db.prepare('SELECT * FROM entry_photos').all(),
 		entry_votes: db.prepare('SELECT * FROM entry_votes').all(),
+		photo_sets: db.prepare('SELECT * FROM photo_sets').all(),
+		set_photos: db.prepare('SELECT * FROM set_photos').all(),
 		exportedAt: new Date().toISOString()
 	};
 }
@@ -1748,6 +1770,8 @@ export interface ImportData {
 	board_game_distinct?: Record<string, string | number>[];
 	entry_photos?: Array<{ id: number; entry_id: number; photo: string }>;
 	entry_votes?: Array<{ entry_id: number; person_id: number }>;
+	photo_sets?: Array<{ id: number; season_id: number; person_id: number | null; title: string; text: string | null; taken_on: string; created_at: string }>;
+	set_photos?: Array<{ id: number; set_id: number; person_id: number | null; photo: string; client_id: string | null }>;
 	exportSchemaVersion?: number;
 	exportedAt?: string;
 }
@@ -1763,6 +1787,8 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 			// Clear existing data (in reverse order of dependencies)
 			db.exec('DELETE FROM entry_audit');
 			db.exec('DELETE FROM feed_reactions; DELETE FROM feed_replies; DELETE FROM feed_views; DELETE FROM entry_votes; DELETE FROM entry_photos');
+			// A backup from before the photo sets must not wipe them
+			if (data.photo_sets) db.exec('DELETE FROM set_photos; DELETE FROM photo_sets');
 			db.exec('DELETE FROM entries');
 			db.exec('DELETE FROM goals');
 			db.exec('DELETE FROM achievements');
@@ -1931,6 +1957,23 @@ export function importAllData(data: ImportData, mode: 'merge' | 'replace' = 'mer
 				imported.entry_photos = (imported.entry_photos || 0) + 1;
 			} catch (e) {
 				errors.push(`Photo ${row.id}: ${(e as Error).message}`);
+			}
+		}
+		for (const row of data.photo_sets ?? []) {
+			try {
+				db.prepare('INSERT OR REPLACE INTO photo_sets (id, season_id, person_id, title, text, taken_on, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)')
+					.run(row.id, row.season_id, row.person_id, row.title, row.text, row.taken_on, row.created_at);
+				imported.photo_sets = (imported.photo_sets || 0) + 1;
+			} catch (e) {
+				errors.push(`Photo set ${row.id}: ${(e as Error).message}`);
+			}
+		}
+		for (const row of data.set_photos ?? []) {
+			try {
+				db.prepare('INSERT OR REPLACE INTO set_photos (id, set_id, person_id, photo, client_id) VALUES (?, ?, ?, ?, ?)').run(row.id, row.set_id, row.person_id, row.photo, row.client_id);
+				imported.set_photos = (imported.set_photos || 0) + 1;
+			} catch (e) {
+				errors.push(`Photo ${row.photo}: ${(e as Error).message}`);
 			}
 		}
 		for (const row of data.entry_votes ?? []) {

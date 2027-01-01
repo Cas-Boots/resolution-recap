@@ -87,6 +87,8 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 `/album` shows all photos of the year to the whole group, with reactions and replies. Only the tracker also sees those with `entries.shared = 0`, from before people knew that the group would see them.
 
+Photos of a moment that is not an entry, such as New Year's Eve, are a set: a title, a date, a text and up to `MAX_SET_PHOTOS` photos (`photo_sets`, `set_photos`, `src/lib/server/photoSets.ts`). Anybody can start one on `/album` and add photos to somebody else's. They never count for anything. The phone sends the photos one by one, each with a `clientId`, so a failed one can be tried again. The date is only for show: a set belongs to the season in which it was made.
+
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
 `&small` gives a 360 px square for lists (`readThumb()`, made on first use in `photos/thumbs/`). With `?v=` the browser keeps a photo for a month, as a file never changes: always put it in the URL.
@@ -135,6 +137,10 @@ A game must not end up in the list twice. `gameKey()` in `src/lib/boardGames.ts`
 ### Offline Queue
 
 `src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
+
+### New Versions
+
+A new version never reloads the page by itself, because somebody may be taking a photo. `UpdateBar` shows a button when the server has a newer one (checked on opening the app and every five minutes); `src/lib/update.ts` lets the new service worker take over and reloads. Opening the app always gets the newest page from the network.
 
 ### Sports & Metrics
 

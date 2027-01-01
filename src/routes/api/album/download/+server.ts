@@ -1,6 +1,7 @@
 import type { RequestHandler } from './$types';
 import { getActivePeople, getAlbum } from '$lib/server/db';
 import { checkAuth, getSeasonOrError } from '$lib/server/handlers';
+import { getPhotoSets, getSetPhotoNames } from '$lib/server/photoSets';
 import { readPhoto } from '$lib/server/photos';
 import { zipStream } from '$lib/server/zip';
 
@@ -19,6 +20,11 @@ export const GET: RequestHandler = async ({ locals }) => {
 			read: () => readPhoto(photo)
 		}))
 	);
+	for (const set of getPhotoSets(season.id, locals)) {
+		getSetPhotoNames(set.id).forEach((photo, i) =>
+			files.push({ name: `${set.takenOn} ${safe(set.title)} ${set.id}/${String(i + 1).padStart(3, '0')}.jpg`, date: set.takenOn, read: () => readPhoto(photo) })
+		);
+	}
 	for (const p of getActivePeople()) {
 		if (p.photo) files.push({ name: `${safe(p.name)}/profielfoto.jpg`, date: `${season.year}-01-01`, read: () => readPhoto(p.photo!) });
 	}

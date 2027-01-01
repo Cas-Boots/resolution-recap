@@ -1,6 +1,7 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
+	import { setStories } from '$lib/photoSets';
 	import { postStories } from '$lib/posts';
 	import { findSport } from '$lib/sports';
 	import { getDateLocale, getT, L } from '$lib/stores/locale.svelte';
@@ -31,7 +32,10 @@
 
 	const workouts = $derived(film.logs.filter((l) => !l.cake));
 	const cakes = $derived(film.logs.length - workouts.length);
-	const pictures = $derived(film.photos.reduce((sum, p) => sum + p.post.photos.length, 0));
+	const pictures = $derived([...film.photos.map((p) => p.post), ...film.sets].reduce((sum, p) => sum + p.photos.length, 0));
+	/** Spread over the whole set, so not just the first hour of the party */
+	const spread = <T,>(list: T[], max: number): T[] => (list.length <= max ? list : Array.from({ length: max }, (_, i) => list[Math.floor((i * list.length) / max)]));
+	const moments = $derived(film.sets.map((set) => ({ ...set, stories: spread(setStories(set, ''), 12) })));
 	const sports = $derived(topSports(film.logs, 7));
 	const goals = $derived(
 		film.people
@@ -46,7 +50,9 @@
 		return known ? `${known.emoji} ${getT().sports[known.translationKey] ?? known.englishLabel}` : L('Andere sporten', 'Other sports');
 	};
 	const byLove = $derived([...film.photos].sort((a, b) => b.love - a.love || b.day - a.day));
-	const wall = $derived(byLove.slice(0, WALL).sort((a, b) => a.day - b.day).map((p) => postStories(p.post, '')[0]));
+	// At least half is for the workouts, if there are that many
+	const fromSets = $derived(spread(film.sets.flatMap((set) => setStories(set, '')), Math.max(WALL / 2, WALL - film.photos.length)));
+	const wall = $derived([...byLove.slice(0, WALL - fromSets.length).sort((a, b) => a.day - b.day).map((p) => postStories(p.post, '')[0]), ...fromSets]);
 	const portraits = $derived(
 		film.people.flatMap((person, i) => {
 			const own = film.logs.filter((l) => l.person === i);
@@ -58,13 +64,14 @@
 		})
 	);
 
-	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'end' } | { kind: 'portrait'; number: number };
+	type Scene = { kind: 'start' | 'race' | 'grid' | 'sports' | 'goals' | 'end' } | { kind: 'portrait' | 'moment'; number: number };
 	const scenes = $derived<Scene[]>([
 		{ kind: 'start' },
 		{ kind: 'race' },
 		{ kind: 'grid' },
 		{ kind: 'sports' },
 		...(goals.length > 0 ? [{ kind: 'goals' as const }] : []),
+		...moments.map((_, number) => ({ kind: 'moment' as const, number })),
 		...portraits.map((_, number) => ({ kind: 'portrait' as const, number })),
 		{ kind: 'end' }
 	]);
@@ -168,6 +175,16 @@
 							{/each}
 						</ol>
 						{#if goals.some((g) => g.part > 1)}<p class="note">{L('Het streepje in een gouden balk is het doel.', 'The notch in a golden bar is the goal.')}</p>{/if}
+					</div>
+				{:else if scene.kind === 'moment'}
+					{@const m = moments[scene.number]}
+					<div class="end">
+						<div>
+							<h2 class="score title">{m.title}</h2>
+							<p class="lead">{new Date(`${m.takenOn}T12:00:00`).toLocaleDateString(getDateLocale(), { day: 'numeric', month: 'long' })}</p>
+						</div>
+						<div class="wall big" aria-hidden="true">{#each m.stories as s, i}<img src={s.small} alt="" style="--i: {i}" />{/each}</div>
+						{#if m.text}<p class="story">{m.text}</p>{/if}
 					</div>
 				{:else if scene.kind === 'portrait'}
 					{@const p = portraits[scene.number]}
@@ -485,11 +502,25 @@
 		border-radius: 0.4rem;
 		animation: appear 0.5s calc(var(--i) * 0.06s) backwards;
 	}
+	.big img {
+		width: clamp(4.5rem, min(22vh, 13vw), 20rem);
+	}
+	.story {
+		flex: none;
+		max-width: 60ch;
+		max-height: 18vh;
+		overflow: hidden;
+		font-size: clamp(1rem, 1.8vw, 2rem);
+		white-space: pre-line;
+	}
 	.thanks {
 		flex: none;
 	}
 
 	@media (orientation: portrait) {
+		.big img {
+			width: min(27vw, 15vh);
+		}
 		.portrait {
 			display: flex;
 			flex-direction: column;

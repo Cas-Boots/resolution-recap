@@ -1,6 +1,7 @@
 <script lang="ts">
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
+	import UpdateBar from '$lib/components/UpdateBar.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
 	import { L, setServerLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
@@ -109,6 +110,9 @@
 	});
 </script>
 
+{#if role !== 'participant' || page.route.id === '/join/[token]'}
+	<div class="sticky top-0 z-40"><UpdateBar /></div>
+{/if}
 {#if page.route.id === '/join/[token]'}
 	{@render children()}
 {:else if !role}
@@ -138,6 +142,7 @@
 						{/each}
 					</nav>
 				</div>
+				<UpdateBar />
 			</header>
 		{:else}
 			<Navigation {role} sportsToReview={data.sportsToReview} onLogout={handleLogout} />
