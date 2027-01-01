@@ -2,7 +2,7 @@
 	import { page } from '$app/state';
 	import { base } from '$app/paths';
 	import { onMount } from 'svelte';
-	import { switchLogin, type Login } from '$lib/logins';
+	import type { Login } from '$lib/logins';
 	import { menuLinks, type MenuLink } from '$lib/menuLinks';
 	import { disablePush } from '$lib/push';
 	import type { Role } from '$lib/seasonRules';
@@ -14,23 +14,32 @@
 	import Moon from '@lucide/svelte/icons/moon';
 	import Languages from '@lucide/svelte/icons/languages';
 
-	/** The same menu for every role. Pages of another login are one tap away: that switches first. */
-	let { role, otherLogins, onLogout }: { role: Role; otherLogins: Login[]; onLogout: () => void } = $props();
+	interface Props {
+		role: Role;
+		otherLogins: Login[];
+		onLogout: () => void;
+		/** Pages where something has to be looked at, with how many */
+		attention?: Record<string, number>;
+	}
+
+	/** The same menu for every role. The server uses the login that a page belongs to, so these are plain links. */
+	let { role, otherLogins, onLogout, attention = {} }: Props = $props();
 
 	const t = $derived(getT());
 	let sheet: HTMLDialogElement | undefined = $state();
 	let darkMode = $state(false);
-	let busy = $state(false);
 	let error = $state('');
 
-	const ORDER: Role[] = ['participant', 'tracker', 'admin'];
+	const MANAGERS = ['tracker', 'admin'] as const;
+	const self = $derived(role === 'participant' || otherLogins.some((l) => l.role === 'participant'));
+	// Your own pages are in the bar. Without those, the bar has the pages of the login in use.
+	const own = $derived(self ? [] : menuLinks(role).more);
 	const groups = $derived(
-		[...otherLogins].sort((a, b) => ORDER.indexOf(a.role) - ORDER.indexOf(b.role)).map((login) => {
-			const { main, more } = menuLinks(login.role);
-			return { login, title: title(login), links: [...main, ...more] };
+		MANAGERS.filter((r) => (self && r === role) || otherLogins.some((l) => l.role === r)).map((r) => {
+			const { main, more } = menuLinks(r, self);
+			return { role: r, title: r === 'tracker' ? 'Tracker' : L('Beheer', 'Admin'), links: [...main, ...more] };
 		})
 	);
-	const own = $derived(menuLinks(role).more);
 
 	// app.html already set the class before the first paint
 	onMount(() => {
@@ -42,25 +51,11 @@
 		sheet?.showModal();
 	}
 
-	function title(login: Login): string {
-		if (login.role === 'participant') return login.name ?? L('Jezelf', 'Yourself');
-		return login.role === 'tracker' ? 'Tracker' : L('Beheer', 'Admin');
-	}
-
-	function isActive(href: string): boolean {
-		return page.url.pathname === href || page.url.pathname.startsWith(`${href}/`);
-	}
-
-	async function goAs(login: Login, link: MenuLink) {
-		busy = true;
-		error = '';
-		const result = await switchLogin(login.role, link.href);
-		if (result === 'ok') return;
-		busy = false;
-		error =
-			result === 'refused'
-				? L('Deze login werkt niet meer. Log opnieuw in met de PIN.', 'This login no longer works. Log in again with the PIN.')
-				: L('Dat is niet gelukt. Controleer je internet en probeer het opnieuw.', 'That failed. Check your internet and try again.');
+	function isActive(link: MenuLink, of: Role): boolean {
+		if (of !== role) return false;
+		const path = link.href.split('?')[0];
+		if (path === `${base}/` || path === `${base}/admin`) return page.url.pathname === path;
+		return page.url.pathname === path || page.url.pathname.startsWith(`${path}/`);
 	}
 
 	function toggleDarkMode() {
@@ -84,6 +79,25 @@
 	}
 </script>
 
+{#snippet item(link: MenuLink, of: Role)}
+	{@const Icon = link.icon}
+	<li>
+		<!-- Another login needs a full load, so nothing of this one stays on the page -->
+		<a
+			href={link.href}
+			data-sveltekit-reload={of !== role ? true : undefined}
+			onclick={() => sheet?.close()}
+			aria-current={isActive(link, of) ? 'page' : undefined}
+			class="link {isActive(link, of) ? 'bg-brand-50 text-brand-700 font-bold' : ''}"
+		>
+			<Icon size={20} aria-hidden="true" />{link.label}
+			{#if attention[link.href]}
+				<span class="ml-auto grid h-5 min-w-5 place-items-center rounded-full px-1 text-xs font-bold text-white" style="background: var(--color-alert)">{attention[link.href]}<span class="sr-only"> {L('te bekijken', 'to review')}</span></span>
+			{/if}
+		</a>
+	</li>
+{/snippet}
+
 <dialog
 	bind:this={sheet}
 	aria-label="Menu"
@@ -94,28 +108,14 @@
 		{#if own.length > 0}
 			<!-- On a wide screen these are in the bar -->
 			<ul class="links lg:hidden">
-				{#each own as link (link.href)}
-					{@const Icon = link.icon}
-					<li>
-						<a href={link.href} onclick={() => sheet?.close()} aria-current={isActive(link.href) ? 'page' : undefined} class="link {isActive(link.href) ? 'bg-brand-50 text-brand-700 font-bold' : ''}">
-							<Icon size={20} aria-hidden="true" />{link.label}
-						</a>
-					</li>
-				{/each}
+				{#each own as link (link.href)}{@render item(link, role)}{/each}
 			</ul>
 		{/if}
-		{#each groups as group, i (group.login.role)}
-			<section aria-labelledby="menu-{group.login.role}" class={i > 0 ? 'mt-3 pt-3 border-t border-gray-200' : own.length > 0 ? 'max-lg:mt-3 max-lg:pt-3 max-lg:border-t border-gray-200' : ''}>
-				<h2 id="menu-{group.login.role}" class="px-3 pb-1 font-extrabold">{group.title}</h2>
+		{#each groups as group, i (group.role)}
+			<section aria-labelledby="menu-{group.role}" class={i > 0 ? 'mt-3 pt-3 border-t border-gray-200' : own.length > 0 ? 'max-lg:mt-3 max-lg:pt-3 max-lg:border-t border-gray-200' : ''}>
+				<h2 id="menu-{group.role}" class="px-3 pb-1 font-extrabold">{group.title}</h2>
 				<ul class="links">
-					{#each group.links as link (link.href)}
-						{@const Icon = link.icon}
-						<li>
-							<button type="button" disabled={busy} onclick={() => goAs(group.login, link)} class="link">
-								<Icon size={20} aria-hidden="true" />{link.label}
-							</button>
-						</li>
-					{/each}
+					{#each group.links as link (link.href)}{@render item(link, group.role)}{/each}
 				</ul>
 			</section>
 		{/each}

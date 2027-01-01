@@ -10,18 +10,18 @@
 	interface Props {
 		role: 'tracker' | 'admin';
 		onLogout: () => void;
-		/** New sports the admin still has to sort out */
-		sportsToReview?: number;
+		/** Pages where something has to be looked at, with how many */
+		attention?: Record<string, number>;
 		/** Other logins of this device */
 		otherLogins?: Login[];
 	}
 
-	let { role, onLogout, sportsToReview = 0, otherLogins = [] }: Props = $props();
+	let { role, onLogout, attention = {}, otherLogins = [] }: Props = $props();
 
 	let menu: MainMenu | undefined = $state();
 
 	const links = $derived(menuLinks(role));
-	const badge = (href: string) => (href === `${base}/admin/sports` ? sportsToReview : 0);
+	const badge = (href: string) => attention[href] ?? 0;
 
 	function isActive(href: string): boolean {
 		const path = page.url.pathname;
@@ -93,7 +93,7 @@
 	</div>
 </nav>
 
-<MainMenu bind:this={menu} {role} {otherLogins} {onLogout} />
+<MainMenu bind:this={menu} {role} {otherLogins} {onLogout} {attention} />
 
 <style>
 	.count {

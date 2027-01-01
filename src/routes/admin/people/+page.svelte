@@ -33,7 +33,8 @@
 	<ul class="card divide-y overflow-hidden">
 		{#each data.participants as p (p.id)}
 			<li>
-				<a href="{base}/person/{p.id}" class="flex items-center gap-3 p-4 hover:bg-gray-50">
+				<!-- Opens as tracker when this device has that login -->
+				<a href="{base}/person/{p.id}" data-sveltekit-reload class="flex items-center gap-3 p-4 hover:bg-gray-50">
 					<span class="text-3xl"><Avatar name={p.name} emoji={p.emoji} /></span>
 					<div class="flex-1 min-w-0 sm:flex sm:items-center sm:gap-6">
 						<div class="min-w-0 sm:flex-1">

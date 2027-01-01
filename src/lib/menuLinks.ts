@@ -24,9 +24,13 @@ export interface MenuLink {
 	icon: typeof House;
 }
 
-/** The pages of a role: `main` is always in view in the bar, `more` only in the menu. */
-export function menuLinks(role: Role): { main: MenuLink[]; more: MenuLink[] } {
+/**
+ * The pages of a role: `main` is always in view in the bar, `more` only in the menu.
+ * `besideSelf`: this device is also logged in as a person, whose pages open unless the tracker's are asked for.
+ */
+export function menuLinks(role: Role, besideSelf = false): { main: MenuLink[]; more: MenuLink[] } {
 	const t = getT();
+	const shared = besideSelf ? '?tracker' : '';
 	if (role === 'participant') {
 		return {
 			main: [
@@ -52,17 +56,17 @@ export function menuLinks(role: Role): { main: MenuLink[]; more: MenuLink[] } {
 	}
 	return {
 		main: [
-			{ href: `${base}/`, label: t.nav.home, icon: House },
+			{ href: `${base}/${shared}`, label: t.nav.home, icon: House },
 			{ href: `${base}/add`, label: t.nav.add, icon: Plus },
 			{ href: `${base}/stats`, label: L('Stand', 'Stats'), icon: Trophy },
 			{ href: `${base}/history`, label: L('Historie', 'History'), icon: History }
 		],
 		more: [
-			{ href: `${base}/feed`, label: 'Feed', icon: Camera },
-			{ href: `${base}/album`, label: 'Album', icon: Images },
+			{ href: `${base}/feed${shared}`, label: 'Feed', icon: Camera },
+			{ href: `${base}/album${shared}`, label: 'Album', icon: Images },
 			{ href: `${base}/countries`, label: t.nav.countries, icon: MapIcon },
 			{ href: `${base}/teasers`, label: 'Teasers', icon: MessageCircle },
-			{ href: `${base}/film`, label: L('Jaarfilm', 'Year film'), icon: Film },
+			{ href: `${base}/film${shared}`, label: L('Jaarfilm', 'Year film'), icon: Film },
 			{ href: `${base}/reveal`, label: L('Onthulling', 'Reveal'), icon: PartyPopper },
 			{ href: `${base}/export`, label: L('Exporteren', 'Export'), icon: FileDown },
 			{ href: `${base}/settings`, label: t.nav.settings, icon: Settings }

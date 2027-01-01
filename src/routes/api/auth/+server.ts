@@ -37,15 +37,6 @@ export const POST: RequestHandler = async ({ request, locals, cookies, getClient
 	return json({ error: 'Invalid PIN' }, { status: 401 });
 };
 
-// Switch to another login of this device
-export const PUT: RequestHandler = async ({ request, locals, cookies }) => {
-	const { role } = await request.json();
-	const session = locals.sessions.find((s) => s.role === role);
-	if (!session) return json({ error: 'Not logged in with this role' }, { status: 403 });
-	logIn(cookies, locals.sessions, session);
-	return json({ role });
-};
-
 // Logs out completely, also from the other logins
 export const DELETE: RequestHandler = async ({ cookies }) => {
 	const { maxAge: _maxAge, ...options } = authCookieOptions();

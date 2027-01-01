@@ -59,6 +59,23 @@ export function useSession(sessions: Session[], session: Session): Session[] {
 	return [session, ...sessions.filter((s) => s.role !== session.role)];
 }
 
+const isBelow = (path: string, pages: string[]) => pages.some((p) => path === p || path.startsWith(`${p}/`));
+
+/**
+ * The login a page belongs to. Everybody's pages open as yourself, managing pages as tracker or admin.
+ * `?tracker` asks for the tracker's version of a page that both have. Without that login: the one in use.
+ */
+export function sessionForPage(path: string, params: URLSearchParams, sessions: Session[]): Session | undefined {
+	const as = (role: Role) => sessions.find((s) => s.role === role);
+	if (isBelow(path, ['/join', '/api'])) return sessions[0];
+	if (isBelow(path, ['/log', '/boardgames'])) return as('participant') ?? sessions[0];
+	if (isBelow(path, ['/admin'])) return as('admin') ?? sessions[0];
+	if (path === '/' || isBelow(path, ['/feed', '/album', '/stand', '/film'])) {
+		return (params.has('tracker') ? undefined : as('participant')) ?? as('tracker') ?? sessions[0];
+	}
+	return as('tracker') ?? as('admin') ?? sessions[0];
+}
+
 /** Logs this device in with a session, next to the logins it already has. */
 export function logIn(cookies: Cookies, sessions: Session[], session: Session): void {
 	cookies.set(AUTH_COOKIE, signSessions(useSession(sessions, session)), authCookieOptions());

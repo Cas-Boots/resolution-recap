@@ -1,9 +1,9 @@
-import type { Handle, HandleServerError } from '@sveltejs/kit';
+import type { Handle, HandleServerError, RequestEvent } from '@sveltejs/kit';
 import os from 'os';
 import { base } from '$app/paths';
 import { building } from '$app/environment';
 import { isRedirect, redirect } from '@sveltejs/kit';
-import { verifySessions, signSessions, useSession, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
+import { verifySessions, signSessions, useSession, sessionForPage, AUTH_COOKIE, authCookieOptions } from '$lib/server/auth';
 import { getPersonPinFingerprint, getRolePinFingerprint, isBoardGameKeeper } from '$lib/server/db';
 import { startPhotoBackup } from '$lib/server/photoBackup';
 import { startReminders } from '$lib/server/reminders';
@@ -18,6 +18,16 @@ const KEEPER_PATHS = ['/boardgames', '/api/boardgames'];
 function participantMayAccess(pathname: string, locals: App.Locals): boolean {
 	const paths = isBoardGameKeeper(locals) ? [...PARTICIPANT_PATHS, ...KEEPER_PATHS] : PARTICIPANT_PATHS;
 	return paths.some((p) => pathname === base + p || pathname.startsWith(`${base + p}/`));
+}
+
+/** The page a request is for: the page itself, or the one that is open when it asks for data. */
+function pageOf({ request, url, isDataRequest }: RequestEvent): [string, URLSearchParams] {
+	let page = url;
+	if (isDataRequest || !request.headers.get('accept')?.includes('text/html')) {
+		const referer = request.headers.get('referer');
+		if (referer && URL.canParse(referer) && new URL(referer).host === url.host) page = new URL(referer);
+	}
+	return [page.pathname.slice(base.length) || '/', page.searchParams];
 }
 
 if (!building) {
@@ -125,10 +135,8 @@ export const handle: Handle = async ({ event, resolve }) => {
 		let sessions = verifySessions(authCookie).filter(
 			(s) => s.pinFingerprint === (s.role === 'participant' ? getPersonPinFingerprint(s.personId!) : getRolePinFingerprint(s.role))
 		);
-		// /log only exists for yourself: notifications and the "take a photo" shortcut must work while managing
-		const self = sessions.find((s) => s.role === 'participant');
-		if (self && event.request.method === 'GET' && event.url.pathname === `${base}/log`) sessions = useSession(sessions, self);
-		const session = sessions.at(0);
+		const session = sessionForPage(...pageOf(event), sessions);
+		if (session) sessions = useSession(sessions, session);
 		const role = session?.role;
 		if (authCookie && !role) {
 			// Only clear a cookie that is actually present and invalid. Clearing on a
