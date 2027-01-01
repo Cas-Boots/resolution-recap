@@ -2,10 +2,9 @@ import { isCake } from '$lib/metrics';
 import { daysInYear, seasonDayOfYear } from '$lib/seasonRules';
 import { canonicalSportTag } from '$lib/sports';
 import type { Log } from '$lib/yearStory';
-import { getActiveMetrics, getActivePeople, getAlbum, getCountedEntries, getGoalsForSeason, getSeasonByYear, getViewedSeason, type Season } from './db';
+import { getActiveMetrics, getActivePeople, getAlbum, getCountedEntries, getGoalsForSeason, getSeasonByYear, getViewedSeason, getSportingMetric, type Season } from './db';
 import { getPhotoSets } from './photoSets';
 import { toPosts } from './posts';
-import { sportingMetric } from './standings';
 
 /**
  * The tracker can look at any season, also to prepare the evening. The others get the film of last year
@@ -22,7 +21,7 @@ const dayOf = (year: number, date: string) => seasonDayOfYear(year, new Date(yea
 /** Everything the film shows; the sums are made in the browser */
 export function getFilm(season: Season, locals: App.Locals, now = new Date()) {
 	const year = season.year;
-	const sporting = sportingMetric()?.id;
+	const sporting = getSportingMetric()?.id;
 	const cake = getActiveMetrics().find((m) => isCake(m.name))?.id;
 	const goals = getGoalsForSeason(season.id).filter((g) => g.metric_id === sporting);
 	const people = getActivePeople();

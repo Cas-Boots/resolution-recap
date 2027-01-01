@@ -7,7 +7,7 @@
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import Tabs from '$lib/components/Tabs.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
+	import { metricEmoji, isSporting } from '$lib/metrics';
 	import { canonicalSportTag, findSport, groupedSports, isListedSport, LEGACY_SPORT_DISPLAY, sportGroupNl } from '$lib/sports';
 	import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
@@ -51,7 +51,7 @@
 	}
 
 	const metricOf = (id: number) => data.metrics.find((m) => m.id === id);
-	const isSporting = (id: number) => metricOf(id)?.name.toLowerCase() === 'sporting';
+	const isSportingId = (id: number) => isSporting(metricOf(id)?.name);
 	function metricLabel(id: number): string {
 		const metric = metricOf(id);
 		return metric ? translateMetric(metric.name, getLocale(), metric.name_nl) : '';
@@ -64,7 +64,7 @@
 
 	/** "🎾 Padel" for sport, "🍰 Taart gegeten" for the rest */
 	function activity(entry: Entry): string {
-		const tag = isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null;
+		const tag = isSportingId(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : null;
 		if (tag) return `${findSport(tag)?.emoji ?? LEGACY_SPORT_DISPLAY[tag]?.emoji ?? '🏅'} ${sportLabel(tag)}`;
 		const metric = metricOf(entry.metric_id);
 		return `${metric ? metricEmoji(metric.name, metric.emoji) : ''} ${metricLabel(entry.metric_id)}`;
@@ -127,7 +127,7 @@
 			personId: entry.person_id,
 			metricId: entry.metric_id,
 			entryDate: entry.entry_date,
-			sport: isSporting(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : ''
+			sport: isSportingId(entry.metric_id) && entry.tags ? canonicalSportTag(entry.tags) : ''
 		};
 		await tick();
 		dialog?.showModal();
@@ -139,7 +139,7 @@
 		const { sport, ...rest } = editing;
 		const entry = data.entries.find((e) => e.id === rest.id);
 		// The server needs the sport again, otherwise it refuses the change
-		const tags = isSporting(rest.metricId) ? sport : entry?.metric_id === rest.metricId ? (entry.tags ?? undefined) : undefined;
+		const tags = isSportingId(rest.metricId) ? sport : entry?.metric_id === rest.metricId ? (entry.tags ?? undefined) : undefined;
 		const ok = await send(
 			'PUT',
 			{ ...rest, tags },
@@ -302,7 +302,7 @@
 					{#each data.metrics as metric (metric.id)}<option value={metric.id}>{metricLabel(metric.id)}</option>{/each}
 				</select>
 			</label>
-			{#if isSporting(editing.metricId)}
+			{#if isSportingId(editing.metricId)}
 				<label class="block text-sm font-medium">
 					{L('Welke sport', 'Which sport')}
 					<select bind:value={editing.sport} required class="field mt-1">

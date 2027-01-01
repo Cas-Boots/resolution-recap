@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import {
 	getViewedSeason,
@@ -55,7 +56,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const teasers: Teaser[] = [];
 
 	if (!finished) {
-		const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
+		const sporting = metrics.find((m) => isSporting(m.name));
 		const deadline = goalChangeDeadline(season.year);
 		if (sporting && deadline && today <= deadline) {
 			const withGoal = new Set(getGoalsForSeason(season.id).filter((g) => g.metric_id === sporting.id).map((g) => g.person_id));

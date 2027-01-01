@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageServerLoad } from './$types';
@@ -16,7 +17,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const season = getActiveSeason();
 	const metrics = getActiveMetrics();
 	const today = localDateString();
-	const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
+	const sporting = metrics.find((m) => isSporting(m.name));
 	const entries = season ? getEntriesForPerson(season.id, personId, 1000) : [];
 
 	const previous = season ? getSeasonByYear(season.year - 1) : undefined;

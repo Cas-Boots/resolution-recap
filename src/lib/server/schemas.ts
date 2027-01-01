@@ -2,16 +2,35 @@ import * as v from 'valibot';
 import { MAX_GOAL } from '$lib/seasonRules';
 import { MAX_CAPTION, MAX_PHOTOS, MAX_SET_TEXT, MAX_SET_TITLE } from '$lib/feed';
 import { MAX_TIMES, parseGameName } from '$lib/boardGames';
+import { decodePhoto } from '$lib/server/photos';
+import type { ImportData } from '$lib/server/db';
+
+export const Id = v.pipe(v.number(), v.integer());
+/** A number in a URL */
+const NumberText = v.pipe(v.string(), v.regex(/^\d{1,9}$/, 'Must be a number'), v.transform(Number));
+const Day = v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'Must be YYYY-MM-DD'), v.check(isExistingDay, 'No such day'));
+/** Base64, as the phone sends it; the handler gets the bytes */
+const Photo = v.pipe(
+	v.string(),
+	v.transform(decodePhoto),
+	v.check((bytes) => bytes !== null, 'Photo must be a JPEG of at most 350 KB'),
+	v.transform((bytes) => bytes!)
+);
+const Name = v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(100));
+
+function isExistingDay(date: string): boolean {
+	return !isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date);
+}
 
 export const EntryCreateSchema = v.object({
-	personId: v.pipe(v.number(), v.integer()),
-	metricId: v.pipe(v.number(), v.integer()),
-	entryDate: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'entryDate must be YYYY-MM-DD')),
+	personId: Id,
+	metricId: Id,
+	entryDate: Day,
 	notes: v.optional(v.string()),
 	tags: v.optional(v.union([v.string(), v.array(v.string())])),
-	/** Base64 JPEGs; `photo` is what older versions of the app send */
-	photo: v.optional(v.string()),
-	photos: v.optional(v.pipe(v.array(v.string()), v.maxLength(MAX_PHOTOS))),
+	/** `photo` is what older versions of the app send */
+	photo: v.optional(Photo),
+	photos: v.optional(v.pipe(v.array(Photo), v.maxLength(MAX_PHOTOS))),
 	/** Made by the phone; the same one again means that it is the same entry */
 	clientId: v.optional(v.pipe(v.string(), v.uuid())),
 	/** Text on the photo in the feed */
@@ -19,40 +38,60 @@ export const EntryCreateSchema = v.object({
 });
 
 export const EntryUpdateSchema = v.object({
-	id: v.pipe(v.number(), v.integer()),
-	personId: v.pipe(v.number(), v.integer()),
-	metricId: v.pipe(v.number(), v.integer()),
-	entryDate: v.pipe(v.string(), v.regex(/^\d{4}-\d{2}-\d{2}$/, 'entryDate must be YYYY-MM-DD')),
+	id: Id,
+	personId: Id,
+	metricId: Id,
+	entryDate: Day,
 	tags: v.optional(v.union([v.string(), v.array(v.string())]))
 });
 
-export const EntryDeleteSchema = v.object({
-	id: v.optional(v.pipe(v.number(), v.integer())),
-	ids: v.optional(v.array(v.pipe(v.number(), v.integer()))),
-	action: v.optional(v.string())
+const DeleteAction = v.optional(v.literal('undelete'));
+/** One `id` or several `ids`; the handler always gets `ids` */
+export const EntryDeleteSchema = v.union([
+	v.object({ ids: v.pipe(v.array(Id), v.minLength(1)), action: DeleteAction }),
+	v.pipe(v.object({ id: Id, action: DeleteAction }), v.transform(({ id, action }) => ({ ids: [id], action })))
+]);
+
+export const EntriesQuery = v.object({
+	seasonId: v.optional(NumberText),
+	personId: v.optional(NumberText),
+	limit: v.optional(NumberText, '20'),
+	includeDeleted: v.optional(v.string())
 });
 
+export const DuplicateQuery = v.object({ personId: NumberText, metricId: NumberText, entryDate: Day });
+
+export const PhotoSchema = v.object({ photo: Photo });
+
 export const PersonCreateSchema = v.object({
-	name: v.pipe(v.string(), v.minLength(1)),
+	name: Name,
 	emoji: v.optional(v.string())
 });
 
 export const PersonUpdateSchema = v.object({
-	id: v.pipe(v.number(), v.integer()),
-	name: v.pipe(v.string(), v.minLength(1)),
+	id: Id,
+	name: Name,
 	isActive: v.optional(v.boolean()),
 	emoji: v.optional(v.string())
 });
 
+export const PersonIdSchema = v.object({ personId: Id });
+
+export const JoinSchema = v.object({ token: v.string(), personId: Id });
+
+export const SeasonCreateSchema = v.object({ year: v.pipe(v.number(), v.integer(), v.minValue(2000), v.maxValue(2100)), name: Name });
+
+export const SeasonIdSchema = v.object({ id: Id });
+
 export const MetricCreateSchema = v.object({
-	name: v.pipe(v.string(), v.minLength(1)),
+	name: Name,
 	emoji: v.optional(v.string()),
 	name_nl: v.optional(v.string())
 });
 
 export const MetricUpdateSchema = v.object({
-	id: v.pipe(v.number(), v.integer()),
-	name: v.pipe(v.string(), v.minLength(1)),
+	id: Id,
+	name: Name,
 	isActive: v.optional(v.boolean()),
 	emoji: v.optional(v.string()),
 	name_nl: v.optional(v.string())
@@ -64,10 +103,12 @@ export const PinChangeSchema = v.object({
 });
 
 export const GoalCreateSchema = v.object({
-	personId: v.pipe(v.number(), v.integer()),
-	metricId: v.pipe(v.number(), v.integer()),
+	personId: Id,
+	metricId: Id,
 	target: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_GOAL))
 });
+
+export const GoalDeleteQuery = v.object({ personId: NumberText, metricId: NumberText });
 
 export const PushSubscriptionSchema = v.object({
 	endpoint: v.pipe(v.string(), v.maxLength(1000)),
@@ -80,33 +121,36 @@ export const PushSubscriptionSchema = v.object({
 export const PhotoSetSchema = v.object({
 	title: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(MAX_SET_TITLE)),
 	text: v.pipe(v.string(), v.trim(), v.maxLength(MAX_SET_TEXT)),
-	takenOn: v.pipe(v.string(), v.isoDate())
+	takenOn: Day
 });
 
-export const SetPhotoSchema = v.object({ photo: v.string(), clientId: v.pipe(v.string(), v.uuid()) });
+export const SetPhotoSchema = v.object({ photo: Photo, clientId: v.pipe(v.string(), v.uuid()) });
+
+export const PushEndpointSchema = v.object({ endpoint: v.string() });
 
 export const PushChoicesSchema = v.object({ endpoint: v.string(), photos: v.boolean(), reminders: v.boolean() });
 
 export const SportReviewSchema = v.variant('action', [
 	v.object({
 		action: v.literal('approve'),
-		id: v.pipe(v.number(), v.integer()),
+		id: Id,
 		name: v.string(),
 		emoji: v.pipe(v.string(), v.trim(), v.minLength(1), v.maxLength(12))
 	}),
-	v.object({ action: v.literal('merge'), id: v.pipe(v.number(), v.integer()), into: v.string() })
+	v.object({ action: v.literal('merge'), id: Id, into: v.string() })
 ]);
 
+export const CountryDeleteQuery = v.object({ personId: NumberText, countryCode: v.pipe(v.string(), v.length(2)) });
+
 export const CountryCreateSchema = v.object({
-	personId: v.pipe(v.number(), v.integer()),
+	personId: Id,
 	countryCode: v.pipe(v.string(), v.length(2)),
-	countryName: v.pipe(v.string(), v.minLength(1))
+	countryName: Name
 });
 
-const Id = v.pipe(v.number(), v.integer());
 const GameName = v.pipe(v.string(), v.transform(parseGameName), v.string());
 const PlayFields = {
-	date: v.pipe(v.string(), v.isoDate(), v.check((date) => !isNaN(Date.parse(date)) && new Date(date).toISOString().startsWith(date), 'No such day')),
+	date: Day,
 	people: v.pipe(v.array(Id), v.minLength(1), v.maxLength(100))
 };
 const PlayedGame = v.object({ name: GameName, times: v.pipe(v.number(), v.integer(), v.minValue(1), v.maxValue(MAX_TIMES)) });
@@ -122,3 +166,24 @@ export const BoardGameSchema = v.variant('action', [
 	v.object({ action: v.literal('rename'), id: Id, name: GameName }),
 	v.object({ action: v.literal('merge'), id: Id, into: Id })
 ]);
+
+export const TelemetrySchema = v.object({
+	source: v.fallback(
+		v.picklist(['manual-refresh', 'keyboard-refresh', 'pull-to-refresh', 'post-entry', 'undo-entry', 'manual-sync', 'reconnect-auto', 'server-recovered', 'period-change', 'secondary-hydration', 'post-refresh-secondary', 'unknown']),
+		'unknown'
+	),
+	durationMs: v.fallback(v.pipe(v.number(), v.minValue(0), v.transform(Math.round)), -1),
+	success: v.boolean(),
+	period: v.optional(v.picklist(['today', 'week', 'month', 'all']), 'all'),
+	online: v.optional(v.boolean(), true),
+	pendingOfflineCount: v.fallback(v.pipe(v.number(), v.minValue(0), v.transform(Math.round)), 0),
+	timestamp: v.optional(v.pipe(v.string(), v.isoTimestamp()), () => new Date().toISOString())
+});
+
+export const ImportQuery = v.object({ mode: v.fallback(v.picklist(['merge', 'replace']), 'merge') });
+
+/** Only the shape; importAllData() reports every row that does not fit. */
+export const ImportSchema = v.custom<ImportData>(
+	(data) => typeof data === 'object' && data !== null && Object.values(data).every((rows) => typeof rows !== 'object' || rows === null || Array.isArray(rows)),
+	'Not a backup'
+);

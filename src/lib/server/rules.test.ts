@@ -14,7 +14,7 @@ const { getStandings } = await import('./standings');
 const SPORT = 1;
 const at = (month: number, day: number, hour = 19) => new Date(2027, month - 1, day, hour);
 const season = () => db.getActiveSeason()!;
-const log = (person: number, date: string, clientId?: string) => db.createEntry(season().id, person, SPORT, date, undefined, 'gym', ['x.jpg'], person, undefined, clientId);
+const log = (person: number, date: string, clientId?: string) => db.createEntry({ seasonId: season().id, personId: person, metricId: SPORT, entryDate: date, tags: 'gym', photos: ['x.jpg'], byPersonId: person, clientId });
 const total = (person: number) => getStandings(season(), undefined, at(6, 1)).find((p) => p.personId === person)!.sport;
 
 beforeAll(() => {

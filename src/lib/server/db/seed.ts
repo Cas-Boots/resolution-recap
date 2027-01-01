@@ -1,4 +1,5 @@
 import type { Database as DatabaseType } from 'better-sqlite3';
+import { BOARD_GAME_KEEPER } from './boardGameKeeper';
 import { hashPin, isHashedPin } from './pinHash';
 
 // Seed data if tables are empty
@@ -86,10 +87,6 @@ export function startSeason2027(database: DatabaseType) {
 		database.prepare(`INSERT INTO settings (key, value) VALUES (?, '1')`).run(flag);
 	})();
 }
-
-// Board games: kept by one person, for the quiz. Nobody else gets to see them.
-
-export const BOARD_GAME_KEEPER = 'board_game_keeper';
 
 // Rik makes the next quiz. Stored by id, so it stays his when somebody is renamed.
 export function assignBoardGameKeeper(database: DatabaseType) {

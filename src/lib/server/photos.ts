@@ -27,6 +27,18 @@ export function savePhoto(bytes: Buffer): string {
 	return name;
 }
 
+/** Saves photos and passes on their names. When storing those fails, the files are removed again. */
+export function withSavedPhotos<T>(photos: Buffer[], store: (names: string[]) => T): T {
+	const names: string[] = [];
+	try {
+		for (const bytes of photos) names.push(savePhoto(bytes));
+		return store(names);
+	} catch (e) {
+		names.forEach(removePhoto);
+		throw e;
+	}
+}
+
 export const hasPhoto = (name: string) => PHOTO_NAME.test(name) && existsSync(path.join(photoDir(), name));
 
 /** Puts a photo from the backup back in its place */

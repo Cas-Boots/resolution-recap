@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import {
 	getViewedSeason,
@@ -61,7 +62,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 
 	const people = new Map(getActivePeople().map((p) => [p.id, { name: p.name, emoji: p.emoji }]));
 	const metrics = getActiveMetrics();
-	const sporting = metrics.find((m) => m.name.toLowerCase() === 'sporting');
+	const sporting = metrics.find((m) => isSporting(m.name));
 	const ref = (m: (typeof metrics)[number]): MetricRef => ({ name: m.name, nameNl: m.name_nl, emoji: m.emoji });
 	const stats = getSeasonStatsInRange(season.id, `${season.year}-01-01`, `${season.year}-12-31`);
 	const countries = getCountriesStats(season.id);

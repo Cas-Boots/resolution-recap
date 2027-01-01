@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import { db } from './connection';
 import type { Metric } from './types';
 
@@ -7,6 +8,14 @@ export function getActiveMetrics(): Metric[] {
 
 export function getAllMetrics(): Metric[] {
 	return db.prepare('SELECT * FROM metrics ORDER BY name').all() as Metric[];
+}
+
+export function getMetric(id: number): Metric | undefined {
+	return db.prepare('SELECT * FROM metrics WHERE id = ?').get(id) as Metric | undefined;
+}
+
+export function getSportingMetric(): Metric | undefined {
+	return getActiveMetrics().find((m) => isSporting(m.name));
 }
 
 // Pool of unique emojis for metrics/activities auto-assignment

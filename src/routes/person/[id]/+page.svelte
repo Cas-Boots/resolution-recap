@@ -8,7 +8,7 @@
 	import Share2 from '@lucide/svelte/icons/share-2';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
+	import { metricEmoji, isSporting } from '$lib/metrics';
 	import { getMedal } from '$lib/ranking';
 	import YearForecast from '$lib/components/YearForecast.svelte';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -49,7 +49,7 @@
 		return totals;
 	});
 
-	const sportMetric = $derived(data.metrics?.find((m) => m.name.toLowerCase() === 'sporting'));
+	const sportMetric = $derived(data.metrics?.find((m) => isSporting(m.name)));
 	const sportEntries = $derived(entries.filter((e) => e.metric_id === sportMetric?.id));
 	const sportTotal = $derived(sportEntries.length);
 	const sportGoal = $derived(data.goals?.find((g) => g.metric_id === sportMetric?.id)?.target ?? null);

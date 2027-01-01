@@ -9,6 +9,10 @@ export function getAllPeople(): Person[] {
 	return db.prepare('SELECT * FROM people ORDER BY name').all() as Person[];
 }
 
+export function getPerson(id: number): Person | undefined {
+	return db.prepare('SELECT * FROM people WHERE id = ?').get(id) as Person | undefined;
+}
+
 // Pool of unique emojis for auto-assignment
 const EMOJI_POOL = [
 	'🎯', '🦁', '🌸', '🎸', '✨', '🚀', '🌟', '🎨', '🦋', '🌈',

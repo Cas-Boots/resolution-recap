@@ -1,17 +1,11 @@
-import type { RequestHandler } from './$types';
 import { getActivePeople, getAlbum } from '$lib/server/db';
-import { checkAuth, getSeasonOrError } from '$lib/server/handlers';
+import { endpoint } from '$lib/server/endpoint';
 import { getPhotoSets, getSetPhotoNames } from '$lib/server/photoSets';
 import { readPhoto } from '$lib/server/photos';
 import { zipStream } from '$lib/server/zip';
 
 // The whole album. Photos are not in the daily backup, so this is also how to keep a copy.
-export const GET: RequestHandler = async ({ locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'participant');
-	if (deny) return deny;
-	const { season, error } = getSeasonOrError(locals);
-	if (error) return error;
-
+export const GET = endpoint({ allow: ['tracker', 'participant'], season: true }, ({ locals, season }) => {
 	const safe = (text: string) => text.replace(/[\\/:*?"<>|\u0000-\u001f]/g, '').trim();
 	const files = getAlbum(season.id, locals.role === 'tracker').flatMap((e) =>
 		e.photos.map((photo, i) => ({
@@ -35,4 +29,4 @@ export const GET: RequestHandler = async ({ locals }) => {
 			'Cache-Control': 'private, no-store'
 		}
 	});
-};
+});

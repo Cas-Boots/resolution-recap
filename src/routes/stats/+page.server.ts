@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import {
 	getActiveMetrics,
@@ -45,8 +46,7 @@ export const load: PageServerLoad = async ({ locals, url }) => {
 	if (!season) return { season: null, activeTab };
 
 	// Sport is the contest, so it comes first
-	const isSport = (name: string) => name.toLowerCase() === 'sporting';
-	const metrics = getActiveMetrics().sort((a, b) => Number(isSport(b.name)) - Number(isSport(a.name)));
+	const metrics = getActiveMetrics().sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)));
 	const people = getActivePeople();
 
 	// Only the ranking can be limited to a period; other tabs always cover the whole season

@@ -19,8 +19,8 @@ it('keeps the film a surprise for the group until the year is over', () => {
 
 it('only shows what counts', () => {
 	const season = db.getActiveSeason()!;
-	db.createEntry(season.id, 1, 1, '2027-12-31', undefined, 'gym', ['a.jpg'], 1);
-	const wrong = db.createEntry(season.id, 2, 1, '2027-01-01', undefined, 'gym', ['b.jpg'], 2);
+	db.createEntry({ seasonId: season.id, personId: 1, metricId: 1, entryDate: '2027-12-31', tags: 'gym', photos: ['a.jpg'] });
+	const wrong = db.createEntry({ seasonId: season.id, personId: 2, metricId: 1, entryDate: '2027-01-01', tags: 'gym', photos: ['b.jpg'] });
 	for (const p of [1, 3, 4]) db.voteAgainst(wrong.id, p, true);
 	const film = getFilm(season, tracker, new Date(2028, 0, 1));
 	expect(film.logs.map((l) => [l.day, l.month])).toEqual([[364, 11]]);

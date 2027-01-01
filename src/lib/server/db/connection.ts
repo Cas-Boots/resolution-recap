@@ -4,7 +4,7 @@ import type { Database as DatabaseType } from 'better-sqlite3';
 import fs from 'fs';
 import path from 'path';
 import { loadCustomSports } from './customSportsCache';
-import { initializeSchema } from './schema';
+import { migrate } from './migrations';
 import { assignBoardGameKeeper, seedDatabase, startSeason2027 } from './seed';
 
 // Check if we're in build phase - don't initialize DB during build
@@ -43,8 +43,7 @@ function getDb(): DatabaseType {
 		_db.pragma('synchronous = NORMAL');
 		_db.pragma('busy_timeout = 5000');
 
-		// Initialize schema
-		initializeSchema(_db);
+		migrate(_db);
 		
 		// Seed data if needed
 		seedDatabase(_db, dbPath);

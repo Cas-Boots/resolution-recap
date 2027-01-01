@@ -1,7 +1,4 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import * as v from 'valibot';
-import { checkAuth } from '$lib/server/handlers';
+import { endpoint, notFound } from '$lib/server/endpoint';
 import { deletePhotoSet, getPhotoSet, mayEditSet, updatePhotoSet } from '$lib/server/photoSets';
 import { PhotoSetSchema } from '$lib/server/schemas';
 
@@ -10,23 +7,16 @@ function findOwn(id: string, locals: App.Locals) {
 	return set && mayEditSet(set, locals) ? set : undefined;
 }
 
-export const POST: RequestHandler = async ({ params, request, locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'participant');
-	if (deny) return deny;
+export const POST = endpoint({ allow: ['tracker', 'participant'], body: PhotoSetSchema }, ({ params, body, locals }) => {
 	const set = findOwn(params.id, locals);
-	if (!set) return json({ error: 'Not found' }, { status: 404 });
-	const parsed = v.safeParse(PhotoSetSchema, await request.json());
-	if (!parsed.success) return json({ error: 'Invalid input' }, { status: 400 });
-	const { title, text, takenOn } = parsed.output;
-	updatePhotoSet(set.id, title, text, takenOn);
-	return json({ id: set.id });
-};
+	if (!set) return notFound();
+	updatePhotoSet(set.id, body.title, body.text, body.takenOn);
+	return { id: set.id };
+});
 
-export const DELETE: RequestHandler = async ({ params, locals }) => {
-	const deny = checkAuth(locals, 'tracker', 'participant');
-	if (deny) return deny;
+export const DELETE = endpoint({ allow: ['tracker', 'participant'] }, ({ params, locals }) => {
 	const set = findOwn(params.id, locals);
-	if (!set) return json({ error: 'Not found' }, { status: 404 });
+	if (!set) return notFound();
 	deletePhotoSet(set.id);
-	return json({ success: true });
-};
+	return { success: true };
+});

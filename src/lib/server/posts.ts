@@ -1,8 +1,8 @@
-import { getActiveMetrics, getActiveSeason, type Post as Row } from './db';
+import { getActiveMetrics, getActiveSeason, getSportingMetric, type Post as Row } from './db';
 
 /** What a page may know about a photo in the feed or the album */
 export function toPosts(rows: Row[], locals: App.Locals) {
-	const sportingId = getActiveMetrics().find((m) => m.name.toLowerCase() === 'sporting')?.id;
+	const sportingId = getSportingMetric()?.id;
 	const activeId = getActiveSeason()?.id;
 	// The same person and metric hundreds of times: sent once when it is one object
 	const people = new Map<number, { name: string; emoji: string }>();

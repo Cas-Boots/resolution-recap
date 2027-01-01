@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import {
 	ACHIEVEMENTS,
@@ -39,8 +40,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 	}
 
 	// Sport first: that is what the season is about
-	const isSport = (m: { name: string }) => m.name.toLowerCase() === 'sporting';
-	const metrics = getActiveMetrics().sort((a, b) => Number(isSport(b)) - Number(isSport(a)));
+	const metrics = getActiveMetrics().sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)));
 	const people = getActivePeople();
 	const person = people.find(p => p.id === personId);
 	

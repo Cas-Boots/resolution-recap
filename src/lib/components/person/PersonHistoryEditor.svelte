@@ -4,7 +4,7 @@
 	import { invalidateAll } from '$app/navigation';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
+	import { metricEmoji, isSporting } from '$lib/metrics';
 	import { groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
 	import { day, firstTag, num, sport } from './text';
 
@@ -46,7 +46,7 @@
 	let editSport = $state('');
 	let busy = $state<'save' | 'delete' | null>(null);
 	let error = $state('');
-	const isSport = $derived(editing?.metric_name.toLowerCase() === 'sporting');
+	const isSport = $derived(isSporting(editing?.metric_name));
 
 	function edit(entry: EntryWithNames) {
 		editing = entry;

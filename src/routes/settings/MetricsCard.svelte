@@ -1,7 +1,7 @@
 <script lang="ts">
 	import { invalidateAll } from '$app/navigation';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
+	import { metricEmoji, isSporting } from '$lib/metrics';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import ChevronDown from '@lucide/svelte/icons/chevron-down';
 	import type { PageData } from './$types';
@@ -19,7 +19,7 @@
 	const metrics = $derived([...data.metrics].sort((a, b) => b.is_active - a.is_active || a.name.localeCompare(b.name)));
 	const people = $derived(data.people.filter((p) => p.is_active));
 	// Sporting goals have their place next to the people
-	const goalMetrics = $derived(data.season ? metrics.filter((m) => m.is_active && m.name.toLowerCase() !== 'sporting') : []);
+	const goalMetrics = $derived(data.season ? metrics.filter((m) => m.is_active && !isSporting(m.name)) : []);
 
 	let busy = $state(false);
 	let error = $state('');

@@ -6,7 +6,11 @@ function hasColumn(database: DatabaseType, table: string, column: string): boole
 	return cols.some(c => c.name === column);
 }
 
-export function initializeSchema(database: DatabaseType) {
+/**
+ * Version 1: everything from before versions were kept. It brings a database of any age up to date, so
+ * it checks what is there already. Don't change it any more: later changes are in migrations.ts.
+ */
+export function createSchema(database: DatabaseType) {
 	database.exec(`
 	CREATE TABLE IF NOT EXISTS seasons (
 		id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -345,7 +349,7 @@ export function initializeSchema(database: DatabaseType) {
 	`);
 
 	// Migration: split legacy sporting entries with multiple activity tags into separate entries
-	normalizeLegacySportEntries(database);
+	splitLegacySportEntries(database);
 }
 
 function parseEntryTags(rawTags: string | null): string[] {
@@ -365,7 +369,8 @@ function parseEntryTags(rawTags: string | null): string[] {
 	return Array.from(new Set(trimmed.split(',').map((value) => value.trim()).filter(Boolean)));
 }
 
-function normalizeLegacySportEntries(database: DatabaseType): void {
+/** Long ago one entry could have several sports. Old backups still do. */
+export function splitLegacySportEntries(database: DatabaseType): void {
 	const rows = database.prepare(`
 		SELECT e.id, e.season_id, e.person_id, e.metric_id, e.entry_date, e.notes, e.tags, e.deleted_at, e.created_at
 		FROM entries e

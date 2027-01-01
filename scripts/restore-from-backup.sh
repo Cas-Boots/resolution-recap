@@ -19,7 +19,7 @@ if [ -z "$BACKUP_FILE" ]; then
     echo "  mode              'merge' (default) or 'replace'"
     echo ""
     echo "Examples:"
-    echo "  $0 backups/backup-2026-01-02.json https://myapp.com/snapvrienden-r3c4p my-secret-token"
+    echo "  $0 backups/backup-2026-01-02.json https://myapp.com/my-secret-token"
     echo "  APP_URL=https://myapp.com BACKUP_TOKEN=secret $0 backups/backup-2026-01-02.json"
     exit 1
 fi
@@ -53,7 +53,9 @@ fi
 echo "⏳ Sending data to import endpoint..."
 
 RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
-    "${APP_URL}/api/import?token=${BACKUP_TOKEN}&mode=${MODE}" \
+    "${APP_URL}/api/import?mode=${MODE}" \
+    -H "Authorization: Bearer ${BACKUP_TOKEN}" \
+    -H "Origin: $(echo "$APP_URL" | cut -d/ -f1-3)" \
     -H "Content-Type: application/json" \
     -d @"$BACKUP_FILE")
 

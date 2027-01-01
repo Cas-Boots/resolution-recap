@@ -1,54 +1,41 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import { validatePin, findPersonByPin, getPersonPinFingerprint, getRolePinFingerprint } from '$lib/server/db';
-import {
-	logIn,
-	checkAuthRateLimit,
-	resetAuthRateLimit,
-	AUTH_COOKIE,
-	authCookieOptions
-} from '$lib/server/auth';
+import * as v from 'valibot';
+import { AUTH_COOKIE, authCookieOptions, checkAuthRateLimit, logIn, resetAuthRateLimit } from '$lib/server/auth';
+import { findPersonByPin, getPersonPinFingerprint, getRolePinFingerprint, validatePin } from '$lib/server/db';
+import { endpoint, problem } from '$lib/server/endpoint';
 
-export const POST: RequestHandler = async ({ request, locals, cookies, getClientAddress }) => {
+export const POST = endpoint({ allow: 'everyone', body: v.object({ pin: v.string() }) }, ({ body, locals, cookies, getClientAddress }) => {
 	const ip = getClientAddress();
+	if (!checkAuthRateLimit(ip)) return problem(429, 'Too many attempts. Try again later.');
 
-	if (!checkAuthRateLimit(ip)) {
-		return json({ error: 'Too many attempts. Try again later.' }, { status: 429 });
-	}
-
-	const { pin } = await request.json();
-	if (typeof pin !== 'string' || !pin) return json({ error: 'Invalid PIN' }, { status: 401 });
-	const role = validatePin(pin);
-
+	const role = validatePin(body.pin);
 	if (role) {
 		resetAuthRateLimit(ip);
 		logIn(cookies, locals.sessions, { role, pinFingerprint: getRolePinFingerprint(role)! });
-		return json({ role });
+		return { role };
 	}
 
-	const person = findPersonByPin(pin);
+	const person = findPersonByPin(body.pin);
 	const fingerprint = person && getPersonPinFingerprint(person.id);
 	if (person && fingerprint) {
 		resetAuthRateLimit(ip);
 		logIn(cookies, locals.sessions, { role: 'participant', personId: person.id, pinFingerprint: fingerprint });
-		return json({ role: 'participant' });
+		return { role: 'participant' };
 	}
 
-	return json({ error: 'Invalid PIN' }, { status: 401 });
-};
+	return problem(401, 'Invalid PIN');
+});
 
-// Switch to another login of this device
-export const PUT: RequestHandler = async ({ request, locals, cookies }) => {
-	const { role } = await request.json();
-	const session = locals.sessions.find((s) => s.role === role);
-	if (!session) return json({ error: 'Not logged in with this role' }, { status: 403 });
+/** Switch to another login of this device. */
+export const PUT = endpoint({ allow: 'everyone', body: v.object({ role: v.string() }) }, ({ body, locals, cookies }) => {
+	const session = locals.sessions.find((s) => s.role === body.role);
+	if (!session) return problem(403, 'Not logged in with this role');
 	logIn(cookies, locals.sessions, session);
-	return json({ role });
-};
+	return { role: session.role };
+});
 
-// Logs out completely, also from the other logins
-export const DELETE: RequestHandler = async ({ cookies }) => {
+/** Logs out completely, also from the other logins. */
+export const DELETE = endpoint({ allow: 'everyone' }, ({ cookies }) => {
 	const { maxAge: _maxAge, ...options } = authCookieOptions();
 	cookies.delete(AUTH_COOKIE, options);
-	return json({ success: true });
-};
+	return { success: true };
+});

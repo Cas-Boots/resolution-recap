@@ -1,16 +1,7 @@
 import { findCatalogueGame, gameKey } from '$lib/boardGames';
 import { db } from './connection';
-import { BOARD_GAME_KEEPER } from './seed';
+import { BOARD_GAME_KEEPER } from './boardGameKeeper';
 import { getSetting } from './settings';
-
-export const BOARD_GAME_TABLES = [
-	['board_games', ['id', 'name', 'created_at']],
-	['board_game_names', ['key', 'game_id', 'name']],
-	['board_game_plays', ['id', 'game_id', 'played_on', 'times', 'created_at', 'deleted_at']],
-	['board_game_players', ['play_id', 'person_id']],
-	['board_game_messages', ['key']],
-	['board_game_distinct', ['a', 'b']]
-] as const;
 
 export function getBoardGameKeeperId(): number | null {
 	return Number(getSetting(BOARD_GAME_KEEPER)) || null;

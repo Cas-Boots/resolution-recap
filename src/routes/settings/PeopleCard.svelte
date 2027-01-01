@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isSporting } from '$lib/metrics';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { invalidateAll } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -17,7 +18,7 @@
 
 	const active = $derived(data.people.filter((p) => p.is_active));
 	const inactive = $derived(data.people.filter((p) => !p.is_active));
-	const sporting = $derived(data.metrics.find((m) => m.is_active && m.name.toLowerCase() === 'sporting'));
+	const sporting = $derived(data.metrics.find((m) => m.is_active && isSporting(m.name)));
 	const goalOf = (personId: number) =>
 		data.goals.find((g) => g.person_id === personId && g.metric_id === sporting?.id)?.target ?? null;
 	const hasPin = (personId: number) => data.personIdsWithPin.includes(personId);

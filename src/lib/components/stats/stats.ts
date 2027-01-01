@@ -10,8 +10,6 @@ export type StatsData = Extract<PageData, { season: { year: number } }>;
 export type Metric = StatsData['metrics'][number];
 export type Person = StatsData['people'][number];
 
-export const isSport = (name: string) => name.toLowerCase() === 'sporting';
-
 export function metricLabel(metric: { name: string; name_nl?: string | null }): string {
 	return translateMetric(metric.name, getLocale(), metric.name_nl);
 }

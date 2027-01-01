@@ -1,7 +1,7 @@
 import { goalChangeDeadline, localDateString } from '$lib/seasonRules';
-import { claimReminder, getActiveSeason, getLastEntryDate, getReminderSubscriptions } from './db';
+import { claimReminder, getActiveSeason, getLastEntryDate, getReminderSubscriptions, getSportingMetric } from './db';
 import { deliver } from './push';
-import { getStandings, sportingMetric } from './standings';
+import { getStandings } from './standings';
 
 const EVERY_MS = 5 * 60_000;
 const QUIET_DAYS = 7;
@@ -36,7 +36,7 @@ const list = (names: string[], nl: boolean) => new Intl.ListFormat(nl ? 'nl' : '
 
 export async function sendReminders(now = new Date()): Promise<void> {
 	const season = getActiveSeason();
-	if (!season || !sportingMetric()) return;
+	if (!season || !getSportingMetric()) return;
 	const standings = getStandings(season, undefined, now);
 	const group = standings.reduce((sum, p) => sum + p.week, 0);
 	const best = Math.max(...standings.map((p) => p.week));

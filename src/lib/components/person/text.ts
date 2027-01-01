@@ -1,7 +1,7 @@
 import { formatDay } from '$lib/dates';
 import { getDateLocale, getLocale, getT, L } from '$lib/stores/locale.svelte';
 import { canonicalSportTag, findSport, LEGACY_SPORT_DISPLAY } from '$lib/sports';
-import { isCake } from '$lib/metrics';
+import { isCake, isSporting } from '$lib/metrics';
 
 // Call these from markup or $derived: they follow the chosen language.
 
@@ -25,7 +25,7 @@ export function weekdayName(index: number, style: 'long' | 'short' = 'short'): s
 
 /** What a score in this metric counts, without the number: "keer gesport", "taarten" */
 export function unit(metric: string, count: number | null): string {
-	if (metric.toLowerCase() === 'sporting') return L('keer gesport', count === 1 ? 'workout' : 'workouts');
+	if (isSporting(metric)) return L('keer gesport', count === 1 ? 'workout' : 'workouts');
 	if (isCake(metric)) return count === 1 ? L('taart', 'cake') : L('taarten', 'cakes');
 	return L('keer', count === 1 ? 'time' : 'times');
 }

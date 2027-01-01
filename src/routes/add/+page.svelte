@@ -8,7 +8,7 @@
 	import { createEntryWithOfflineFallback, initOfflineSupport } from '$lib/stores/offlineQueue.svelte';
 	import { pushAchievementCelebrations, type AchievementCelebration } from '$lib/stores/celebrations.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, sportFirst } from '$lib/metrics';
+	import { metricEmoji, sportFirst, isSporting } from '$lib/metrics';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -40,8 +40,8 @@
 
 	const person = $derived(data.people?.find((p) => p.id === personId));
 	const metric = $derived(data.metrics?.find((m) => m.id === metricId));
-	const isSporting = $derived(metric?.name.toLowerCase() === 'sporting');
-	const ready = $derived(!!person && !!metric && !!entryDate && (!isSporting || !!sport) && (!needsPhoto || !!photo));
+	const isSport = $derived(isSporting(metric?.name));
+	const ready = $derived(!!person && !!metric && !!entryDate && (!isSport || !!sport) && (!needsPhoto || !!photo));
 
 	const metricLabel = (m: { name: string; name_nl?: string | null }) => translateMetric(m.name, getLocale(), m.name_nl);
 	const formatDate = (date: string) =>
@@ -99,7 +99,7 @@
 				metric.id,
 				entryDate,
 				notes.trim() || undefined,
-				isSporting ? sport : undefined,
+				isSport ? sport : undefined,
 				photo ? [photo] : undefined
 			);
 			if (!result.success) {
@@ -180,7 +180,7 @@
 			</div>
 		</fieldset>
 
-		{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+		{#if isSport}<SportPicker bind:sport recent={recentSports} />{/if}
 
 		<div>
 			<label for="date" class="block font-semibold mb-2">{t.log.when}</label>

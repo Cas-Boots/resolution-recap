@@ -1,35 +1,14 @@
-import { json } from '@sveltejs/kit';
-import type { RequestHandler } from './$types';
-import {
-	getViewedSeason,
-	getRecentEntries,
-	getTodayEntries,
-	getWeeklyComparison,
-	getStreaksSimple,
-	getGoalsWithProgress
-} from '$lib/server/db';
+import { getGoalsWithProgress, getRecentEntries, getStreaksSimple, getTodayEntries, getViewedSeason, getWeeklyComparison } from '$lib/server/db';
+import { endpoint } from '$lib/server/endpoint';
 
-export const GET: RequestHandler = async ({ locals }) => {
-	if (locals.role !== 'tracker' && locals.role !== 'admin') {
-		return json({ error: 'Unauthorized' }, { status: 401 });
-	}
-
+/** What the dashboard shows below the scores; it comes after the page so that opens quickly. */
+export const GET = endpoint({ allow: ['tracker', 'admin'] }, ({ locals }) => {
 	const season = getViewedSeason(locals);
-	if (!season) {
-		return json({
-			recentEntries: [],
-			todayEntries: [],
-			weeklyComparison: [],
-			streaks: [],
-			goals: []
-		});
-	}
-
-	return json({
-		recentEntries: getRecentEntries(season.id, 10),
-		todayEntries: getTodayEntries(season.id),
-		weeklyComparison: getWeeklyComparison(season.id),
-		streaks: getStreaksSimple(season.id),
-		goals: getGoalsWithProgress(season.id)
-	});
-};
+	return {
+		recentEntries: season ? getRecentEntries(season.id, 10) : [],
+		todayEntries: season ? getTodayEntries(season.id) : [],
+		weeklyComparison: season ? getWeeklyComparison(season.id) : [],
+		streaks: season ? getStreaksSimple(season.id) : [],
+		goals: season ? getGoalsWithProgress(season.id) : []
+	};
+});

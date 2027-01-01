@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { isSporting } from '$lib/metrics';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { goto } from '$app/navigation';
 	import { base } from '$app/paths';
@@ -8,7 +9,7 @@
 	import { allSports } from '$lib/sports';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import RankingCard from './RankingCard.svelte';
-	import { decimal, formatDate, isSport, joinNames, parseDate, rankPeople, times, type Metric, type RankRow, type StatsData } from './stats';
+	import { decimal, formatDate, joinNames, parseDate, rankPeople, times, type Metric, type RankRow, type StatsData } from './stats';
 
 	let { data, finished }: { data: StatsData; finished: boolean } = $props();
 
@@ -47,13 +48,13 @@
 
 	function detailFor(metric: Metric) {
 		// Last season only counted sport, so only sport can be compared with it
-		const baselines = isSport(metric.name) ? data.baselines : {};
+		const baselines = isSporting(metric.name) ? data.baselines : {};
 		return (row: RankRow): string => {
 			const perWeek = L(
 				`${decimal((row.count / daysCounted) * 7)} per week`,
 				`${decimal((row.count / daysCounted) * 7)} a week`
 			);
-			if (!isSport(metric.name) || daysCounted < 14) return '';
+			if (!isSporting(metric.name) || daysCounted < 14) return '';
 			if (!fullYear) return perWeek;
 			const baseline = baselines[row.id];
 			if (!finished) {
@@ -72,8 +73,8 @@
 		};
 	}
 
-	const sportRankings = $derived(data.metrics.filter((m) => isSport(m.name)));
-	const otherRankings = $derived(data.metrics.filter((m) => !isSport(m.name)));
+	const sportRankings = $derived(data.metrics.filter((m) => isSporting(m.name)));
+	const otherRankings = $derived(data.metrics.filter((m) => !isSporting(m.name)));
 	const hasEntries = $derived(data.stats.some((s) => s.count > 0));
 
 	// Sport mix. The server sends English names; look up the translated ones

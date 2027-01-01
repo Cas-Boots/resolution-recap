@@ -104,36 +104,11 @@ export function getPersonPinFingerprint(personId: number): string | null {
 	return fingerprint(stored);
 }
 
-export function changeTrackerPin(newPin: string): { success: boolean; error?: string } {
-	if (!newPin || newPin.length < 4) {
-		return { success: false, error: 'PIN must be at least 4 characters' };
-	}
-
-	const adminPin = getSetting('admin_pin');
-	if (adminPin && checkPin(newPin, adminPin)) {
-		return { success: false, error: 'Tracker PIN cannot be the same as Admin PIN' };
-	}
-	if (findPersonByPin(newPin)) {
-		return { success: false, error: 'This PIN is already in use' };
-	}
-
-	setSetting('tracker_pin', hashPin(newPin));
-	return { success: true };
-}
-
-export function changeAdminPin(newPin: string): { success: boolean; error?: string } {
-	if (!newPin || newPin.length < 4) {
-		return { success: false, error: 'PIN must be at least 4 characters' };
-	}
-
-	const trackerPin = getSetting('tracker_pin');
-	if (trackerPin && checkPin(newPin, trackerPin)) {
-		return { success: false, error: 'Admin PIN cannot be the same as Tracker PIN' };
-	}
-	if (findPersonByPin(newPin)) {
-		return { success: false, error: 'This PIN is already in use' };
-	}
-
-	setSetting('admin_pin', hashPin(newPin));
+/** The PIN alone decides who logs in, so nobody else may have it. */
+export function changeRolePin(role: 'tracker' | 'admin', newPin: string): { success: true } | { success: false; error: string } {
+	if (newPin.length < 4) return { success: false, error: 'PIN must be at least 4 characters' };
+	const other = getSetting(role === 'tracker' ? 'admin_pin' : 'tracker_pin');
+	if ((other && checkPin(newPin, other)) || findPersonByPin(newPin)) return { success: false, error: 'This PIN is already in use' };
+	setSetting(`${role}_pin`, hashPin(newPin));
 	return { success: true };
 }

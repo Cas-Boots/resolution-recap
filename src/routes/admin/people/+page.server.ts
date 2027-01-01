@@ -1,3 +1,4 @@
+import { isSporting } from '$lib/metrics';
 import type { PageServerLoad } from './$types';
 import { localDateString } from '$lib/seasonRules';
 import { getViewedSeason, getActivePeople, getActiveMetrics, getEntriesForSeason, getGoalsForSeason, getStreaks } from '$lib/server/db';
@@ -13,7 +14,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const finished = today > `${season.year}-12-31`;
 	const metrics = getActiveMetrics()
 		.map((m) => ({ id: m.id, name: m.name, nameNl: m.name_nl, emoji: m.emoji }))
-		.sort((a, b) => Number(b.name.toLowerCase() === 'sporting') - Number(a.name.toLowerCase() === 'sporting'));
+		.sort((a, b) => Number(isSporting(b.name)) - Number(isSporting(a.name)));
 	const goals = getGoalsForSeason(season.id);
 	const entries = getEntriesForSeason(season.id);
 	const streaks = metrics.flatMap((m) => getStreaks(season.id, m.id));

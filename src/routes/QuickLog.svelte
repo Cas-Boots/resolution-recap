@@ -6,7 +6,7 @@
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
 	import { localDateString } from '$lib/seasonRules';
-	import { isCake } from '$lib/metrics';
+	import { isCake, isSporting } from '$lib/metrics';
 	import PhotoInput from '$lib/components/PhotoInput.svelte';
 	import SportPicker from '$lib/components/SportPicker.svelte';
 
@@ -28,7 +28,7 @@
 	let { person, metric, needsPhoto, recentSports, onlogged, onclose }: Props = $props();
 
 	const t = $derived(getT());
-	const isSporting = $derived(metric.name.toLowerCase() === 'sporting');
+	const isSport = $derived(isSporting(metric.name));
 
 	let dialog: HTMLDialogElement;
 	let sport = $state('');
@@ -36,7 +36,7 @@
 	let busy = $state(false);
 	let error = $state('');
 	let duplicate = $state(false);
-	const ready = $derived((!isSporting || !!sport) && (!needsPhoto || !!photo));
+	const ready = $derived((!isSport || !!sport) && (!needsPhoto || !!photo));
 
 	onMount(() => {
 		dialog.showModal();
@@ -93,7 +93,7 @@
 				{L('Hier staat vandaag al een log van. Alleen doorgaan als dit een tweede keer is.', 'This is already logged today. Only continue if this is a second time.')}
 			</p>
 		{/if}
-		{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+		{#if isSport}<SportPicker bind:sport recent={recentSports} />{/if}
 		{#if needsPhoto}<PhotoInput bind:photo />{/if}
 		{#if error}<p role="alert" class="rounded-lg bg-danger-50 text-danger-700 p-3">{error}</p>{/if}
 
