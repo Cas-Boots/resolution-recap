@@ -3,7 +3,18 @@
 /** How long a photo stays in the feed. After that it is in the album. */
 export const FEED_DAYS = 7;
 
-export const REACTIONS = ['🔥', '💪', '👏', '😂'] as const;
+/** Always in view under a photo */
+export const QUICK_REACTIONS = ['🔥', '💪', '👏', '😂', '❤️'] as const;
+/** Behind the button next to those. Only add to these lists: people have used them. */
+export const MORE_REACTIONS = [
+	'😍', '🥰', '😎', '🤩', '🥳', '😅',
+	'🤣', '😜', '🤔', '😮', '😱', '🤯',
+	'🥵', '🥶', '😴', '😭', '🙈', '🫡',
+	'👍', '👎', '🙌', '🙏', '🤝', '👀',
+	'🎉', '🏆', '🥇', '💯', '🚀', '⚡',
+	'🎂', '🍰', '🤤', '🍻', '☀️', '💩'
+] as const;
+export const REACTIONS = [...QUICK_REACTIONS, ...MORE_REACTIONS] as const;
 
 export const MAX_CAPTION = 80;
 
