@@ -3,7 +3,7 @@ import type { RequestHandler } from './$types';
 import { MAX_PHOTOS } from '$lib/feed';
 import { addEntryPhoto, getActiveSeason, getEntry, getEntryPhotos, getFeedEntry, removeEntryPhoto } from '$lib/server/db';
 import { checkAuth } from '$lib/server/handlers';
-import { decodePhoto, readPhoto, removePhoto, savePhoto } from '$lib/server/photos';
+import { decodePhoto, readPhoto, readThumb, removePhoto, savePhoto } from '$lib/server/photos';
 
 // The tracker may change every entry, a participant only their own. Admins don't see photos, just like notes.
 function findOwn(id: string, locals: App.Locals) {
@@ -16,7 +16,7 @@ function findToChange(id: string, locals: App.Locals) {
 	return locals.role === 'tracker' || entry.season_id === getActiveSeason()?.id ? entry : undefined;
 }
 
-/** `?v=` is the start of the file name; without it you get the first photo. */
+/** `?v=` is the start of the file name; without it you get the first photo. `&small` gives a small square. */
 export const GET: RequestHandler = async ({ params, locals, request, url }) => {
 	const deny = checkAuth(locals, 'tracker', 'participant');
 	if (deny) return deny;
@@ -27,14 +27,16 @@ export const GET: RequestHandler = async ({ params, locals, request, url }) => {
 	const name = version ? names.find((n) => n.startsWith(version)) : names[0];
 	if (!name) return json({ error: 'Not found' }, { status: 404 });
 
-	// The browser may keep the photo, but asks every time whether it may still show it
-	const headers = { 'Cache-Control': 'private, no-cache', ETag: `"${name}"` };
+	// A file never changes, so with its name in the URL the browser can keep it without asking again
+	const small = url.searchParams.has('small');
+	const headers = { 'Cache-Control': version ? 'private, max-age=2592000, immutable' : 'private, no-cache', ETag: `"${name}${small ? '-small' : ''}"` };
 	if (request.headers.get('if-none-match')?.includes(headers.ETag)) return new Response(null, { status: 304, headers });
 
-	const photo = readPhoto(name);
+	const thumb = small ? await readThumb(name) : null;
+	const photo = thumb ?? readPhoto(name);
 	if (!photo) return json({ error: 'Not found' }, { status: 404 });
 	return new Response(new Uint8Array(photo), {
-		headers: { ...headers, 'Content-Type': 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }
+		headers: { ...headers, 'Content-Type': thumb ? 'image/webp' : 'image/jpeg', 'X-Content-Type-Options': 'nosniff' }
 	});
 };
 

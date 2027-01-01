@@ -18,13 +18,15 @@ export function postStories(post: Post, when: string): Story[] {
 	const title = postTitle(post);
 	return post.photos.map((photo, i) => {
 		const number = post.photos.length > 1 ? ` (${i + 1} ${L('van', 'of')} ${post.photos.length})` : '';
+		const src = `${base}/api/entries/${post.id}/photo?v=${photo}`;
 		return {
 			id: post.id,
 			photo,
 			person: post.person,
 			what: title,
 			when,
-			src: `${base}/api/entries/${post.id}/photo?v=${photo}`,
+			src,
+			small: `${src}&small`,
 			alt: L(`Foto van ${post.person.name}: ${title}`, `Photo by ${post.person.name}: ${title}`) + number + (post.caption ? `. ${post.caption}` : '')
 		};
 	});

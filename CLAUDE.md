@@ -12,6 +12,7 @@ Resolution Recap is a mobile-first SvelteKit 5 app for tracking a friend group's
 npm run dev                  # Start Vite dev server
 npm run build                # Production build
 npm run check                # svelte-check + TypeScript (run this to catch type errors)
+npm test                     # Vitest
 npm run check:watch          # Same, in watch mode
 
 # Docker local dev (recommended — matches prod Node adapter)
@@ -25,7 +26,7 @@ npm run db:local:reset       # Delete local SQLite files (data/local-test.db*)
 npm run seed:local           # Seed test data directly (needs DB_PATH set)
 ```
 
-There is no test framework and no linter configured.
+`npm test` runs the Vitest tests (`src/**/*.test.ts`), also in CI. They cover the rules that go wrong unnoticed: what counts, the standings and when reminders are sent. There is no linter.
 
 ## Environment Variables
 
@@ -53,10 +54,10 @@ Copy `.env.example`. Required variables:
 ### Authentication
 
 `src/lib/server/auth.ts` implements PIN-based role auth:
-- Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person, only `/log` with their own entries and goal).
-- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data, except the feed and the album.
+- Three roles: `tracker` (dashboard + add entries), `admin` (bulk edit/delete, no sensitive stats) and `participant` (one person: `/log` with their own entries and goal, plus the shared `/feed`, `/stand` and `/album`).
+- Participant PINs are created by the tracker in Settings and stored hashed in `settings` as `person_pin:<id>`. `hooks.server.ts` restricts participants to `PARTICIPANT_PATHS`; anything they can reach must only return their own data, except the feed, the standings and the album.
 - The invite link `/join/<token>` (made in Settings, stored as `invite_token`) lets anyone who has it claim an active person without a PIN; that logs them in and shows their generated PIN once. Participants can choose another 6-digit PIN on `/log` (`POST /api/pin`); PINs are unique because the PIN alone decides who logs in. It is the only page shown without a login.
-- `POST /api/auth` validates a PIN against env vars, calls `signRole()` to produce an HMAC-SHA256 signed token, and sets an `auth_role` httpOnly cookie (1 year, renewed on every visit).
+- `POST /api/auth` validates a PIN against the hashes in `settings` (the env vars only fill an empty database), produces an HMAC-SHA256 signed token that also holds a fingerprint of the PIN, so a new PIN logs out every device, and sets an `auth_role` httpOnly cookie (1 year, renewed on every visit).
 - Every protected route calls `requireRole(event, 'tracker')` or `requireRole(event, 'admin')`, which verifies the cookie signature via constant-time comparison.
 - In-memory rate limiter: 5 failed attempts per IP per 15 minutes. Behind the proxy this needs `ADDRESS_HEADER`, otherwise all visitors share one address.
 
@@ -87,6 +88,12 @@ REST endpoints under `src/routes/api/`. All mutating operations are POST (not RE
 
 Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Show a person with `<Avatar name emoji />`: it finds the photo through `avatars` in the layout data and falls back to the emoji.
 
+`&small` gives a 360 px square for lists (`readThumb()`, made on first use in `photos/thumbs/`). With `?v=` the browser keeps a photo for a month, as a file never changes: always put it in the URL.
+
+### Standings
+
+`/stand` is the open competition for participants; `src/lib/standings.ts` ranks, `src/lib/server/standings.ts` collects. The board on top is progress on your own goal, and "this week" starts at zero every Monday, so that not only the fittest can win. The text about yourself says what you can do next, never only how far behind you are. Keep that tone.
+
 ### What Counts
 
 We trust each other: nobody checks the photos. But if the group disagrees with an entry, people vote against it under the photo (`entry_votes`). With `VOTES_NEEDED` votes `entries.proof_status` becomes `rejected` and the entry no longer counts, though it stays in the feed and the album. The tracker can overrule that (`ok`). Changing the sport clears the votes.
@@ -106,11 +113,13 @@ Every total, streak or ranking must read from the view `counted_entries`, not fr
 - Every entry logged with a photo is posted to `/feed`, where the whole group sees it for `FEED_DAYS` days and can react; after that it is in the album. From 2027 on it is an open competition, so the standings are no secret. `getFeedEntry()` decides what the group may see (also for `/api/entries/<id>/photo`).
 - Under a photo people can reply (`feed_replies`); who looked at it (`feed_views`) is only shown to who posted it. `/log?camera` opens the camera right away; the sport is then chosen under the photo.
 - `Camera.svelte` is our own full-screen camera; `PhotoButtons` opens it and falls back to the phone's camera app. `PhotoEditor.svelte` puts filters, text, stickers and drawings on it; `photoEdit.ts` draws them into the JPEG when it is posted (pixel by pixel, because Safari has no `ctx.filter`). Keep the sizes there shared between screen and canvas. `entries.caption` is the same text again, for the notification and alt text; `entries.notes` is private to the tracker.
-- `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet, to the poster when somebody reacts, and to everybody in the conversation on a reply. The VAPID keys are made once and kept in `settings`. iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
+- `src/lib/server/push.ts` sends Web Push to everybody else, 30 seconds after posting so an undone entry stays quiet, to the poster when somebody reacts, and to everybody in the conversation on a reply. The VAPID keys are made once and kept in `settings`. Every notification has a `url` and is silent between 22:00 and 8:00.
+- `src/lib/server/reminders.ts` checks every five minutes whether somebody needs a reminder: no goal yet, the standings on Sunday evening, or a week without an entry (once per silence). At most one a day per person, kept in `reminders_sent`. People choose per phone (`push_subscriptions.photos` and `.reminders`).
+- iPhones only allow notifications for an app on the home screen. The service worker is not registered on localhost, so test notifications on https.
 
 ### Offline Queue
 
-`src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry.
+`src/lib/stores/offlineQueue.ts` — IndexedDB-backed queue for entries created while offline. The service worker (`src/service-worker.ts`) intercepts fetch; on reconnect the queue syncs with up to 5 retries per entry. Each entry has a `clientId` from the phone; the server stores it once, also when it arrives twice.
 
 ### Sports & Metrics
 
@@ -132,7 +141,7 @@ Two locales: `nl` (default) and `en`, kept in a cookie so the server renders the
 
 Production runs via Docker + Dokploy. The `docker-compose.yml` connects to the external `dokploy-network` and mounts a named volume `resolution-recap-data` at `/app/data`. The `Dockerfile` is a multi-stage build; the final image is Node 22 Alpine.
 
-Daily backups run via `.github/workflows/backup.yml` (midnight UTC): hits `/api/export` (JSON) and `/api/backup/db` (gzipped SQLite), commits to `backups/`. `scripts/verify-backup.py` and `check-backup.py` validate integrity.
+Daily backups run via `.github/workflows/backup.yml` (midnight UTC): hits `/api/export` (JSON) and `/api/backup/db` (gzipped SQLite), commits to `backups/`. The database copy is cleaned first: no PINs, invite link, VAPID keys or push addresses, so after restoring one people need new PINs. `scripts/verify-backup.py` and `check-backup.py` validate integrity.
 
 ## Svelte 5 Notes
 

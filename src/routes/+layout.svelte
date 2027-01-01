@@ -2,8 +2,7 @@
 	import '../app.css';
 	import PinOverlay from '$lib/components/PinOverlay.svelte';
 	import Navigation from '$lib/components/Navigation.svelte';
-	import { disablePush } from '$lib/push';
-	import { getLocale, getT, L, setServerLocale, toggleLocale } from '$lib/stores/locale.svelte';
+	import { L, setServerLocale } from '$lib/stores/locale.svelte';
 	import { browser } from '$app/environment';
 	import type { Role } from '$lib/seasonRules';
 	import CelebrationToaster from '$lib/components/CelebrationToaster.svelte';
@@ -49,8 +48,6 @@
 		void ensureRolePath(newRole, page.url.pathname);
 	}
 
-	const t = $derived(getT());
-
 	// A dot on "Feed" until the newest photo of somebody else has been seen on this phone
 	const SEEN = 'feed-seen';
 	let feedSeen = $state(Infinity);
@@ -66,14 +63,9 @@
 	const participantLinks = $derived([
 		{ href: `${base}/log`, label: L('Loggen', 'Log'), dot: false },
 		{ href: `${base}/feed`, label: 'Feed', dot: data.latestFeedId > feedSeen },
+		{ href: `${base}/stand`, label: L('Stand', 'Standings'), dot: false },
 		{ href: `${base}/album`, label: 'Album', dot: false }
 	]);
-
-	async function logoutParticipant() {
-		await disablePush().catch(() => {});
-		const res = await fetch(`${base}/api/auth`, { method: 'DELETE' });
-		if (res.ok) handleLogout();
-	}
 
 	function handleLogout() {
 		role = undefined;
@@ -130,9 +122,9 @@
 		{/if}
 		
 		{#if role === 'participant'}
-			<header class="bg-field text-white border-b border-white/25">
+			<header class="sticky top-0 z-30 bg-field text-white border-b border-white/25">
 				<div class="max-w-4xl mx-auto px-3 min-[375px]:px-4 flex items-center gap-1 pt-[env(safe-area-inset-top)]">
-					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-3 min-[375px]:gap-4">
+					<nav aria-label={L('Hoofdmenu', 'Main menu')} class="flex flex-1 gap-4 min-[375px]:gap-6">
 						{#each participantLinks as link}
 							<a
 								href={link.href}
@@ -144,8 +136,6 @@
 							</a>
 						{/each}
 					</nav>
-					<button onclick={toggleLocale} class="min-h-11 px-2 text-sm font-semibold"><span class="max-[374px]:sr-only">{t.log.switchLanguage}</span><span class="min-[375px]:hidden" aria-hidden="true">{getLocale() === 'nl' ? 'EN' : 'NL'}</span></button>
-					<button onclick={logoutParticipant} class="min-h-11 pl-2 text-sm font-semibold">{t.log.logout}</button>
 				</div>
 			</header>
 		{:else}

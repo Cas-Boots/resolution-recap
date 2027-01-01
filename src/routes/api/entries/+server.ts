@@ -14,6 +14,7 @@ import {
 	getActiveSeason,
 	getSeasonByYear,
 	getEntry,
+	getEntryByClientId,
 	getGoal,
 	getAllMetrics,
 	checkAndUnlockAchievements,
@@ -130,17 +131,19 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 
 	const parsed = v.safeParse(EntryCreateSchema, await request.json());
 	if (!parsed.success) return json({ error: 'Invalid input', issues: v.flatten(parsed.issues) }, { status: 400 });
-	const { personId, metricId, entryDate, notes, tags, photo, caption } = parsed.output;
+	const { personId, metricId, entryDate, notes, tags, photo, caption, clientId } = parsed.output;
 	const photos = parsed.output.photos ?? (photo ? [photo] : []);
+
+	if (locals.role === 'participant' && personId !== locals.personId) return json({ error: 'You can only log for yourself' }, { status: 403 });
+	// Sent before, but the phone never got the answer
+	const sentBefore = clientId ? getEntryByClientId(clientId, personId) : undefined;
+	if (sentBefore) return json({ ...sentBefore, newAchievements: [] });
 
 	// The date decides the season, so a late 2026 entry (or one queued offline) doesn't end up in 2027
 	const season = getSeasonByYear(Number(entryDate.slice(0, 4)));
 	if (!season) return json({ error: 'There is no season for this date' }, { status: 400 });
 
 	if (locals.role === 'participant') {
-		if (personId !== locals.personId) {
-			return json({ error: 'You can only log for yourself' }, { status: 403 });
-		}
 		if (season.id !== getActiveSeason()?.id || entryDate > localDateString()) {
 			return json({ error: 'Date must be within the current season and not in the future' }, { status: 400 });
 		}
@@ -169,7 +172,7 @@ export const POST: RequestHandler = async ({ request, locals }) => {
 	let entry;
 	try {
 		for (const bytes of photoBytes) photoNames.push(savePhoto(bytes));
-		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoNames, locals.personId, caption);
+		entry = createEntry(season.id, personId, metricId, entryDate, notes, sportTag || undefined, photoNames, locals.personId, caption, clientId);
 	} catch (e) {
 		photoNames.forEach(removePhoto);
 		throw e;

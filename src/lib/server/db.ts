@@ -170,6 +170,11 @@ function initializeSchema(database: DatabaseType) {
 	if (!hasColumn(database, 'entries', 'shared')) {
 		database.exec(`ALTER TABLE entries ADD COLUMN shared INTEGER NOT NULL DEFAULT 0`);
 	}
+	if (!hasColumn(database, 'entries', 'client_id')) {
+		// Made by the phone, so an entry that is sent twice over a bad connection is stored once
+		database.exec(`ALTER TABLE entries ADD COLUMN client_id TEXT DEFAULT NULL`);
+	}
+	database.exec(`CREATE UNIQUE INDEX IF NOT EXISTS idx_entries_client ON entries(client_id)`);
 	if (!database.prepare(`SELECT 1 FROM sqlite_master WHERE name = 'entry_votes'`).get()) {
 		// Until the group could vote, the tracker used this to ask for a new photo and such an entry still counted
 		database.exec(`UPDATE entries SET proof_status = NULL, proof_note = NULL WHERE proof_status IS NOT NULL`);
@@ -218,7 +223,17 @@ function initializeSchema(database: DatabaseType) {
 			locale TEXT NOT NULL DEFAULT 'nl',
 			created_at TEXT NOT NULL DEFAULT (datetime('now'))
 		);
+		CREATE TABLE IF NOT EXISTS reminders_sent (
+			person_id INTEGER NOT NULL,
+			key TEXT NOT NULL,
+			sent_on TEXT NOT NULL,
+			PRIMARY KEY (person_id, key)
+		);
 	`);
+	for (const kind of ['photos', 'reminders']) {
+		// What this phone wants to hear about
+		if (!hasColumn(database, 'push_subscriptions', kind)) database.exec(`ALTER TABLE push_subscriptions ADD COLUMN ${kind} INTEGER NOT NULL DEFAULT 1`);
+	}
 
 	database.exec(`
 		CREATE TABLE IF NOT EXISTS entry_audit (
@@ -1182,8 +1197,41 @@ export interface PushSubscriptionRow {
 
 /** One per phone or browser. Whoever logs in there last gets the notifications. */
 export function savePushSubscription(sub: PushSubscriptionRow, personId?: number): void {
-	db.prepare('INSERT OR REPLACE INTO push_subscriptions (endpoint, person_id, p256dh, auth, locale) VALUES (?, ?, ?, ?, ?)')
-		.run(sub.endpoint, personId ?? null, sub.p256dh, sub.auth, sub.locale);
+	db.prepare(`
+		INSERT INTO push_subscriptions (endpoint, person_id, p256dh, auth, locale) VALUES (?, ?, ?, ?, ?)
+		ON CONFLICT(endpoint) DO UPDATE SET person_id = excluded.person_id, p256dh = excluded.p256dh, auth = excluded.auth, locale = excluded.locale
+	`).run(sub.endpoint, personId ?? null, sub.p256dh, sub.auth, sub.locale);
+}
+
+export interface PushChoices {
+	photos: boolean;
+	reminders: boolean;
+}
+
+export function getPushChoices(endpoint: string): PushChoices | undefined {
+	const row = db.prepare('SELECT photos, reminders FROM push_subscriptions WHERE endpoint = ?').get(endpoint) as { photos: number; reminders: number } | undefined;
+	return row && { photos: !!row.photos, reminders: !!row.reminders };
+}
+
+export function setPushChoices(endpoint: string, choices: PushChoices): boolean {
+	return db.prepare('UPDATE push_subscriptions SET photos = ?, reminders = ? WHERE endpoint = ?').run(Number(choices.photos), Number(choices.reminders), endpoint).changes > 0;
+}
+
+export function getReminderSubscriptions(personId: number): PushSubscriptionRow[] {
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id = ? AND reminders = 1').all(personId) as PushSubscriptionRow[];
+}
+
+/** False when this one was sent before, or when this person already got another one today. */
+export function claimReminder(personId: number, key: string, today: string): boolean {
+	return db.transaction(() => {
+		if (db.prepare('SELECT 1 FROM reminders_sent WHERE person_id = ? AND (key = ? OR sent_on = ?)').get(personId, key, today)) return false;
+		db.prepare('INSERT INTO reminders_sent (person_id, key, sent_on) VALUES (?, ?, ?)').run(personId, key, today);
+		return true;
+	})();
+}
+
+export function getLastEntryDate(seasonId: number, personId: number): string | null {
+	return db.prepare('SELECT MAX(entry_date) FROM entries WHERE season_id = ? AND person_id = ? AND deleted_at IS NULL').pluck().get(seasonId, personId) as string | null;
 }
 
 export function removePushSubscription(endpoint: string): void {
@@ -1194,9 +1242,9 @@ export function getPushSubscriptionsOf(personId: number): PushSubscriptionRow[] 
 	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id = ?').all(personId) as PushSubscriptionRow[];
 }
 
-/** Everybody's subscriptions except those of the person it is about */
+/** Who wants to hear about new photos, except the person it is about */
 export function getPushSubscriptions(exceptPersonId: number): PushSubscriptionRow[] {
-	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
+	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE photos = 1 AND person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
 }
 
 /** Follows the votes, unless the tracker already decided */
@@ -1227,6 +1275,10 @@ export function setOverruled(entryId: number, overruled: boolean): void {
 	})();
 }
 
+export function getEntryByClientId(clientId: string, personId: number): Entry | undefined {
+	return db.prepare('SELECT * FROM entries WHERE client_id = ? AND person_id = ?').get(clientId, personId) as Entry | undefined;
+}
+
 /** File names, in the order in which they were added */
 export function getEntryPhotos(entry: Entry): string[] {
 	if (!entry.photo) return [];
@@ -1251,13 +1303,13 @@ export function removeEntryPhoto(entry: Entry, photo: string, byPersonId?: numbe
 	})();
 }
 
-export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photos: string[] = [], byPersonId?: number, caption?: string): Entry {
+export function createEntry(seasonId: number, personId: number, metricId: number, entryDate: string, notes?: string, tags?: string, photos: string[] = [], byPersonId?: number, caption?: string, clientId?: string): Entry {
 	return db.transaction(() => {
 	const [photo, ...extra] = photos;
 	const result = db.prepare(`
-		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, caption, shared)
-		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
-	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, caption || null, photo ? 1 : 0);
+		INSERT INTO entries (season_id, person_id, metric_id, entry_date, notes, tags, photo, caption, shared, client_id)
+		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+	`).run(seasonId, personId, metricId, entryDate, notes || null, tags || null, photo || null, caption || null, photo ? 1 : 0, clientId ?? null);
 	for (const name of extra) db.prepare('INSERT INTO entry_photos (entry_id, photo) VALUES (?, ?)').run(result.lastInsertRowid, name);
 
 	const entry = db.prepare('SELECT * FROM entries WHERE id = ?').get(result.lastInsertRowid) as Entry;
@@ -1824,11 +1876,18 @@ export function isInviteToken(token: unknown): boolean {
 	return a.length === b.length && timingSafeEqual(a, b);
 }
 
+const fingerprint = (stored: string | null) => (stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null);
+
+/** The same for the tracker and the admin */
+export function getRolePinFingerprint(role: 'tracker' | 'admin'): string | null {
+	return fingerprint(getSetting(`${role}_pin`));
+}
+
 /** Changes whenever the PIN does, so sessions signed with it end when the PIN is replaced or the person deactivated. */
 export function getPersonPinFingerprint(personId: number): string | null {
 	const active = db.prepare('SELECT 1 FROM people WHERE id = ? AND is_active = 1').get(personId);
 	const stored = active ? getSetting(personPinKey(personId)) : null;
-	return stored ? createHash('sha256').update(stored).digest('hex').slice(0, 16) : null;
+	return fingerprint(stored);
 }
 
 export function changeTrackerPin(newPin: string): { success: boolean; error?: string } {

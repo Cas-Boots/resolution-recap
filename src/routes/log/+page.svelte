@@ -21,6 +21,7 @@
 	import PhotoButtons from '$lib/components/PhotoButtons.svelte';
 	import ImagePlus from '@lucide/svelte/icons/image-plus';
 	import { MAX_PHOTOS } from '$lib/feed';
+	import Account from './Account.svelte';
 	import ChangePin from './ChangePin.svelte';
 
 	let { data }: { data: PageData } = $props();
@@ -198,8 +199,8 @@
 						{#each showAll ? data.entries : data.entries.slice(0, 5) as entry (entry.id)}
 							<li class="py-2 flex items-center gap-3">
 								{#if entry.photos.length > 0}
-									<a href="{base}/api/entries/{entry.id}/photo" target="_blank" rel="noopener">
-										<img src="{base}/api/entries/{entry.id}/photo" alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
+									<a href="{base}/api/entries/{entry.id}/photo?v={entry.photos[0]}" target="_blank" rel="noopener">
+										<img src="{base}/api/entries/{entry.id}/photo?v={entry.photos[0]}&small" alt={L(`Foto van ${formatDate(entry.entry_date)}`, `Photo of ${formatDate(entry.entry_date)}`)} loading="lazy" class="w-14 h-14 object-cover rounded" />
 									</a>
 								{/if}
 								<div class="flex-1 min-w-0">
@@ -256,5 +257,6 @@
 		<AvatarEditor person={{ id: data.personId, ...data.person }} />
 	</section>
 	<ChangePin />
+	<Account />
 </div>
 <PhotoButtons bind:this={adder} onphoto={(photo) => void sendPhoto(photo)} onfail={() => (error = t.log.photoFailed)} hidden max={MAX_PHOTOS - (addTo?.photos.length ?? 0)} />

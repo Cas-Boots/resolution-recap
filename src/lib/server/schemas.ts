@@ -11,6 +11,8 @@ export const EntryCreateSchema = v.object({
 	/** Base64 JPEGs; `photo` is what older versions of the app send */
 	photo: v.optional(v.string()),
 	photos: v.optional(v.pipe(v.array(v.string()), v.maxLength(MAX_PHOTOS))),
+	/** Made by the phone; the same one again means that it is the same entry */
+	clientId: v.optional(v.pipe(v.string(), v.uuid())),
 	/** Text on the photo in the feed */
 	caption: v.optional(v.pipe(v.string(), v.trim(), v.maxLength(MAX_CAPTION)))
 });
@@ -73,6 +75,8 @@ export const PushSubscriptionSchema = v.object({
 		auth: v.pipe(v.string(), v.regex(/^[\w-]{20,30}=*$/))
 	})
 });
+
+export const PushChoicesSchema = v.object({ endpoint: v.string(), photos: v.boolean(), reminders: v.boolean() });
 
 export const SportReviewSchema = v.variant('action', [
 	v.object({

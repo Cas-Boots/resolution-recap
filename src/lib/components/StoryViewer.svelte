@@ -7,6 +7,8 @@
 		what: string;
 		when: string;
 		src: string;
+		/** Square, for lists */
+		small: string;
 		alt: string;
 	}
 </script>

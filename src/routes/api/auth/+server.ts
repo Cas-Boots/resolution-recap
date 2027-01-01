@@ -1,6 +1,6 @@
 import { json } from '@sveltejs/kit';
 import type { RequestHandler } from './$types';
-import { validatePin, findPersonByPin, getPersonPinFingerprint } from '$lib/server/db';
+import { validatePin, findPersonByPin, getPersonPinFingerprint, getRolePinFingerprint } from '$lib/server/db';
 import {
 	signRole,
 	signParticipant,
@@ -23,7 +23,7 @@ export const POST: RequestHandler = async ({ request, cookies, getClientAddress 
 
 	if (role) {
 		resetAuthRateLimit(ip);
-		cookies.set(AUTH_COOKIE, signRole(role), authCookieOptions());
+		cookies.set(AUTH_COOKIE, signRole(role, getRolePinFingerprint(role)!), authCookieOptions());
 		return json({ role });
 	}
 
