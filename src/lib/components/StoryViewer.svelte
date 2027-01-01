@@ -5,6 +5,8 @@
 		photo: string;
 		person: { name: string; emoji: string };
 		what: string;
+		/** Of the sport or metric; sets have none */
+		icon?: { sport?: string; metric: { name: string; emoji: string } };
 		when: string;
 		src: string;
 		/** Square, for lists */
@@ -14,6 +16,7 @@
 </script>
 
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import type { Snippet } from 'svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import { groupBy } from '$lib/groupBy';
@@ -106,7 +109,7 @@
 			<span class="text-3xl leading-none"><Avatar name={story.person.name} emoji={story.person.emoji} size="2.5rem" /></span>
 			<p class="min-w-0 flex-1 leading-tight" aria-live="polite">
 				<strong class="block truncate text-lg">{story.person.name}</strong>
-				{story.what}, {story.when}
+				{#if story.icon}<ActivityIcon {...story.icon} />{/if} {story.what}, {story.when}
 			</p>
 			{#if album}<p class="shrink-0 text-sm">{index + 1} {L('van', 'of')} {list.length}</p>{/if}
 			<button type="button" onclick={() => dialog.close()} aria-label={L('Sluiten', 'Close')} class="grid h-11 w-11 place-items-center rounded-lg hover:bg-white/15"><X size={26} aria-hidden="true" /></button>

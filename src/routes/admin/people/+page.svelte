@@ -1,10 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { base } from '$app/paths';
 	import PageHeader from '$lib/components/PageHeader.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
 	import { getDateLocale, getLocale, L } from '$lib/stores/locale.svelte';
 	import ChevronRight from '@lucide/svelte/icons/chevron-right';
 
@@ -46,7 +46,7 @@
 							{#each data.metrics as metric, i (metric.id)}
 								{@const { count, goal } = p.counts[i]}
 								<div class="min-w-20">
-									<dt class="text-xs text-gray-600">{metricEmoji(metric.name, metric.emoji)} {translateMetric(metric.name, getLocale(), metric.nameNl)}</dt>
+									<dt class="text-xs text-gray-600"><ActivityIcon {metric} /> {translateMetric(metric.name, getLocale(), metric.nameNl)}</dt>
 									<dd><span class="score text-xl">{count}</span>{#if goal}<span class="text-sm text-gray-600">{' '}{L(`van ${goal}`, `of ${goal}`)}</span>{/if}</dd>
 								</div>
 							{/each}

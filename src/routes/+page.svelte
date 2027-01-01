@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { goto, invalidate } from '$app/navigation';
@@ -14,7 +15,7 @@
 	import { pushAchievementCelebrations, pushMilestoneCelebration } from '$lib/stores/celebrations.svelte';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji, sportFirst } from '$lib/metrics';
+	import { isCake, sportFirst } from '$lib/metrics';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
 	import { getRank } from '$lib/ranking';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -58,7 +59,7 @@
 
 	let extras = $state<Extras | null>(null);
 	let serverReachable = $state(true);
-	let logging = $state<{ person: Person; metric: Metric; recentSports: string[] } | null>(null);
+	let logging = $state<{ person: Person; metric: Metric } | null>(null);
 	let toast = $state<{ text: string; undoId: number | null } | null>(null);
 	let toastTimer: ReturnType<typeof setTimeout> | undefined;
 	let openPersonId = $state<number | null>(null);
@@ -111,9 +112,9 @@
 
 	function entryLabel(entry: Entry): string {
 		const sport = entry.tags ? findSport(canonicalSportTag(entry.tags)) : undefined;
-		if (sport) return `${sport.emoji} ${t.sports[sport.translationKey] ?? sport.englishLabel}`;
+		if (sport) return t.sports[sport.translationKey] ?? sport.englishLabel;
 		const metric = data.metrics.find((m) => m.id === entry.metric_id) ?? { name: entry.metric_name };
-		return `${metricEmoji(entry.metric_name)} ${metricLabel(metric)}`;
+		return metricLabel(metric);
 	}
 
 	async function fetchWithTimeout(url: string, timeoutMs = 8000): Promise<Response> {
@@ -193,13 +194,8 @@
 		if (openPersonId !== null) void loadPersonEntries(personId);
 	}
 
-	async function startLog(person: Person, metric: Metric) {
-		// This person's own sports come first. Wait for them briefly, so the buttons never move under a finger.
-		const entries = await Promise.race([
-			loadPersonEntries(person.id),
-			new Promise<Entry[]>((resolve) => setTimeout(() => resolve([]), 500))
-		]);
-		logging ??= { person, metric, recentSports: entries.flatMap((e) => (e.tags ? [e.tags] : [])) };
+	function startLog(person: Person, metric: Metric) {
+		logging ??= { person, metric };
 	}
 
 	function showToast(text: string, undoId: number | null = null) {
@@ -407,7 +403,7 @@
 									class="btn text-white px-3 gap-1 {isCake(metric.name) ? 'bg-cake' : 'btn-solid'}"
 								>
 									<Plus size={18} strokeWidth={3} aria-hidden="true" />
-									<span class="text-lg leading-none" aria-hidden="true">{metricEmoji(metric.name, metric.emoji)}</span>
+									<ActivityIcon {metric} size="2rem" />
 								</button>
 							{/each}
 						{/if}
@@ -456,7 +452,7 @@
 									<ul class="mt-1">
 										{#each entries.slice(0, 5) as entry (entry.id)}
 											<li class="flex justify-between gap-3 py-1">
-												<span class="min-w-0 truncate">{entryLabel(entry)}</span>
+												<span class="min-w-0 truncate"><ActivityIcon sport={entry.tags} metric={{ name: entry.metric_name }} /> {entryLabel(entry)}</span>
 												<span class="shrink-0 text-gray-600">{formatDate(entry.entry_date)}</span>
 											</li>
 										{/each}
@@ -478,7 +474,7 @@
 						<li class="py-2.5 flex items-baseline justify-between gap-3">
 							<div class="min-w-0">
 								<span class="font-semibold">{entry.person_name}</span>
-								<span class="text-gray-700">{entryLabel(entry)}</span>
+								<span class="text-gray-700"><ActivityIcon sport={entry.tags} metric={{ name: entry.metric_name }} /> {entryLabel(entry)}</span>
 								{#if entry.notes}<p class="text-sm text-gray-600 truncate">{entry.notes}</p>{/if}
 							</div>
 							<span class="shrink-0 text-sm text-gray-600">{formatDate(entry.entry_date)}</span>
@@ -502,7 +498,7 @@
 		person={logging.person}
 		metric={logging.metric}
 		needsPhoto={!!data.season && photoRequired(data.season.year)}
-		recentSports={logging.recentSports}
+		favourites={data.sportTiles[logging.person.id]}
 		onlogged={onLogged}
 		onclose={() => (logging = null)}
 	/>

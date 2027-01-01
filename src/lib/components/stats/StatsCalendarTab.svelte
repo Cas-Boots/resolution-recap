@@ -1,6 +1,6 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { seasonDayOfYear } from '$lib/seasonRules';
-	import { metricEmoji } from '$lib/metrics';
 	import { L } from '$lib/stores/locale.svelte';
 	import { formatDate, heatClass, metricTitle, monthName, parseDate, times, weekdayName, type StatsData } from './stats';
 
@@ -149,7 +149,7 @@
 							<li class="flex justify-between gap-3 py-1">
 								<span>{personEmoji(entry.person_id)} {entry.person_name}</span>
 								<span>
-									{metricEmoji(entry.metric_name, data.metrics.find((m) => m.id === entry.metric_id)?.emoji)}
+									<ActivityIcon metric={{ name: entry.metric_name, emoji: data.metrics.find((m) => m.id === entry.metric_id)?.emoji }} />
 									{times(entry.count)}
 								</span>
 							</li>

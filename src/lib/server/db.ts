@@ -2,7 +2,7 @@ import { translations } from '$lib/i18n';
 import { groupBy } from '$lib/groupBy';
 import { FEED_DAYS, VOTES_NEEDED } from '$lib/feed';
 import { findCatalogueGame, gameKey } from '$lib/boardGames';
-import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, findSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
+import { allSports, SPORTS, SPORT_ALIASES, LEGACY_SPORT_DISPLAY, canonicalSportTag, favouriteSports, findSport, isListedSport, parseSportName, setCustomSports, type CustomSport } from '$lib/sports';
 import Database from 'better-sqlite3';
 import type { Database as DatabaseType } from 'better-sqlite3';
 import path from 'path';
@@ -1086,6 +1086,22 @@ export function getEntriesForPerson(seasonId: number, personId: number, limit = 
 		ORDER BY e.entry_date DESC, e.created_at DESC
 		LIMIT ?
 	`).all(seasonId, personId, limit) as EntryWithNames[];
+}
+
+/** Per person the sports to offer first, from everybody's logs of this and last year. */
+export function getSportTiles(today = localDateString()): (personId: number) => string[] {
+	const logs = db.prepare(`
+		SELECT e.person_id AS person, e.tags AS tag, e.entry_date AS date
+		FROM entries e JOIN metrics m ON m.id = e.metric_id
+		WHERE m.name = 'Sporting' COLLATE NOCASE AND e.deleted_at IS NULL AND e.tags IS NOT NULL AND e.entry_date >= ?
+	`).all(`${Number(today.slice(0, 4)) - 1}-01-01`) as { person: number; tag: string; date: string }[];
+	const counts = new Map<string, number>();
+	for (const { tag } of logs) {
+		const sport = canonicalSportTag(tag);
+		if (sport !== 'other' && isListedSport(sport)) counts.set(sport, (counts.get(sport) ?? 0) + 1);
+	}
+	const group = [...counts].sort((a, b) => b[1] - a[1]).map(([sport]) => sport);
+	return (personId) => favouriteSports(logs.filter((l) => l.person === personId), today, group);
 }
 
 // Get weekly comparison stats (this week vs last week)
@@ -3173,8 +3189,9 @@ export function getSportProgression(seasonId: number): SportProgressionData[] {
 
 // Get sport totals summary
 export interface SportTotals {
+	/** English name */
 	tag: string;
-	emoji: string;
+	value: string;
 	total: number;
 	percentage: number;
 }
@@ -3233,16 +3250,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 
 	const grandTotal = Array.from(totalsByTag.values()).reduce((sum, value) => sum + value, 0);
 	
-	// Build sport emoji/display-name maps from the shared source of truth
-	const sportEmojis: Record<string, string> = {
-		...Object.fromEntries(allSports().map(s => [s.value, s.emoji])),
-		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
-			const sport = SPORTS.find(s => s.value === canonical);
-			return [alias, sport?.emoji ?? '🏃'];
-		})),
-		...Object.fromEntries(Object.entries(LEGACY_SPORT_DISPLAY).map(([k, v]) => [k, v.emoji])),
-	};
-
+	// Build a display-name map from the shared source of truth
 	const sportDisplayNames: Record<string, string> = {
 		...Object.fromEntries(allSports().map(s => [s.value, s.englishLabel])),
 		...Object.fromEntries(Object.entries(SPORT_ALIASES).map(([alias, canonical]) => {
@@ -3256,7 +3264,7 @@ export function getSportTotals(seasonId: number): SportTotals[] {
 		.sort(([, totalA], [, totalB]) => totalB - totalA)
 		.map(([tag, total]) => ({
 			tag: sportDisplayNames[tag] || tag.charAt(0).toUpperCase() + tag.slice(1),
-			emoji: sportEmojis[tag] || '🏃',
+			value: tag,
 			total,
 			percentage: grandTotal > 0 ? Math.round((total / grandTotal) * 100) : 0
 		}));

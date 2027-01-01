@@ -39,14 +39,14 @@ export function weeks(count: number): string {
 
 const LEGACY_SPORT_NL: Record<string, string> = { walking: 'Wandelen', fitness: 'Fitness' };
 
-export function sport(rawTag: string): { emoji: string; name: string } {
+export function sport(rawTag: string): { name: string } {
 	const tag = canonicalSportTag(rawTag);
 	const known = findSport(tag);
-	if (known) return { emoji: known.emoji, name: getT().sports[known.translationKey] ?? known.englishLabel };
+	if (known) return { name: getT().sports[known.translationKey] ?? known.englishLabel };
 	const legacy = LEGACY_SPORT_DISPLAY[tag];
-	if (legacy) return { emoji: legacy.emoji, name: getLocale() === 'nl' ? (LEGACY_SPORT_NL[tag] ?? legacy.englishLabel) : legacy.englishLabel };
+	if (legacy) return { name: getLocale() === 'nl' ? (LEGACY_SPORT_NL[tag] ?? legacy.englishLabel) : legacy.englishLabel };
 	const words = tag.replaceAll('-', ' ');
-	return { emoji: '🏅', name: words.charAt(0).toUpperCase() + words.slice(1) };
+	return { name: words.charAt(0).toUpperCase() + words.slice(1) };
 }
 
 /** An entry holds one sport, but old rows can contain a JSON list or a comma-separated one. */

@@ -1,9 +1,8 @@
 import { redirect } from '@sveltejs/kit';
 import { base } from '$app/paths';
 import type { PageServerLoad } from './$types';
-import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear, getUsualPace } from '$lib/server/db';
+import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear, getSportTiles, getUsualPace } from '$lib/server/db';
 import { requireRole } from '$lib/server/auth';
-import { favouriteSports } from '$lib/sports';
 import { goalChangeDeadline, goalsLocked, localDateString, missesPhoto } from '$lib/seasonRules';
 
 // The participant's own page: only their own data
@@ -32,7 +31,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		goal: season && sporting ? (getGoal(season.id, personId, sporting.id)?.target ?? null) : null,
 		goalDeadline: season ? goalChangeDeadline(season.year) : null,
 		goalLocked: season ? goalsLocked(season.year, today) : false,
-		sportTiles: favouriteSports([...entries.filter((e) => e.metric_id === sporting?.id), ...previousSports].map((e) => e.tags ?? '')),
+		sportTiles: getSportTiles(today)(personId),
 		sportingCount: entries.filter((e) => e.metric_id === sporting?.id && e.proof_status !== 'rejected').length,
 		previous: previous && previousCount > 0 ? { year: previous.year, count: previousCount } : null,
 		usual: season ? getUsualPace(season.year, person.name) : 0,

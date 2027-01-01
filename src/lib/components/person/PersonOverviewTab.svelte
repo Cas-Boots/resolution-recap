@@ -1,10 +1,11 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import type { PlayerStats } from '$lib/leveling';
 	import type { GoalWithNames, Metric, Prediction, StreakData, YearOverYearComparison } from '$lib/server/db';
 	import { PACE_FROM } from '$lib/forecast';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji } from '$lib/metrics';
+	import { isCake } from '$lib/metrics';
 	import PersonSportMix from './PersonSportMix.svelte';
 	import { days, num, weeks } from './text';
 
@@ -107,10 +108,11 @@
 			{/if}
 			{#each otherMetrics as { metric, count, goal }}
 				{@render row(
-					`${metricEmoji(metric.name, metric.emoji)} ${metricName(metric)}`,
+					metricName(metric),
 					num(count),
 					goal ? L(`doel ${goal}`, `goal ${goal}`) : undefined,
-					isCake(metric.name)
+					isCake(metric.name),
+					metric
 				)}
 			{/each}
 		</dl>
@@ -189,9 +191,9 @@
 	{/if}
 </div>
 
-{#snippet row(label: string, value: string, note?: string, cake = false)}
+{#snippet row(label: string, value: string, note?: string, cake = false, metric?: Metric)}
 	<div class="flex items-baseline justify-between gap-4 py-2.5">
-		<dt class="text-gray-700">{label}</dt>
+		<dt class="text-gray-700">{#if metric}<ActivityIcon {metric} />{/if} {label}</dt>
 		<dd class="text-right">
 			<strong class={cake ? 'text-berry-600' : 'text-gray-900'}>{value}</strong>
 			{#if note}<span class="block text-sm text-gray-600">{note}</span>{/if}

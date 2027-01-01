@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import { allSports, findSport, parseSportName, type SportEntry } from '$lib/sports';
 	import { getT, L } from '$lib/stores/locale.svelte';
 
@@ -48,7 +49,7 @@
 			<p class="mt-4 font-semibold">{L('Bedoel je een van deze?', 'Do you mean one of these?')}</p>
 			<div class="mt-2 flex flex-wrap gap-2">
 				{#each matches as s (s.value)}
-					<button type="button" class="chip" onclick={() => choose(s.value)}><span aria-hidden="true">{s.emoji}</span> {label(s)}</button>
+					<button type="button" class="chip" onclick={() => choose(s.value)}><ActivityIcon sport={s.value} size="2.4rem" /> {label(s)}</button>
 				{/each}
 			</div>
 		{/if}

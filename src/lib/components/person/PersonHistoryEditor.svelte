@@ -1,10 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import type { EntryWithNames, Metric, Person } from '$lib/server/db';
 	import { base } from '$app/paths';
 	import { invalidateAll } from '$app/navigation';
 	import { getLocale, getT, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji } from '$lib/metrics';
 	import { groupedSports, isListedSport, sportGroupNl } from '$lib/sports';
 	import { day, firstTag, num, sport } from './text';
 
@@ -29,7 +29,7 @@
 	function metricOf(entry: EntryWithNames) {
 		const metric = metrics.find((m) => m.id === entry.metric_id);
 		return {
-			emoji: metricEmoji(entry.metric_name, metric?.emoji),
+			icon: { metric: { name: entry.metric_name, emoji: metric?.emoji } },
 			name: translateMetric(entry.metric_name, getLocale(), metric?.name_nl)
 		};
 	}
@@ -37,7 +37,7 @@
 	/** The sport if there is one, otherwise what was logged */
 	function label(entry: EntryWithNames) {
 		const tag = firstTag(entry.tags);
-		return tag ? sport(tag) : metricOf(entry);
+		return tag ? { icon: { sport: tag }, name: sport(tag).name } : metricOf(entry);
 	}
 
 	let dialog: HTMLDialogElement | undefined = $state();
@@ -137,7 +137,7 @@
 							/>
 						</a>
 					{:else}
-						<span class="w-12 shrink-0 text-center text-2xl" aria-hidden="true">{what.emoji}</span>
+						<span class="grid w-12 shrink-0 place-items-center text-gray-700"><ActivityIcon {...what.icon} size="2.5rem" /></span>
 					{/if}
 					<div class="min-w-0 flex-1">
 						<p class="truncate font-semibold text-gray-900">{what.name}</p>
@@ -168,7 +168,7 @@
 		<form class="space-y-4 p-5" novalidate onsubmit={save}>
 			<div>
 				<h2 id="edit-title" class="text-xl font-bold text-gray-900">{L('Log wijzigen', 'Edit entry')}</h2>
-				<p class="text-gray-700">{metric.emoji} {metric.name}, {person.name}</p>
+				<p class="text-gray-700"><ActivityIcon {...metric.icon} /> {metric.name}, {person.name}</p>
 			</div>
 
 			{#if isSport}
@@ -180,7 +180,7 @@
 						{/if}
 						{#each groupedSports() as group}
 							<optgroup label={L(sportGroupNl(group.label), group.label)}>
-								{#each group.sports as s}<option value={s.value}>{s.emoji} {t.sports[s.translationKey] ?? s.englishLabel}</option>{/each}
+								{#each group.sports as s}<option value={s.value}>{t.sports[s.translationKey] ?? s.englishLabel}</option>{/each}
 							</optgroup>
 						{/each}
 					</select>

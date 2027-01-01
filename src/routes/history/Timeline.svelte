@@ -1,9 +1,10 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { HistoricalSeason } from '$lib/server/db';
 	import { getLocale, L } from '$lib/stores/locale.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { isCake, metricEmoji } from '$lib/metrics';
+	import { isCake } from '$lib/metrics';
 	import { getMedal } from '$lib/ranking';
 	import { num } from '$lib/components/person/text';
 
@@ -43,7 +44,7 @@
 					{#each columns as column}
 						<th scope="col" class="pb-2 text-center">
 							<span class="score block text-lg text-gray-900">{column.year}</span>
-							<span class="text-xs font-normal text-gray-600">{metricEmoji(column.metric, column.metric_emoji)} {translateMetric(column.metric, getLocale())}</span>
+							<span class="text-xs font-normal text-gray-600"><ActivityIcon metric={{ name: column.metric, emoji: column.metric_emoji }} /> {translateMetric(column.metric, getLocale())}</span>
 						</th>
 					{/each}
 				</tr>

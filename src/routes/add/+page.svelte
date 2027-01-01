@@ -1,4 +1,5 @@
 <script lang="ts">
+	import ActivityIcon from '$lib/components/ActivityIcon.svelte';
 	import Avatar from '$lib/components/Avatar.svelte';
 	import type { PageData } from './$types';
 	import { invalidateAll } from '$app/navigation';
@@ -8,7 +9,7 @@
 	import { createEntryWithOfflineFallback, initOfflineSupport } from '$lib/stores/offlineQueue.svelte';
 	import { pushAchievementCelebrations, type AchievementCelebration } from '$lib/stores/celebrations.svelte';
 	import { translateMetric } from '$lib/i18n';
-	import { metricEmoji, sportFirst } from '$lib/metrics';
+	import { sportFirst } from '$lib/metrics';
 	import { canonicalSportTag, findSport } from '$lib/sports';
 	import { localDateString, photoRequired } from '$lib/seasonRules';
 	import PageHeader from '$lib/components/PageHeader.svelte';
@@ -32,7 +33,6 @@
 	let photo = $state<string | null>(null);
 	let notes = $state('');
 	let sport = $state('');
-	let recentSports = $state<string[]>([]);
 	let busy = $state(false);
 	let error = $state('');
 	let duplicate = $state('');
@@ -72,17 +72,6 @@
 				const tag = result.existing?.tags ? findSport(canonicalSportTag(result.existing.tags)) : undefined;
 				duplicate = tag ? (t.sports[tag.translationKey] ?? tag.englishLabel).toLowerCase() : metricLabel(metric!).toLowerCase();
 			})
-			.catch(() => {});
-		return () => abort.abort();
-	});
-
-	$effect(() => {
-		recentSports = [];
-		if (!personId) return;
-		const abort = new AbortController();
-		fetch(`${base}/api/entries?personId=${personId}&limit=20`, { signal: abort.signal })
-			.then((res) => (res.ok ? res.json() : []))
-			.then((entries: { tags?: string | null }[]) => (recentSports = entries.flatMap((e) => (e.tags ? [e.tags] : []))))
 			.catch(() => {});
 		return () => abort.abort();
 	});
@@ -173,14 +162,14 @@
 			<div class="grid grid-cols-2 sm:grid-cols-3 gap-2">
 				{#each sportFirst(data.metrics ?? []) as m (m.id)}
 					<button type="button" class="chip" aria-pressed={metricId === m.id} onclick={() => (metricId = m.id)}>
-						<span aria-hidden="true">{metricEmoji(m.name, m.emoji)}</span>
+						<ActivityIcon metric={m} size="2.4rem" />
 						<span class="truncate">{metricLabel(m)}</span>
 					</button>
 				{/each}
 			</div>
 		</fieldset>
 
-		{#if isSporting}<SportPicker bind:sport recent={recentSports} />{/if}
+		{#if isSporting}<SportPicker bind:sport favourites={(personId && data.sportTiles[personId]) || undefined} />{/if}
 
 		<div>
 			<label for="date" class="block font-semibold mb-2">{t.log.when}</label>
