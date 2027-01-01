@@ -32,8 +32,8 @@ def render(name, size, scale=1):
     tilt = ICONS[name]() or (16, -24, 0)
     path = os.path.join(tempfile.mkdtemp(), name + '.png')
     if name == 'app':
-        kit.root.scale = (.56 * scale,) * 3
-        kit.root.location = (-.1 * scale, .02, 0)
+        kit.root.scale = (.53 * scale,) * 3
+        kit.root.location = (-.07 * scale, .07 * scale, 0)
         kit.render(path, size, (28, -14, 0), SAMPLES, fit=False, scene=True)
     else:
         kit.render(path, size, tilt, SAMPLES)
@@ -49,7 +49,7 @@ for name in sys.argv[1:] or ICONS:
         for file, to in (('icon-512', 512), ('icon-192', 192), ('apple-touch-icon', 180), ('favicon', 64)):
             big.resize((to, to), Image.LANCZOS).save(os.path.join(STATIC, file + '.png'), optimize=True)
         # Android cuts a circle out of this one
-        render(name, size, .82).convert('RGB').resize((512, 512), Image.LANCZOS).save(os.path.join(STATIC, 'icon-maskable.png'), optimize=True)
+        render(name, size, .76).convert('RGB').resize((512, 512), Image.LANCZOS).save(os.path.join(STATIC, 'icon-maskable.png'), optimize=True)
     else:
         render(name, int(os.environ.get('SIZE', 384))).save(os.path.join(SPORTS, name.replace('_', '-') + '.webp'), quality=82, method=6)
     print(name, round(time.time() - start, 1), flush=True)

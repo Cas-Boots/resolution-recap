@@ -189,25 +189,25 @@ def app():
     What matters stays inside the circle that Android may cut out.
     """
     scene = group((0, 0, 0))
-    G = [mat(c, rough=.55, coat=.15) for c in ('#028a57', '#06b374')]
+    G = [mat(c, rough=.55, coat=.15) for c in ('#058a58', '#07965f')]
     for i in range(-7, 8):
         for j in range(-7, 8):
-            box((.98, .22, .98), G[(i + j) % 2], (i, -1.15, j), r=.05, parent=scene)
+            box((1.5, .22, 1.5), G[(i + j) % 2], (i * 1.5, -1.15, j * 1.5), r=.015, parent=scene)
     W = mat('#fffdf7', rough=.12, coat=1, soft=.12)
     d = group((-.42, -.02, -.1), (0, 20, 0), parent=scene)
     s = 1.0
     box((2 * s, 2 * s, 2 * s), W, r=.3, parent=d)
     K, Y, P = mat('#06603f', rough=.25), mat('#ffb800', rough=.12, coat=1, glow=.1), mat('#06603f', rough=.25)
-    for i, x in enumerate((-.51, -.17, .17, .51)):
-        rod((x, .58, s), (x, -.58, s), .11, K, parent=d)
-    rod((-.78, -.36, s + .08), (.78, .36, s + .08), .125, Y, parent=d)
+    for i, x in enumerate((-.57, -.19, .19, .57)):
+        rod((x, .62, s), (x, -.62, s), .135, K, parent=d)
+    rod((-.8, -.36, s + .1), (.74, .33, s + .1), .165, Y, parent=d)
     for x, z in ((-.5, -.5), (.5, .5), (0, 0), (.5, -.5), (-.5, .5)):
         ball(.19, P, (x, s, z), scale=(1, .28, 1), parent=d)
     for y, z in ((.45, -.45), (0, 0), (-.45, .45)):
         for x in (-s, s):
             ball(.19, P, (x, y, z), scale=(.28, 1, 1), parent=d)
     red = mat('#f5123c', rough=.1, coat=1, glow=.08)
-    g = group((1.42, -1.04, .95), parent=scene)
+    g = group((1.44, -1.04, .98), parent=scene)
     lathe([(0, 0), (.56, 0), (.6, .1), (.56, .22), (.42, .32), (.3, .55), (.215, .95), (.2, 1.12), (.36, 1.18), (.38, 1.26), (.33, 1.33), (0, 1.33)], red, parent=g)
     ball(.4, red, (0, 1.62, 0), parent=g)
 
