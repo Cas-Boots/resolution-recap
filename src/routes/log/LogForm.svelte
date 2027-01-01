@@ -20,6 +20,7 @@
 	import NewSport from '#lib/components/NewSport.svelte';
 	import PhotoEditor from '#lib/components/PhotoEditor.svelte';
 	import PhotoButtons from '#lib/components/PhotoButtons.svelte';
+	import Camera from '@lucide/svelte/icons/camera';
 	import CalendarDays from '@lucide/svelte/icons/calendar-days';
 	import Check from '@lucide/svelte/icons/check';
 	import Trash2 from '@lucide/svelte/icons/trash-2';
@@ -187,6 +188,10 @@
 	function showShot(index: number) {
 		leaveShot();
 		at = index;
+	}
+	function openShot(index: number) {
+		showShot(index);
+		viewer?.showModal();
 	}
 	/** Finishes what is being typed or drawn and updates the small version */
 	function leaveShot() {
@@ -366,6 +371,22 @@
 
 <section class="card">
 	<div class="p-4 pb-5 sm:p-6">
+		{#if needsPhoto || shot}
+			<h2 id="photo" class="text-xl font-extrabold">{shots.length > 1 ? L('Je foto’s', 'Your photos') : shot ? L('Je foto', 'Your photo') : L('Begin met een foto', 'Start with a photo')}</h2>
+			<div role="group" aria-labelledby="photo" class="photos mb-6 mt-3">
+				{#each shots as s, i (s.id)}
+					<button type="button" class="taken" onclick={() => openShot(i)} aria-label={shots.length > 1 ? L(`Foto ${i + 1} van ${shots.length} bekijken`, `View photo ${i + 1} of ${shots.length}`) : L('Foto bekijken of toevoegen', 'View or add photos')}>
+						<img src="data:image/jpeg;base64,{s.thumbnail}" alt="" />
+					</button>
+				{:else}
+					<button type="button" class="frame" onclick={() => buttons?.openCamera()}>
+						<Camera size={40} aria-hidden="true" class="shrink-0 text-brand-600" />
+						<span>{photoTip}</span>
+					</button>
+				{/each}
+			</div>
+		{/if}
+
 		<h2 id="what" class="text-xl font-extrabold">{L('Wat heb je gedaan?', 'What did you do?')}</h2>
 		<div role="group" aria-labelledby="what" class="mt-3 grid grid-cols-3 gap-2">
 			{#if data.sportingMetricId !== null}
@@ -455,31 +476,17 @@
 		{#if error}<p role="alert" class="mb-2 font-medium text-danger-700">{error}</p>{/if}
 
 		{#if needsPhoto && !shot}
-			{#if !done}
-				<p class="tip mb-2">
-					<strong class="block">{L('Foto', 'Photo')}</strong>
-					<span class="text-gray-700">{photoTip}</span>
-				</p>
-			{/if}
 			<PhotoButtons bind:this={buttons} onphoto={addPhoto} {onfail} primary max={MAX_PHOTOS} />
 		{:else}
-			<div class="flex gap-3">
-				{#if shot}
-					<button type="button" onclick={() => viewer?.showModal()} aria-label={L('Foto’s bekijken of toevoegen', 'View or add photos')} class="relative shrink-0 rounded-lg">
-						<img src="data:image/jpeg;base64,{shot.thumbnail}" alt="" class="h-14 w-14 rounded-lg object-cover" />
-						{#if shots.length > 1}<span class="absolute -right-1.5 -top-1.5 grid h-6 w-6 place-items-center rounded-full bg-solid text-sm font-bold text-white">{shots.length}</span>{/if}
-					</button>
+			<button type="button" onclick={save} disabled={!choice || busy} class="btn btn-solid h-14 w-full text-lg">
+				{#if busy}
+					{L('Opslaan…', 'Saving…')}
+				{:else if choice}
+					<span class="truncate">{L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`)}{day === today ? '' : `, ${dayName.toLowerCase()}`}</span>
+				{:else}
+					{L('Tik aan wat je deed', 'Tap what you did')}
 				{/if}
-				<button type="button" onclick={save} disabled={!choice || busy} class="btn btn-solid h-14 min-w-0 flex-1 text-lg">
-					{#if busy}
-						{L('Opslaan…', 'Saving…')}
-					{:else if choice}
-						<span class="truncate">{L(`${choiceName} loggen`, `Log ${choiceName.toLowerCase()}`)}{day === today ? '' : `, ${dayName.toLowerCase()}`}</span>
-					{:else}
-						{L('Tik aan wat je deed', 'Tap what you did')}
-					{/if}
-				</button>
-			</div>
+			</button>
 		{/if}
 	</div>
 </section>
@@ -547,6 +554,41 @@
 <NewSport bind:this={newSport} onchoose={(sport) => choose(data.sportingMetricId!, sport)} />
 
 <style>
+	.photos {
+		display: flex;
+		gap: 0.4rem;
+		height: 9rem;
+	}
+	.photos button {
+		flex: 1;
+		min-width: 0;
+		overflow: hidden;
+		border-radius: 0.75rem;
+		touch-action: manipulation;
+	}
+	.taken img {
+		width: 100%;
+		height: 100%;
+		object-fit: cover;
+	}
+	.frame {
+		display: flex;
+		flex-direction: column;
+		align-items: center;
+		justify-content: center;
+		gap: 0.5rem;
+		padding: 0.75rem;
+		border: 2px dashed var(--color-brand-400);
+		background: var(--color-brand-50);
+		font-weight: 600;
+		text-align: center;
+	}
+	/* Leaves room for the sports on a small phone */
+	@media (max-height: 619px) {
+		.photos {
+			height: 6rem;
+		}
+	}
 	.tile {
 		position: relative;
 		display: flex;
@@ -725,11 +767,6 @@
 	@media (min-width: 640px) {
 		.viewer {
 			border-radius: 0.75rem;
-		}
-	}
-	@media (max-height: 619px) {
-		.tip {
-			display: none;
 		}
 	}
 	.bar {
