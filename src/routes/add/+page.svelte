@@ -8,7 +8,7 @@
 	import { resolve } from '$app/paths';
 	import { getDateLocale, getLocale, getT, L } from '#lib/stores/locale.svelte.ts';
 	import { createEntryWithOfflineFallback, initOfflineSupport } from '#lib/stores/offlineQueue.svelte.ts';
-	import { pushAchievementCelebrations, type AchievementCelebration } from '#lib/stores/celebrations.svelte.ts';
+	import { pushAchievementCelebrations } from '#lib/stores/celebrations.svelte.ts';
 	import { translateMetric } from '#lib/i18n.ts';
 	import { sportFirst, isSporting } from '#lib/metrics.ts';
 	import { canonicalSportTag, findSport } from '#lib/sports.ts';
@@ -96,7 +96,7 @@
 				error = t.log.saveFailed;
 				return;
 			}
-			const saved = result.data as { id?: number; newAchievements?: AchievementCelebration[] } | undefined;
+			const saved = result.data as { id?: number; newAchievements?: string[] } | undefined;
 			if (saved?.newAchievements) pushAchievementCelebrations(person.id, person.name, saved.newAchievements);
 			const what = `${person.name}: ${metricLabel(metric).toLowerCase()}, ${formatDate(entryDate)}`;
 			added = { id: saved?.id ?? null, text: result.offline ? `${what}. ${t.log.savedOffline}` : what };

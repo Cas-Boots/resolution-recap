@@ -129,8 +129,9 @@ export function getEntryByClientId(clientId: string, personId: number): Entry | 
 }
 
 /** Everything that counts this season, oldest first */
-export function getCountedEntries(seasonId: number): { person_id: number; metric_id: number; entry_date: string; tags: string | null }[] {
-	return db.prepare('SELECT person_id, metric_id, entry_date, tags FROM counted_entries WHERE season_id = ? ORDER BY entry_date, id').all(seasonId) as {
+export function getCountedEntries(seasonId: number): { id: number; person_id: number; metric_id: number; entry_date: string; tags: string | null }[] {
+	return db.prepare('SELECT id, person_id, metric_id, entry_date, tags FROM counted_entries WHERE season_id = ? ORDER BY entry_date, id').all(seasonId) as {
+		id: number;
 		person_id: number;
 		metric_id: number;
 		entry_date: string;

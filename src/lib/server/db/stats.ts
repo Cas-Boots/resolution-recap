@@ -1,6 +1,5 @@
 import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
 import { LEGACY_SPORT_DISPLAY, SPORTS, SPORT_ALIASES, allSports, canonicalSportTag } from '#lib/sports.ts';
-import { ACHIEVEMENTS, getPersonAchievements } from './achievements';
 import { db } from './connection';
 import { getSportingMetric } from './metrics';
 import { getActivePeople } from './people';
@@ -455,7 +454,6 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 	totalEntries: number;
 	longestStreak: number;
 	currentStreak: number;
-	achievementsUnlocked: { rarity: 'common' | 'rare' | 'epic' | 'legendary' }[];
 	goalsCompleted: number;
 	goalsExceeded: number;
 	uniqueSports: number;
@@ -505,13 +503,6 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 		}
 	}
 
-	// Get achievements with their rarity
-	const achievements = getPersonAchievements(seasonId, personId);
-	const achievementsWithRarity = achievements.map(a => {
-		const def = ACHIEVEMENTS.find(def => def.key === a.key);
-		return { rarity: def?.rarity || 'common' as const };
-	});
-
 	// Get goals completion status
 	const goals = db.prepare(`
 		SELECT g.target, 
@@ -551,7 +542,6 @@ export function getPersonXPStats(seasonId: number, personId: number): {
 		totalEntries,
 		longestStreak,
 		currentStreak,
-		achievementsUnlocked: achievementsWithRarity,
 		goalsCompleted,
 		goalsExceeded,
 		uniqueSports,

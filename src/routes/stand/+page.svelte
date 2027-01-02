@@ -2,6 +2,7 @@
 	import { resolve } from '$app/paths';
 	import Avatar from '#lib/components/Avatar.svelte';
 	import History from '@lucide/svelte/icons/history';
+	import Medal from '@lucide/svelte/icons/medal';
 	import Film from '@lucide/svelte/icons/film';
 	import YearForecast from '#lib/components/YearForecast.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
@@ -126,6 +127,10 @@
 			</ol>
 		</section>
 		<p class="px-1 text-gray-600">{L('Tik op iemand om de foto’s te zien.', 'Tap somebody to see their photos.')}</p>
+		<a href={resolve('achievements')} class="card flex items-center gap-3 p-4">
+			<Medal size={24} aria-hidden="true" class="shrink-0" />
+			<span><strong class="block">{L('Prestaties', 'Achievements')}</strong>{data.finished ? L('Wie haalde wat?', 'Who earned what?') : L('Wat heb jij al, en wat kun je nog halen?', 'What do you have, and what can you still earn?')}</span>
+		</a>
 		{#if data.own}<YearForecast forecast={data.own} />{/if}
 		{#if data.earlier.length > 0}
 			<a href={resolve('history')} class="card flex items-center gap-3 p-4">

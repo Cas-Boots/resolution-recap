@@ -18,7 +18,7 @@
 	import PersonInsightsTab from '#lib/components/person/PersonInsightsTab.svelte';
 	import PersonCalendarTab from '#lib/components/person/PersonCalendarTab.svelte';
 	import PersonCompareTab from '#lib/components/person/PersonCompareTab.svelte';
-	import PersonAchievementsTab from '#lib/components/person/PersonAchievementsTab.svelte';
+	import Achievements from '#lib/components/Achievements.svelte';
 	import PersonHistoryEditor from '#lib/components/person/PersonHistoryEditor.svelte';
 	import { firstTag, num, unit } from '#lib/components/person/text.ts';
 
@@ -77,7 +77,8 @@
 			lines.push(`${metricEmoji(metric.name, metric.emoji)} ${translateMetric(metric.name, getLocale(), metric.name_nl)}: ${metricTotals[metric.name] ?? 0}`);
 		}
 		if (sportGoal) lines.push(`🎯 ${goalText}`);
-		if (data.achievements?.length) lines.push(`🏅 ${getT().achievements.title}: ${data.achievements.length} ${L('van de', 'of')} ${data.allAchievements?.length}`);
+		const earned = data.achievements?.filter((a) => a.date).length;
+		if (earned) lines.push(`🏅 ${getT().achievements.title}: ${earned} ${L('van de', 'of')} ${data.achievements?.length}`);
 		window.open(`https://wa.me/?text=${encodeURIComponent(lines.join('\n'))}`, '_blank', 'noopener,noreferrer');
 	}
 </script>
@@ -184,7 +185,7 @@
 		{:else if activeTab === 'calendar'}
 			<PersonCalendarTab calendarData={data.calendarData} {entries} metrics={data.metrics} year={season.year} />
 		{:else if activeTab === 'achievements'}
-			<PersonAchievementsTab achievements={data.achievements} allAchievements={data.allAchievements} finished={data.finished} />
+			<Achievements achievements={data.achievements} finished={data.finished} />
 		{:else}
 			{#key person.id}
 				<PersonCompareTab comparisons={data.comparisons} metrics={data.metrics} {person} {metricTotals} sportName={sportMetric?.name ?? ''} finished={data.finished} />

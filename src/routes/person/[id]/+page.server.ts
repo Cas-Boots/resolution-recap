@@ -1,15 +1,12 @@
 import { isSporting } from '#lib/metrics.ts';
 import type { PageServerLoad } from './$types';
 import {
-	ACHIEVEMENTS,
-	checkAndUnlockAchievements,
 	getActiveMetrics,
 	getActivePeople,
 	getConsistencyScores,
 	getEntriesForSeasonInRange,
 	getGoalsForSeason,
 	getLegacyBadgesForPerson,
-	getPersonAchievements,
 	getPersonalBests,
 	getPersonXPStats,
 	getPredictions,
@@ -20,6 +17,8 @@ import {
 } from '#lib/server/db/index.ts';
 import type { StreakData } from '#lib/server/db/index.ts';
 import { localDateString, seasonDayOfYear } from '#lib/seasonRules.ts';
+import { getAchievements } from '#lib/server/achievements.ts';
+import { findAchievement } from '#lib/achievements.ts';
 import { getPlayerStats } from '#lib/leveling.ts';
 import { requireManager } from '#lib/server/auth.ts';
 import { getYearForecast } from '#lib/server/yearForecast.ts';
@@ -91,16 +90,14 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		});
 	}
 
-	// Check and update achievements
-	checkAndUnlockAchievements(season.id, personId);
-	const unlockedAchievements = getPersonAchievements(season.id, personId);
+	const achievements = getAchievements(season).get(personId) ?? [];
 	
 	// Get legacy badges from historical seasons
 	const legacyBadges = getLegacyBadgesForPerson(person.name);
 	
 	// Get XP stats for leveling system
 	const xpStats = getPersonXPStats(season.id, personId);
-	const playerStats = getPlayerStats(xpStats);
+	const playerStats = getPlayerStats({ ...xpStats, achievementsUnlocked: achievements.filter((a) => a.date).map((a) => findAchievement(a.key)!) });
 
 	// Day-of-year helper for time-based aggregations
 	const currentDayOfYear = seasonDayOfYear(season.year);
@@ -133,8 +130,7 @@ export const load: PageServerLoad = async ({ locals, params }) => {
 		entries: personEntries,
 		calendarData,
 		comparisons,
-		achievements: unlockedAchievements,
-		allAchievements: ACHIEVEMENTS,
+		achievements,
 		legacyBadges,
 		playerStats,
 		personalBests,

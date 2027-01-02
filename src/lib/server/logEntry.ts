@@ -1,8 +1,6 @@
 import { isSporting } from '#lib/metrics.ts';
 import { localDateString, photoRequired } from '#lib/seasonRules.ts';
 import {
-	ACHIEVEMENTS,
-	checkAndUnlockAchievements,
 	createEntry,
 	getActiveSeason,
 	getEntryByClientId,
@@ -11,9 +9,9 @@ import {
 	getSeasonByYear,
 	getSportingMetric,
 	resolveSportTag,
-	type AchievementDef,
 	type Entry
 } from '#lib/server/db/index.ts';
+import { earnedKeys } from '#lib/server/achievements.ts';
 import { withSavedPhotos } from '#lib/server/photos.ts';
 import { announceEntry } from '#lib/server/push.ts';
 
@@ -61,7 +59,8 @@ interface NewEntry {
 
 interface Logged {
 	entry: Entry;
-	newAchievements: AchievementDef[];
+	/** Keys of what this entry earned */
+	newAchievements: string[];
 	/** False when the phone sent it before */
 	isNew: boolean;
 }
@@ -94,11 +93,12 @@ export function logEntry(input: NewEntry, by: { isManager: boolean; personId?: n
 	const checked = checkTag(metricId, input.tags);
 	if ('error' in checked) return checked;
 
+	const before = earnedKeys(season, personId);
 	const entry = withSavedPhotos(photos, (names) =>
 		createEntry({ seasonId: season.id, personId, metricId, entryDate, notes: input.notes, tags: checked.tag, photos: names, byPersonId: by.personId, caption: input.caption, clientId })
 	);
 	if (photos.length > 0) announceEntry(entry.id);
 
-	const unlocked = checkAndUnlockAchievements(season.id, personId);
-	return { entry, newAchievements: ACHIEVEMENTS.filter((a) => unlocked.includes(a.key)), isNew: true };
+	const newAchievements = earnedKeys(season, personId).filter((key) => !before.includes(key));
+	return { entry, newAchievements, isNew: true };
 }

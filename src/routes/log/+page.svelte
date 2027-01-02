@@ -16,6 +16,8 @@
 	import { goalChance } from '#lib/forecast.ts';
 	import { MAX_GOAL, parseGoal, seasonDayOfYear } from '#lib/seasonRules.ts';
 	import Pencil from '@lucide/svelte/icons/pencil';
+	import AchievementBadge from '#lib/components/AchievementBadge.svelte';
+	import { achievementDescription, achievementName } from '#lib/achievementText.ts';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import Tally from '#lib/components/Tally.svelte';
 	import InstallCard from '#lib/components/InstallCard.svelte';
@@ -178,6 +180,20 @@
 			<LogForm {data} year={data.season.year} />
 			<InstallCard inviting />
 			<NotifyCard inviting />
+
+			{#if data.achievements.next || data.achievements.earned > 0}
+				{const next = $derived(data.achievements.next)}
+				<a href={resolve('achievements')} class="card flex items-center gap-4 p-4 sm:px-6">
+					{#if next}<AchievementBadge achievement={next} size="3.5rem" />{/if}
+					<span class="min-w-0 flex-1">
+						{#if next}
+							<strong class="block">{L('Volgende prestatie: ', 'Next achievement: ')}{achievementName(next.key)}</strong>
+							<span class="block text-gray-700">{achievementDescription(next.key)}. {L(`Nu ${next.count} van de ${next.target}.`, `Now ${next.count} of ${next.target}.`)}</span>
+						{/if}
+						<span class="mt-1 block font-semibold underline underline-offset-4">{L('Al je prestaties', 'All your achievements')}</span>
+					</span>
+				</a>
+			{/if}
 
 			<section class="card p-4 sm:p-6">
 				<h2 class="text-lg font-bold">{L('Jouw logs', 'Your entries')}</h2>

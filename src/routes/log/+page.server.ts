@@ -3,6 +3,8 @@ import { redirect } from '@sveltejs/kit';
 import { resolve } from '$app/paths';
 import type { PageServerLoad } from './$types';
 import { getActiveMetrics, getActivePeople, getActiveSeason, getEntriesForPerson, getEntryPhotos, getGoal, getSeasonByYear, getSportTiles, getUsualPace } from '#lib/server/db/index.ts';
+import { closest } from '#lib/achievements.ts';
+import { getAchievements } from '#lib/server/achievements.ts';
 import { requireLogin } from '#lib/server/auth.ts';
 import { goalChangeDeadline, goalsLocked, localDateString, missesPhoto } from '#lib/seasonRules.ts';
 
@@ -19,6 +21,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	const sporting = metrics.find((m) => isSporting(m.name));
 	const entries = season ? getEntriesForPerson(season.id, personId, 1000) : [];
 
+	const achievements = (season && getAchievements(season).get(personId)) || [];
 	const previous = season ? getSeasonByYear(season.year - 1) : undefined;
 	const previousSports = previous ? getEntriesForPerson(previous.id, personId, 1000).filter((e) => e.metric_id === sporting?.id) : [];
 	const previousCount = previousSports.filter((e) => e.proof_status !== 'rejected').length;
@@ -36,6 +39,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 		sportingCount: entries.filter((e) => e.metric_id === sporting?.id && e.proof_status !== 'rejected').length,
 		previous: previous && previousCount > 0 ? { year: previous.year, count: previousCount } : null,
 		usual: season ? getUsualPace(season.year, person.name) : 0,
+		achievements: { earned: achievements.filter((a) => a.date).length, next: closest(achievements, 1).at(0) ?? null },
 		photoRequests: entries.filter(missesPhoto).map((e) => ({
 			id: e.id,
 			metric_id: e.metric_id,
