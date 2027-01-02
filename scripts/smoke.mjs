@@ -7,22 +7,13 @@
  *
  * Uses the Chrome of this computer, or the one in CHROME_PATH. Without one it only says so, except in CI.
  */
-import { spawn } from 'node:child_process';
-import { mkdtempSync, readdirSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
+import { readdirSync } from 'node:fs';
 import path from 'node:path';
-import { chromium } from 'playwright-core';
+import { openChrome, startApp } from './app.mjs';
 
-const PORT = 4199;
-const URL = `http://localhost:${PORT}`;
-const folder = mkdtempSync(path.join(tmpdir(), 'recap-smoke-'));
-const PIN = 'smoke-test';
+const app = startApp(4199);
+const URL = app.url;
 const problems = [];
-
-const server = spawn('node', ['build'], {
-	env: { ...process.env, NODE_ENV: 'development', PORT: String(PORT), ORIGIN: URL, DB_PATH: path.join(folder, 'smoke.db'), TRACKER_PIN: PIN, ADMIN_PIN: `${PIN}-2`, AUTH_SECRET: 'x'.repeat(40), BACKUP_TOKEN: 'smoke' },
-	stdio: ['ignore', 'inherit', 'inherit']
-});
 
 /** Every page without a parameter, from the folders in src/routes */
 function pages(folder = 'src/routes', route = '') {
@@ -30,21 +21,6 @@ function pages(folder = 'src/routes', route = '') {
 		if (file.isDirectory()) return file.name.startsWith('[') ? [] : pages(path.join(folder, file.name), `${route}/${file.name}`);
 		return file.name === '+page.svelte' ? [route || '/'] : [];
 	});
-}
-
-async function waitForStart() {
-	for (let i = 0; i < 100; i++) {
-		const res = await fetch(`${URL}/health`).catch(() => null);
-		if (res?.ok) return;
-		await new Promise((resolve) => setTimeout(resolve, 100));
-	}
-	throw new Error('The server does not start');
-}
-
-async function send(path, body, cookie = '') {
-	const res = await fetch(`${URL}/api/${path}`, { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: URL, Cookie: cookie }, body: JSON.stringify(body) });
-	if (!res.ok) throw new Error(`POST /api/${path}: ${res.status} ${await res.text()}`);
-	return { body: await res.json(), cookie: (res.headers.getSetCookie()[0] ?? cookie).split(';')[0] };
 }
 
 const styles = new Map();
@@ -71,9 +47,8 @@ async function check(page, cookie) {
 }
 
 async function openBrowser() {
-	const executablePath = process.env.CHROME_PATH;
 	try {
-		return await chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' });
+		return await openChrome();
 	} catch (error) {
 		if (process.env.CI) throw error;
 		console.warn('⚠️  No Chrome found, so the buttons are not checked. Set CHROME_PATH to where it is.');
@@ -98,12 +73,7 @@ async function checkInBrowser(context, page) {
 
 let browser;
 try {
-	await waitForStart();
-	// As the reserve PIN: give somebody a PIN and make them a manager, then log in as that person
-	const reserve = (await send('auth', { pin: PIN })).cookie;
-	const { body } = await send('people/pin', { personId: 1 }, reserve);
-	await send('people/manager', { personId: 1, isManager: true }, reserve);
-	const { cookie } = await send('auth', { pin: body.pin });
+	const cookie = await app.loginAsManager();
 	const all = [...pages(), '/person/1'];
 	for (const page of all) await check(page, cookie);
 	await check('/', '');
@@ -126,7 +96,6 @@ try {
 	console.error('❌', error);
 } finally {
 	await browser?.close();
-	server.kill();
-	rmSync(folder, { recursive: true, force: true });
+	app.stop();
 }
 process.exit(problems.length > 0 ? 1 : 0);
