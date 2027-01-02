@@ -166,6 +166,7 @@
 				</p>
 			</section>
 			<InstallCard inviting />
+			<NotifyCard inviting />
 		{:else}
 			{#each data.photoRequests as request (request.id)}
 				<PhotoRequest

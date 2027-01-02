@@ -25,6 +25,8 @@
 	const hasPin = (personId: number) => data.personIdsWithPin.includes(personId);
 
 	const withoutPin = $derived(active.filter((p) => !hasPin(p.id)).map((p) => p.name));
+	// Without a PIN they cannot switch it on either
+	const withoutPush = $derived(active.filter((p) => hasPin(p.id) && !data.personIdsWithPush.includes(p.id)).map((p) => p.name));
 	const withoutGoal = $derived(sporting && data.season ? active.filter((p) => goalOf(p.id) === null).map((p) => p.name) : []);
 	const list = (names: string[]) => new Intl.ListFormat(getDateLocale()).format(names);
 	const deadline = $derived(
@@ -191,6 +193,13 @@
 				<div><dt class="inline font-bold">{L('Nog geen sportdoel:', 'No sporting goal yet:')}</dt> <dd class="inline">{withoutGoal.length === active.length ? L('niemand heeft er een', 'nobody has one') : list(withoutGoal)}</dd></div>
 			{/if}
 		</dl>
+	{/if}
+
+	{#if withoutPush.length > 0}
+		<p class="mt-3 text-sm text-gray-700">
+			<strong>{L('Krijgt geen melding als iemand sport:', 'Not notified when someone works out:')}</strong> {list(withoutPush)}.
+			{L('Dat kan alleen op hun eigen telefoon aan, bij Loggen of Feed. Op een iPhone moet Recap eerst op het beginscherm staan.', 'Only they can turn it on, on their own phone, under Log or Feed. On an iPhone Recap has to be on the home screen first.')}
+		</p>
 	{/if}
 
 	{#if sporting && data.season && active.length > 0}

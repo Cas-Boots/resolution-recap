@@ -54,3 +54,8 @@ export function getPushSubscriptionsOf(personId: number): PushSubscriptionRow[] 
 export function getPushSubscriptions(exceptPersonId: number | null): PushSubscriptionRow[] {
 	return db.prepare('SELECT endpoint, p256dh, auth, locale FROM push_subscriptions WHERE photos = 1 AND person_id IS NOT ?').all(exceptPersonId) as PushSubscriptionRow[];
 }
+
+/** Who hears about new photos on at least one phone */
+export function getPersonIdsWithPush(): number[] {
+	return db.prepare('SELECT DISTINCT person_id FROM push_subscriptions WHERE photos = 1 AND person_id IS NOT NULL').pluck().all() as number[];
+}

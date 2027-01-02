@@ -1,7 +1,7 @@
 import type { PageServerLoad } from './$types';
 import { goalChangeDeadline, goalsLocked, localDateString } from '#lib/seasonRules.ts';
 import { requireManager } from '#lib/server/auth.ts';
-import { getActiveMetrics, getActivePeople, getAllMetrics, getAllPeople, getEntriesForSeason, getGoalsForSeason, getInviteToken, getPersonIdsWithPin, getStreaks, getViewedSeason, type Season } from '#lib/server/db/index.ts';
+import { getActiveMetrics, getActivePeople, getAllMetrics, getAllPeople, getEntriesForSeason, getGoalsForSeason, getInviteToken, getPersonIdsWithPin, getPersonIdsWithPush, getStreaks, getViewedSeason, type Season } from '#lib/server/db/index.ts';
 
 const DAY = 86_400_000;
 
@@ -29,6 +29,7 @@ export const load: PageServerLoad = async ({ locals }) => {
 	return {
 		people: getAllPeople(),
 		personIdsWithPin: getPersonIdsWithPin(),
+		personIdsWithPush: getPersonIdsWithPush(),
 		inviteToken: getInviteToken(),
 		metrics: getAllMetrics(),
 		season,

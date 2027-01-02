@@ -61,7 +61,7 @@
 	<section class="card p-4">
 		<h2 class="flex items-center gap-2 text-lg font-bold"><Bell size={20} aria-hidden="true" />{L('Weet het als iemand sport', 'Know when someone works out')}</h2>
 		{#if status === 'off'}
-			<p class="mt-1 text-gray-700">{L('Krijg een melding zodra iemand een foto plaatst.', 'Get a notification when someone posts a photo.')}</p>
+			<p class="mt-1 text-gray-700">{L('Krijg een melding zodra iemand heeft gesport.', 'Get a notification when someone has worked out.')}</p>
 			<button type="button" disabled={busy} onclick={() => change(enablePush)} class="btn btn-solid mt-3 w-full">{busy ? L('Even wachten…', 'One moment…') : L('Meldingen aanzetten', 'Turn on notifications')}</button>
 		{:else if status === 'install'}
 			<p class="mt-1 mb-3 text-gray-700">{L('Op een iPhone werkt dat alleen als Recap op je beginscherm staat.', 'On an iPhone this only works with Recap on your home screen.')}</p>
