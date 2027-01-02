@@ -1,6 +1,6 @@
 import { isSporting } from '#lib/metrics.ts';
 import { goalsLocked, localDateString } from '#lib/seasonRules.ts';
-import { deleteGoal, getGoal, getMetric, getSeasonById, setGoal, type Season } from '#lib/server/db/index.ts';
+import { deleteGoal, getActiveSeason, getGoal, getMetric, getSeasonById, setGoal, type Season } from '#lib/server/db/index.ts';
 import { endpoint, problem } from '#lib/server/endpoint.ts';
 import { GoalCreateSchema, GoalDeleteQuery } from '#lib/server/schemas.ts';
 
@@ -21,6 +21,8 @@ export const POST = endpoint({ allow: ['person', 'manager'], body: GoalCreateSch
 	if (!locals.isManager && (personId !== locals.personId || !isSportingMetric(metricId))) {
 		return problem(403, 'You can only set your own sporting goal');
 	}
+	// A goal of another season would change a result that is already final. Managers can still correct one.
+	if (!locals.isManager && season.id !== getActiveSeason()?.id) return problem(403, 'You can only set a goal for the current season');
 	if (goalIsFinal(season, personId, metricId)) return goalFinalError();
 	return Response.json(setGoal(season.id, personId, metricId, target), { status: 201 });
 });
