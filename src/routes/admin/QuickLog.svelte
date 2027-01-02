@@ -13,7 +13,7 @@
 	export interface LogResult {
 		id: number | null;
 		offline: boolean;
-		newAchievements: { key: string; name: string; emoji: string; description?: string }[];
+		newAchievements: string[];
 	}
 
 	interface Props {

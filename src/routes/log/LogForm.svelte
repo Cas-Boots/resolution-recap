@@ -17,6 +17,8 @@
 	import { MAX_CAPTION, MAX_PHOTOS } from '#lib/feed.ts';
 	import { photoIsDark } from '#lib/photo.ts';
 	import { noEdits, renderPhoto, textOf } from '#lib/photoEdit.ts';
+	import { findAchievement } from '#lib/achievements.ts';
+	import { achievementName } from '#lib/achievementText.ts';
 	import NewSport from '#lib/components/NewSport.svelte';
 	import PhotoEditor from '#lib/components/PhotoEditor.svelte';
 	import PhotoButtons from '#lib/components/PhotoButtons.svelte';
@@ -242,7 +244,7 @@
 	};
 
 	// --- Save and undo ---
-	type Done = { choice: Choice; day: string; shots: Shot[]; name: string; id: number | null; queueId: string | null };
+	type Done = { choice: Choice; day: string; shots: Shot[]; name: string; id: number | null; queueId: string | null; earned: string[] };
 	let done = $state.raw<Done | null>(null);
 	let busy = $state(false);
 	let error = $state('');
@@ -263,7 +265,8 @@
 				return;
 			}
 			if (!result.offline) await refreshAll();
-			done = { ...saved, id: (result.data as { id?: number } | undefined)?.id ?? null, queueId: result.queueId ?? null };
+			const made = result.data as { id?: number; newAchievements?: string[] } | undefined;
+			done = { ...saved, id: made?.id ?? null, queueId: result.queueId ?? null, earned: made?.newAchievements ?? [] };
 			choice = null;
 			fromPhoto = false;
 			shots = [];
@@ -472,6 +475,12 @@
 						<button type="button" disabled={busy} onclick={undo} class="min-h-11 shrink-0 px-2 font-semibold underline underline-offset-4">{L('Ongedaan maken', 'Undo')}</button>
 					{/if}
 				</div>
+				{#if done.earned.length > 0}
+					<a href={resolve('achievements')} class="earned">
+						<span class="block text-sm">{done.earned.length > 1 ? L('Nieuwe prestaties', 'New achievements') : L('Nieuwe prestatie', 'New achievement')}</span>
+						{#each done.earned as key (key)}<strong class="block"><span aria-hidden="true">{findAchievement(key)?.emoji}</span> {achievementName(key)}</strong>{/each}
+					</a>
+				{/if}
 				{#if done.queueId}<p class="-mt-2 mb-2 text-gray-700">{L('Wordt verstuurd zodra je internet hebt.', 'Will be sent once you are online.')}</p>{/if}
 			{:else if already > 0}
 				<p class="mb-2 text-gray-700">{alreadyText}</p>
@@ -793,6 +802,26 @@
 	@media (min-width: 640px) {
 		.viewer {
 			border-radius: 0.75rem;
+		}
+	}
+	.earned {
+		display: block;
+		margin-bottom: 0.75rem;
+		padding: 0.6rem 0.85rem;
+		border-radius: 0.5rem;
+		background: var(--color-gold);
+		color: var(--color-gold-ink);
+		animation: pop 0.35s ease-out;
+	}
+	@keyframes pop {
+		from {
+			opacity: 0;
+			transform: scale(0.9);
+		}
+	}
+	@media (prefers-reduced-motion: reduce) {
+		.earned {
+			animation: none;
 		}
 	}
 	.bar {

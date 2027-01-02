@@ -10,6 +10,8 @@
 	import StoryViewer from '#lib/components/StoryViewer.svelte';
 	import PageHeader from '#lib/components/PageHeader.svelte';
 	import { FEED_DAYS } from '#lib/feed.ts';
+	import { findAchievement } from '#lib/achievements.ts';
+	import { achievementName } from '#lib/achievementText.ts';
 	import { postIcon, postStories, postTitle } from '#lib/posts.ts';
 	import { localDateString } from '#lib/seasonRules.ts';
 	import { getDateLocale, L } from '#lib/stores/locale.svelte.ts';
@@ -158,6 +160,12 @@
 				</div>
 				<time datetime={posted(post).toISOString()} class="shrink-0 self-start pt-0.5 text-sm text-gray-600">{ago(post)}</time>
 			</header>
+			{#if data.earned[post.id]}
+				<p class="-mt-1 px-3 pb-3 font-semibold">
+					<span class="font-normal">{L('Nieuwe prestatie:', 'New achievement:')}</span>
+					{#each data.earned[post.id] as key, i (key)}{i > 0 ? ', ' : ''}<span aria-hidden="true">{findAchievement(key)?.emoji}</span> {achievementName(key)}{/each}
+				</p>
+			{/if}
 			<div class="strip" {@attach watch(post.id)}>
 				{#each stories.filter((s) => s.id === post.id) as s, i (s.photo)}
 					{const shape = $derived(data.shapes[s.photo])}

@@ -5,7 +5,7 @@ import { getPerson, getPersonPinFingerprint, getReserveKeyFingerprint, getSeason
 import { VIEW_SEASON_COOKIE } from './viewSeason';
 
 // What somebody who does not manage the group can open; everything else is for managing it
-const PERSON_PATHS = ['log', 'api/auth', 'api/entries', 'api/goals', 'api/pin', 'api/avatar', 'feed', 'api/feed', 'album', 'api/album', 'stand', 'film', 'history', 'api/view-season', 'api/push', 'health', 'ping'].map((path) => resolve('') + path);
+const PERSON_PATHS = ['log', 'api/auth', 'api/entries', 'api/goals', 'api/pin', 'api/avatar', 'feed', 'api/feed', 'album', 'api/album', 'stand', 'achievements', 'film', 'history', 'api/view-season', 'api/push', 'health', 'ping'].map((path) => resolve('') + path);
 
 // Only for who keeps the board games
 const KEEPER_PATHS = ['boardgames', 'api/boardgames'].map((path) => resolve('') + path);

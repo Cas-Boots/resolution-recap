@@ -1,13 +1,7 @@
 import { browser } from '$app/env';
-import { achievementText } from '#lib/components/person/achievements.ts';
+import { findAchievement } from '#lib/achievements.ts';
+import { achievementName } from '#lib/achievementText.ts';
 import { L } from '#lib/stores/locale.svelte.ts';
-
-export interface AchievementCelebration {
-	key: string;
-	name: string;
-	emoji: string;
-	description?: string;
-}
 
 export interface CelebrationToast {
 	id: string;
@@ -80,16 +74,16 @@ function enqueueToast(toast: Omit<CelebrationToast, 'id'>, dedupeKey: string) {
 	}
 }
 
-export function pushAchievementCelebrations(personId: number, personName: string, achievements: AchievementCelebration[]) {
-	for (const achievement of achievements) {
+export function pushAchievementCelebrations(personId: number, personName: string, keys: string[]) {
+	for (const key of keys) {
 		enqueueToast(
 			{
 				type: 'achievement',
 				title: L('Prestatie behaald', 'Achievement unlocked'),
-				message: `${personName}: ${achievementText({ description: '', ...achievement }).name}`,
-				emoji: achievement.emoji
+				message: `${personName}: ${achievementName(key)}`,
+				emoji: findAchievement(key)?.emoji ?? '🏅'
 			},
-			`achievement:${personId}:${achievement.key}`
+			`achievement:${personId}:${key}`
 		);
 	}
 }

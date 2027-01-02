@@ -59,7 +59,7 @@ Copy `.env.example`. Required variables:
 There is one kind of login: you are yourself. Managing the group is something a person may do as well (`people.is_manager`), not another login. The reserve PIN is nobody in the group and may manage everything; it is for an empty database and for when no manager can log in.
 
 - `locals.personId` is who it is (undefined with the reserve PIN), `locals.isManager` whether they may manage the group. Pages check with `requireLogin(locals)` or `requireManager(locals)` from `auth.ts`, endpoints with `allow` (see API Routes).
-- `mayOpen()` in `sessions.ts` is a second lock in `hooks.server.ts`: who is not a manager only gets to `PERSON_PATHS`. Anything they can reach must only return their own data, except the feed, the standings, the album, and finished seasons (`/history`, `/film`).
+- `mayOpen()` in `sessions.ts` is a second lock in `hooks.server.ts`: who is not a manager only gets to `PERSON_PATHS`. Anything they can reach must only return their own data, except the feed, the standings, the achievements, the album, and finished seasons (`/history`, `/film`).
 - PINs are made by a manager on `/admin/people` and stored hashed in `settings` as `person_pin:<id>` (`db/pins.ts`). They are unique, because the PIN alone decides who logs in. Removing the PIN or deactivating somebody also takes managing away.
 - The invite link `/join/<token>` (`invite_token`) lets anyone who has it claim an active person without a PIN, never a manager; that logs them in and shows their PIN once. It is the only page shown without a login. People can choose another 6-digit PIN on `/log` (`POST /api/pin`).
 - `POST /api/auth` checks a PIN and sets an httpOnly cookie, signed with HMAC-SHA256 (1 year, renewed on every visit). It also holds a fingerprint of the PIN, so a new PIN logs out every device. The name of the cookie and its `tracker`/`admin` texts are from when those were separate logins; they stay, so nobody is logged out.
@@ -109,6 +109,10 @@ Profile photos (`people.photo`, `/api/avatar/<id>`) are stored the same way. Sho
 ### Standings
 
 `/stand` is the open competition for participants; `src/lib/standings.ts` ranks, `src/lib/server/standings.ts` collects. The board on top is progress on your own goal, and "this week" starts at zero every Monday, so that not only the fittest can win. The text about yourself says what you can do next, never only how far behind you are. Keep that tone.
+
+### Achievements
+
+`/achievements` (linked from `/stand` and `/log`) shows what you earned this season, how far you are and who has what. The list and all rules are in `src/lib/achievements.ts`, the texts too; `src/lib/server/achievements.ts` collects the logs. Nothing is stored: everything is worked out from `counted_entries`, so undoing an entry or voting it out takes its achievements back, and changing a rule also changes earlier seasons. The table `achievements` is from before that and no longer used. An achievement belongs to the entry that did it: it shows after logging and above that photo in the feed. Try a new rule on the logs of a whole year first, so that it is neither given away nor out of reach, and do not reward working out every day for weeks.
 
 ### Forecast
 
@@ -182,11 +186,11 @@ A new version never reloads the page by itself, because somebody may be taking a
 
 ### Sports & Metrics
 
-`src/lib/sports.ts` defines the canonical sport type list, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and achievement definitions.
+`src/lib/sports.ts` defines the canonical sport type list, grouping (cardio/strength/flexibility/team/other), and aliases used for deduplication. The `Sporting` metric uses an entry's `tags` column to store the sport type. `src/lib/ranking.ts` and `src/lib/leveling.ts` handle leaderboard scoring and the levels on the person pages.
 
 ### i18n
 
-Two locales: `nl` (default) and `en`, kept in a cookie so the server renders the right language. Use `L('nl', 'en')` from `src/lib/stores/locale.svelte.ts` for text in a component and `getT()` for shared keys in `src/lib/i18n.ts`. Dutch achievement texts are in `src/lib/components/person/achievements.ts`.
+Two locales: `nl` (default) and `en`, kept in a cookie so the server renders the right language. Use `L('nl', 'en')` from `src/lib/stores/locale.svelte.ts` for text in a component and `getT()` for shared keys in `src/lib/i18n.ts`.
 
 ### Design
 

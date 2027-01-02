@@ -67,3 +67,16 @@ it('lets you bring back what you deleted, but not what a manager took away', asy
 	expect(await call(manager)).toBe(200);
 	expect(await call(me, 'undelete')).toBe(403);
 });
+
+it('tells what an entry earned, and takes it back with the entry', async () => {
+	const { earnedKeys } = await import('./achievements');
+	const season = db.getActiveSeason()!;
+	db.setGoal(season.id, 4, 1, 100);
+	const mine = { ...workout, personId: 4, entryDate: '2027-02-02' };
+	const first = logEntry(mine, { personId: 4, isManager: false });
+	expect('entry' in first && first.newAchievements).toEqual(['first']);
+	const second = logEntry(mine, { personId: 4, isManager: false });
+	expect('entry' in second && second.newAchievements).toEqual([]);
+	for (const result of [first, second]) if ('entry' in result) db.softDeleteEntries([result.entry.id], 4);
+	expect(earnedKeys(season, 4)).toEqual([]);
+});
